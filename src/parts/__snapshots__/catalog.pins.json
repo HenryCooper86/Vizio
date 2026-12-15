@@ -7482,6 +7482,137 @@
     "ports": null,
     "ties": null
   },
+  "bno085": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.ceva-ip.com/wp-content/uploads/BNO080_085-Datasheet.pdf",
+            "value": 14.64
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.ceva-ip.com/wp-content/uploads/BNO080_085-Datasheet.pdf",
+            "value": 11
+          }
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3vo",
+          "kind": "power-out",
+          "label": "3Vo",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "value": 100
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "di",
+          "kind": "input",
+          "label": "DI",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "int",
+          "kind": "output",
+          "label": "INT",
+          "logic": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "value": 3.3
+          },
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "value": 3.3
+          },
+          "side": "right",
+          "tolerant5V": false
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "bus-servo-adapter": {
     "pins": {
       "jumper=a": [
@@ -15211,6 +15342,111 @@
     ],
     "ties": null
   },
+  "lipo-1s": {
+    "pins": {
+      "capacityMah=100": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 2000
+          },
+          "maxVolts": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 4.2
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/258",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 3.7
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "capacityMah=1200": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 2000
+          },
+          "maxVolts": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 4.2
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/258",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 3.7
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "capacityMah=20000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 2000
+          },
+          "maxVolts": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 4.2
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/258",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://www.adafruit.com/product/258",
+            "value": 3.7
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "lipo-2s": {
     "pins": {
       "capacityMah=100": [
@@ -15963,6 +16199,158 @@
     "ports": null,
     "ties": null
   },
+  "mt3608": {
+    "pins": {
+      "outVolts=28": [
+        {
+          "drawMa": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 2.2
+          },
+          "group": "input",
+          "id": "in_plus",
+          "kind": "power-in",
+          "label": "VIN+",
+          "maxInVolts": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 24
+          },
+          "minInVolts": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 2
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 1.6
+          }
+        },
+        {
+          "group": "input",
+          "id": "in_minus",
+          "kind": "ground",
+          "label": "VIN−",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "estimate": true,
+              "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+              "value": 0.75
+            },
+            "pins": [
+              "in_plus"
+            ]
+          },
+          "group": "output",
+          "id": "out_plus",
+          "kind": "power-out",
+          "label": "VOUT+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://mantech.co.za/datasheets/products/mt3608-180219a.pdf",
+            "value": 500
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://components101.com/modules/mt3608-2a-dc-dc-step-up-power-module",
+            "value": 28
+          }
+        },
+        {
+          "group": "output",
+          "id": "out_minus",
+          "kind": "ground",
+          "label": "VOUT−",
+          "required": true,
+          "side": "right"
+        }
+      ],
+      "outVolts=5": [
+        {
+          "drawMa": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 2.2
+          },
+          "group": "input",
+          "id": "in_plus",
+          "kind": "power-in",
+          "label": "VIN+",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 4.5
+          },
+          "minInVolts": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 2
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+            "value": 1.6
+          }
+        },
+        {
+          "group": "input",
+          "id": "in_minus",
+          "kind": "ground",
+          "label": "VIN−",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "estimate": true,
+              "source": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/4012002220_2D004753D358_IC_5B00_MT3608_2C00_SMD_2C00_SOT23_2D00_6L_2C00_AEROSEMI_5D00_.pdf",
+              "value": 0.75
+            },
+            "pins": [
+              "in_plus"
+            ]
+          },
+          "group": "output",
+          "id": "out_plus",
+          "kind": "power-out",
+          "label": "VOUT+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://mantech.co.za/datasheets/products/mt3608-180219a.pdf",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://components101.com/modules/mt3608-2a-dc-dc-step-up-power-module",
+            "value": 5
+          }
+        },
+        {
+          "group": "output",
+          "id": "out_minus",
+          "kind": "ground",
+          "label": "VOUT−",
+          "required": true,
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": [
+      [
+        "in_minus",
+        "out_minus"
+      ]
+    ]
+  },
   "n20-encoder-motor": {
     "pins": {
       "(no settings)": [
@@ -16119,6 +16507,77 @@
             "source": "https://www.pololu.com/product/2267",
             "value": 1680
           }
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "neopixel-ring-16": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 960
+          },
+          "group": "ring",
+          "id": "5v",
+          "kind": "power-in",
+          "label": "+5V",
+          "maxInVolts": {
+            "source": "https://www.adafruit.com/product/1463",
+            "value": 7
+          },
+          "minInVolts": {
+            "source": "https://www.adafruit.com/product/1463",
+            "value": 4
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 320
+          }
+        },
+        {
+          "group": "ring",
+          "id": "din",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "ring",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "ring",
+          "id": "dout",
+          "kind": "output",
+          "label": "DOUT",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "side": "right"
         }
       ]
     },
@@ -43311,6 +43770,109 @@
     },
     "ports": null,
     "ties": null
+  },
+  "tp4056-module": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+            "value": 1050
+          },
+          "group": "input",
+          "id": "in_plus",
+          "kind": "power-in",
+          "label": "IN+",
+          "maxInVolts": {
+            "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+            "value": 8
+          },
+          "minInVolts": {
+            "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+            "value": 4
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+            "value": 1000
+          }
+        },
+        {
+          "group": "input",
+          "id": "in_minus",
+          "kind": "ground",
+          "label": "IN−",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "battery",
+          "id": "b_plus",
+          "kind": "power-in",
+          "label": "B+",
+          "maxInVolts": {
+            "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+            "value": 4.2
+          },
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "battery",
+          "id": "b_minus",
+          "kind": "ground",
+          "label": "B−",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "b_plus"
+            ]
+          },
+          "group": "output",
+          "id": "out_plus",
+          "kind": "power-out",
+          "label": "OUT+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.teachmemicro.com/tp4056-charging-module-pinout-wiring-charging-current-and-arduino-use/",
+            "value": 2000
+          },
+          "maxVolts": {
+            "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
+            "value": 4.2
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "estimate": true,
+            "source": "https://www.teachmemicro.com/tp4056-charging-module-pinout-wiring-charging-current-and-arduino-use/",
+            "value": 3.7
+          }
+        },
+        {
+          "group": "output",
+          "id": "out_minus",
+          "kind": "ground",
+          "label": "OUT−",
+          "required": true,
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": [
+      [
+        "in_minus",
+        "b_minus"
+      ]
+    ]
   },
   "tt-gear-motor": {
     "pins": {

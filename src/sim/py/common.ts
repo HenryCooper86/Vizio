@@ -7,6 +7,7 @@ import type { Device, SimBoard, SimDevice } from "../types";
 import { CLIMATE_ADDRESSES, readClimate } from "../devices/bme280Math";
 import { VL53L0X_ADDRESS, rangeMm } from "../devices/vl53l0xMath";
 import { LUX_ADDRESSES, luxReading as luxFromBus } from "../devices/bh1750Math";
+import { ORIENTATION_ADDRESSES, orientationReading } from "../devices/bno085Math";
 
 /** The board pin a GP / BCM number reaches, or null when nothing is wired there. */
 export function boardPinFor(board: SimBoard, n: number): string | null {
@@ -65,6 +66,7 @@ export const LD19 = "ld19-lidar";
 export const MPU_ADDR = 0x68;
 export const BME280 = "bme280";
 export const BH1750 = "bh1750";
+export const BNO085 = "bno085";
 export const DS3231 = "ds3231";
 export const PCA9685 = "pca9685";
 export const VL53L0X = "vl53l0x";
@@ -81,6 +83,13 @@ export function luxReadingAt(find: (address: number) => Device["i2c"] | null | u
   const i2c = LUX_ADDRESSES.map(find).find((x) => x);
   const lux = i2c && luxFromBus({ write: (bytes) => i2c.write(bytes, t), read: (count, reg) => i2c.read(count, reg, t) });
   return lux === null || lux === undefined ? null : roundTo(lux, 1);
+}
+
+/** The BNO085 reading `orientation()` returns: the Set Feature packet and the rotation vector over I²C at 0x4A, else 0x4B, as the Python source does; (yaw, pitch, roll) in degrees to one decimal, or null when it does not answer. */
+export function orientationAt(find: (address: number) => Device["i2c"] | null | undefined, t: number): [number, number, number] | null {
+  const i2c = ORIENTATION_ADDRESSES.map(find).find((x) => x);
+  const o = i2c && orientationReading({ write: (bytes) => i2c.write(bytes, t), read: (count) => i2c.read(count, undefined, t) });
+  return o ? [roundTo(o.yaw, 1), roundTo(o.pitch, 1), roundTo(o.roll, 1)] : null;
 }
 
 /** The BME280 reading the `climate()` helpers return: the chip is read over I²C at 0x77, else 0x76, as their Python source does. */

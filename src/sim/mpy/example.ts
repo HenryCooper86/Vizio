@@ -51,6 +51,10 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     imports.add("climate");
     reads.push(`print("climate", climate(i2c))`);
   }
+  if (hasI2c && wired(board, "bno085").length) {
+    imports.add("orientation");
+    reads.push(`print("orientation", orientation(i2c))`);
+  }
   if (hasI2c && wired(board, "bh1750").length) {
     imports.add("lux");
     reads.push(`print("lux", lux(i2c))`);

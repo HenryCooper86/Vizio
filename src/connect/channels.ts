@@ -75,6 +75,7 @@ const STRIP = { pin: "din", boards: { "raspberry-pi-5": ["pin19"], "raspberry-pi
 const SERVO = { pin: "signal", boards: { "rdk-x5": ["pin32", "pin33"] } };
 export const DRIVEN_FROM: Readonly<Record<string, { pin: string; boards: Readonly<Record<string, readonly string[]>> }>> = {
   "ws2812b-strip": STRIP,
+  "neopixel-ring-16": STRIP,
   sg90: SERVO,
   mg90s: SERVO,
   mg996r: SERVO,

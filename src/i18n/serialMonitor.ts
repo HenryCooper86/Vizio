@@ -48,6 +48,8 @@ export interface SerialMonitorMessages {
   lidarNone(name: string): string;
   rangeMm(name: string, mm: string): string;
   lux(name: string, lux: string): string;
+  /** A BNO085 read: yaw, pitch and roll in degrees. */
+  orientation(name: string, yaw: string, pitch: string, roll: string): string;
   /** A DS3231 read: the date and time it holds, "YYYY-MM-DD HH:MM:SS". */
   clock(name: string, text: string): string;
   /** A DS3231 set: the date and time just written. */
@@ -141,6 +143,8 @@ export interface SerialMonitorMessages {
     climateCompensate: string;
     /** The BH1750 in plain Wire code. */
     lux: string;
+    /** The BNO085 in plain Wire code: SHTP packets in, a quaternion out, turned into yaw, pitch and roll. */
+    orientation: string;
     /** The DS3231 read in plain Wire code. */
     clock: string;
     /** The DS3231 set in plain Wire code. */
@@ -233,6 +237,7 @@ const en: SerialMonitorMessages = {
   lidarNone: (name) => `${name}: no data`,
   rangeMm: (name, mm) => `${name}: ${mm} mm`,
   lux: (name, lux) => `${name}: ${lux} lx`,
+  orientation: (name, yaw, pitch, roll) => `${name}: yaw ${yaw} deg, pitch ${pitch} deg, roll ${roll} deg`,
   clock: (name, text) => `${name}: ${text}`,
   clockSet: (name, text) => `${name}: set to ${text}`,
   motionYes: (name) => `${name}: detected`,
@@ -307,6 +312,7 @@ const en: SerialMonitorMessages = {
     climateCompensate: "the compensation formulas in double precision from the BME280 data sheet (Bosch, section 8.1)",
     clock: "DS3231 at 0x68: set the register pointer to 00h, read 7 bytes (seconds, minutes, hours, weekday, date, month, year), all BCD. Bit 6 of the hours register says 12-hour mode (bit 5 is then PM, otherwise it is the 20-hour bit), and bit 7 of the month register is the century",
     clockSet: "DS3231 at 0x68: write register 00h and the seven bytes after it in one go (BCD, 24-hour mode, the weekday as 1 to 7). Writing the seconds register restarts the second",
+    orientation: "BNO085 at 0x4A (0x4B with DI high), speaking SHTP: send a Set Feature packet on channel 2 for the rotation vector (0x05), then read the 4-byte header, learn the length, and read the packet again at that length (skip a base timestamp record, 0xFB, if one comes first). The report holds a quaternion as four Q14 numbers; yaw, pitch and roll are worked out from it. A library such as Adafruit_BNO08x does all of this and more",
     lux: "BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): send 0x10 (continuous H-resolution mode, which also powers it on), wait 180 ms, read two bytes, high first. Lux is the 16-bit count divided by 1.2 (ROHM data sheet)",
     tof: "VL53L0X at 0x29: start one measurement (register 0x00), wait for the interrupt status (0x13), read the distance in mm from 0x1E and 0x1F, then clear the interrupt (0x0B). A real sensor needs the long initialisation sequence from a library (Adafruit_VL53L0X or Pololu's VL53L0X) for accurate results",
     dht: "DHT22: pull the data line low for at least 1 ms, let go, then time the 40 bits it sends (a high longer than about 50 microseconds is a 1). The bytes are humidity x10, temperature x10 (the top bit is the sign) and a checksum. Read it no more than once every 2 seconds",
@@ -382,6 +388,7 @@ const zh: SerialMonitorMessages = {
   lidarNone: (name) => `${name}: 没有数据`,
   rangeMm: (name, mm) => `${name}: ${mm} 毫米`,
   lux: (name, lux) => `${name}: ${lux} lx`,
+  orientation: (name, yaw, pitch, roll) => `${name}: 偏航 ${yaw} 度，俯仰 ${pitch} 度，横滚 ${roll} 度`,
   clock: (name, text) => `${name}: ${text}`,
   clockSet: (name, text) => `${name}: 已设为 ${text}`,
   motionYes: (name) => `${name}: 检测到活动`,
@@ -456,6 +463,7 @@ const zh: SerialMonitorMessages = {
     climateCompensate: "BME280 数据手册（Bosch，8.1 节）里的双精度补偿公式",
     clock: "DS3231 地址 0x68：先把寄存器指针设为 00h，再读 7 个字节（秒、分、时、星期、日、月、年），全是 BCD 码。时寄存器的第 6 位表示 12 小时制（此时第 5 位是下午标志，否则是 20 小时位），月寄存器的第 7 位是世纪位",
     clockSet: "DS3231 地址 0x68：一次写入寄存器 00h 以及后面的 7 个字节（BCD 码，24 小时制，星期取 1 到 7）。写入秒寄存器会让秒重新开始计时",
+    orientation: "BNO085 地址 0x4A（DI 为高电平时是 0x4B），使用 SHTP 协议：先在通道 2 上发送一个 Set Feature 数据包打开旋转矢量（0x05），再读 4 字节包头得到长度，然后按这个长度重新读取整个数据包（如果前面有一条基准时间戳记录 0xFB，就跳过它）。报告里是四个 Q14 数表示的四元数，偏航、俯仰和横滚由它算出。Adafruit_BNO08x 这样的库会做这一切，而且做得更多",
     lux: "BH1750 地址 0x23（ADDR 电压达到 0.7 × VCC 或更高时为 0x5C）：发送 0x10（连续高分辨率模式，同时开机），等 180 毫秒，读两个字节，高字节在前。光照度（lux）等于 16 位计数值除以 1.2（ROHM 数据手册）",
     tof: "VL53L0X 地址 0x29：先启动一次测量（寄存器 0x00），等中断状态（0x13）置位，再从 0x1E 和 0x1F 读出以毫米为单位的距离，最后清除中断（0x0B）。真正的传感器还需要库（Adafruit_VL53L0X 或 Pololu 的 VL53L0X）里那一长串初始化步骤，读数才准确",
     dht: "DHT22：先把数据线拉低至少 1 毫秒，再松开，然后计时它发来的 40 位数据（高电平超过约 50 微秒就是 1）。这几个字节依次是湿度 ×10、温度 ×10（最高位是符号）和校验和。两次读取之间至少隔 2 秒",

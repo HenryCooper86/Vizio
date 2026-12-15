@@ -21,6 +21,7 @@ import { ld19 } from "./ld19";
 import { led } from "./led";
 import { levelShifter } from "./levelShifter";
 import { mpu6050 } from "./mpu6050";
+import { bno085 } from "./bno085";
 import { n20EncoderMotor } from "./n20EncoderMotor";
 import { nema17 } from "./nema17";
 import { pca9685 } from "./pca9685";
@@ -68,6 +69,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "sh1106-oled-i2c": ssd1306,
   "waveshare-oled-049-i2c": ssd1306,
   "mpu6050-gy521": mpu6050,
+  bno085,
   bme280,
   bh1750,
   ds3231,
@@ -84,6 +86,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "led-5mm": led,
   "buzzer-ky006": buzzer,
   "ws2812b-strip": ws2812b,
+  "neopixel-ring-16": ws2812b,
   "ld19-lidar": ld19,
   "level-shifter-bss138": levelShifter,
   "bus-servo-adapter": busServoAdapter,
@@ -99,12 +102,15 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "yahboom-imx219-camera": camera,
   "rdk-s100-camera-board": camera,
   // The power parts: one factory.
+  "lipo-1s": power,
   "lipo-2s": power,
   "lipo-3s": power,
   "battery-9v": power,
   "aa-pack-4": power,
   "aa-pack-6": power,
   lm2596: power,
+  "tp4056-module": power,
+  mt3608: power,
   "dc-power-supply-12v": power,
   "power-supply-12v-5a": power,
   "rdk-x5-poe-module": power,

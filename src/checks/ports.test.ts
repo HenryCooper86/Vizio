@@ -1226,6 +1226,7 @@ describe("RDK X5 PoE Module", () => {
       "4×AA battery pack",
       "6×AA battery pack",
       "9 V battery",
+      "1S LiPo battery 3.7 V",
       "2S LiPo battery",
       "3S LiPo battery",
     ]);

@@ -3,6 +3,11 @@ import { battery9v } from "./defs/battery-9v";
 import { drv8825 } from "./defs/drv8825";
 import { irObstacleKy032 } from "./defs/ir-obstacle-ky032";
 import { lipo3s } from "./defs/lipo-3s";
+import { lipo1s } from "./defs/lipo-1s";
+import { bno085 } from "./defs/bno085";
+import { tp4056Module } from "./defs/tp4056-module";
+import { mt3608 } from "./defs/mt3608";
+import { neopixelRing16 } from "./defs/neopixel-ring-16";
 import { mg90s } from "./defs/mg90s";
 import { photoresistorKy018 } from "./defs/photoresistor-ky018";
 import { soilMoistureCapacitive } from "./defs/soil-moisture-capacitive";
@@ -115,6 +120,7 @@ export const CATALOG: PartDef[] = [
   hcSr04,
   tcrt5000,
   mpu6050Gy521,
+  bno085,
   bme280,
   bh1750,
   vl53l0x,
@@ -138,12 +144,16 @@ export const CATALOG: PartDef[] = [
   waveshareOled049I2c,
   lcd1602I2c,
   max7219Matrix,
+  neopixelRing16,
   aaPack4,
   aaPack6,
   battery9v,
+  lipo1s,
   lipo2s,
   lipo3s,
   lm2596,
+  tp4056Module,
+  mt3608,
   rdkX5PowerAdapter,
   rdkX5PoeModule,
   dcPowerSupply12v,

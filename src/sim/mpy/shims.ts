@@ -20,6 +20,7 @@ import { servoDriverPython } from "../devices/pca9685Math";
 import { VL53L0X_ADDRESS, rangePython } from "../devices/vl53l0xMath";
 import { OLED_ADDRESS } from "../sketchText";
 import { luxPython } from "../devices/bh1750Math";
+import { orientationPython } from "../devices/bno085Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 
 /** `servo_driver(i2c, channel, angle)` in vizio.py: the scripted helpers' body (one copy, pca9685Math.ts), taking the I2C as the other I2C helpers do. */
@@ -58,6 +59,13 @@ export const LUX_PY = [
   "def lux(i2c):",
   "    # BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux",
   ...luxPython("machine", "    "),
+].join("\n");
+
+/** `orientation(i2c)` in vizio.py: the BNO085's (yaw, pitch, roll) in degrees from its rotation vector (one copy, bno085Math.ts), taking the I2C as the other I2C helpers do. */
+export const ORIENTATION_PY = [
+  "def orientation(i2c):",
+  "    # BNO085 at 0x4A (0x4B with DI high): switch the rotation vector on, read its packet, turn the quaternion into (yaw, pitch, roll) in degrees",
+  ...orientationPython("machine", "    "),
 ].join("\n");
 
 /** `rtc_time(i2c)` and `rtc_set(i2c, ...)` in vizio.py: the DS3231's clock (one copy, ds3231Math.ts), taking the I2C as the other I2C helpers do. */
@@ -558,6 +566,7 @@ export const VIZIO_PY = `# Vizio's helper functions for the wired devices. Real 
 # records through vizio_board.
 import time
 import struct
+import math
 from machine import Pin, I2C, UART, time_pulse_us
 
 try:
@@ -652,6 +661,9 @@ ${RANGE_MM_PY}
 
 
 ${LUX_PY}
+
+
+${ORIENTATION_PY}
 
 
 ${RTC_PY}

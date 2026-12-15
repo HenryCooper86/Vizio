@@ -22,6 +22,7 @@ import { linuxSerialPortOf, softSerialRxPins, spareSerialPorts } from "../parts/
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH } from "../sim/devices/bh1750Math";
+import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "../sim/devices/bno085Math";
 import { CLIMATE_ADDRESSES } from "../sim/devices/bme280Math";
 import { DS3231_ADDRESS } from "../sim/devices/ds3231Math";
 import { H_BRIDGES } from "../sim/devices/hBridge";
@@ -69,6 +70,7 @@ export type Job = Base &
     | { kind: "imu"; address: number }
     | { kind: "climate" }
     | { kind: "lux" }
+    | { kind: "orientation" }
     | { kind: "tof" }
     | { kind: "clock" }
     | { kind: "gps"; rx: Pin; port: SerialPort }
@@ -279,6 +281,8 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return fixed(id, "ad0") === "high" ? IMU_ADDRESS + 1 : IMU_ADDRESS;
       case "bme280":
         return fixed(id, "sdo") === "low" ? CLIMATE_ADDRESSES[1] : CLIMATE_ADDRESSES[0];
+      case "bno085":
+        return fixed(id, "di") === "high" ? BNO085_ADDRESS_HIGH : BNO085_ADDRESS;
       case "bh1750":
         return fixed(id, "addr") === "high" ? BH1750_ADDRESS_HIGH : BH1750_ADDRESS;
       case "vl53l0x":
@@ -525,6 +529,8 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return [i2c("sda", "scl", () => ({ kind: "imu", id, address: addressOf(id)!, holds: hold(id, "ad0", false, "address") }))];
       case "bme280":
         return [i2c("sdi", "sck", () => ({ kind: "climate", id, holds: [...hold(id, "sdo", true, "address"), ...hold(id, "cs", true, "enable")] }))];
+      case "bno085":
+        return [i2c("sda", "scl", () => ({ kind: "orientation", id, holds: hold(id, "di", false, "address") }))];
       case "bh1750":
         return [i2c("sda", "scl", () => ({ kind: "lux", id, holds: hold(id, "addr", false, "address") }))];
       case "vl53l0x":
@@ -569,10 +575,11 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return [one("anode", (pin) => ({ kind: "led", id, pin }))];
       case "buzzer-ky006":
         return [one("s", (pin) => ({ kind: "buzzer", id, pin }))];
-      case "ws2812b-strip": {
+      case "ws2812b-strip":
+      case "neopixel-ring-16": {
         const p = at(id, "din");
         if ((language === "gpiozero" || language === "hobot") && p && p.sp.number !== PIXEL_PIN[language]) return [{ why: "pixelsPin" }];
-        return [one("din", (pin) => ({ kind: "pixels", id, pin, count: ledCount({ ...defaultSettings(getPart(part.type)!), ...part.settings }) }))];
+        return [one("din", (pin) => ({ kind: "pixels", id, pin, count: ledCount({ ...defaultSettings(getPart(part.type)!), ...part.settings }, part.type) }))];
       }
       case "max7219-matrix": {
         const din = out(id, "din", true);

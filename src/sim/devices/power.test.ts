@@ -30,7 +30,7 @@ const at = (type: string, charge: number, settings = {}) => {
 describe("the power parts", () => {
   it("one factory serves every power part type", () => {
     for (const t of POWER_TYPES) expect(DEVICE_FACTORIES[t], t).toBe(power);
-    expect(POWER_TYPES).toHaveLength(10);
+    expect(POWER_TYPES).toHaveLength(13);
   });
 
   it("2S LiPo: 8.4 V full, 7.4 V at half, 6.6 V empty", () => {
@@ -38,6 +38,22 @@ describe("the power parts", () => {
     expect(at("lipo-2s", 50).volts).toBe(7.4);
     expect(at("lipo-2s", 0)).toMatchObject({ volts: 6.6, charge: 0 });
     expect(at("lipo-2s", 75).volts).toBe(7.9);
+  });
+
+  it("1S LiPo: 4.2 V full, 3.7 V at half, 3.0 V empty", () => {
+    expect(at("lipo-1s", 100)).toMatchObject({ volts: 4.2, charge: 100 });
+    expect(at("lipo-1s", 50).volts).toBe(3.7);
+    expect(at("lipo-1s", 0)).toMatchObject({ volts: 3, charge: 0 });
+  });
+
+  it("the TP4056 module's output follows the cell on B+, else its catalog figure; the MT3608's follows its setting", () => {
+    const alone = power(ctx("tp4056-module"));
+    expect(alone.scene).toEqual([]);
+    expect(alone.visual(0)).toMatchObject({ volts: 3.7, charge: null });
+    const cell = power(ctx("tp4056-module", {}, { netVolts: (pin) => (pin === "b_plus" ? 3.9 : null) }));
+    expect(cell.visual(0)).toMatchObject({ volts: 3.9 });
+    expect(power(ctx("mt3608")).visual(0)).toMatchObject({ volts: 5 });
+    expect(power(ctx("mt3608", { outVolts: 12 })).visual(0)).toMatchObject({ volts: 12 });
   });
 
   it("AA packs: the catalog volts full and at half, 1.0 V a cell empty", () => {

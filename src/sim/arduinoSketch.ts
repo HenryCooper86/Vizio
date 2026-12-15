@@ -9,6 +9,7 @@
 
 import { CLIMATE_ADDRESSES } from "./devices/bme280Math";
 import { BH1750_OP, LUX_ADDRESSES } from "./devices/bh1750Math";
+import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "./devices/bno085Math";
 import { DS3231_ADDRESS } from "./devices/ds3231Math";
 import { ledCount } from "./devices/ws2812b";
 import { isOledType, oledScreen } from "./oledScreens";
@@ -43,6 +44,7 @@ export type ConsoleDevice = (
   | { kind: "button"; name: string; pin: ConsolePin; pressed: 0 | 1; pull: "up" | "down" }
   | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
   | { kind: "imu"; name: string }
+  | { kind: "orientation"; name: string } // a BNO085 on I²C: the console reads one rotation vector with plain Wire code
   | { kind: "climate"; name: string }
   | { kind: "lux"; name: string } // a BH1750 on I²C: the console reads one measurement with plain Wire code
   | { kind: "clock"; name: string } // a DS3231 on I²C: the console reads the date and time with plain Wire code
@@ -218,9 +220,10 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         if (pin) devices.push({ kind: "buzzer", name: next("buzzer", false), pin });
         break;
       }
-      case "ws2812b-strip": {
+      case "ws2812b-strip":
+      case "neopixel-ring-16": {
         const pin = take(id, "din");
-        if (pin) devices.push({ kind: "pixels", name: next("pixels", false), pin, count: ledCount(part.settings) });
+        if (pin) devices.push({ kind: "pixels", name: next("pixels", false), pin, count: ledCount(part.settings, part.type) });
         break;
       }
       case "ssd1306-oled-i2c":
@@ -252,6 +255,14 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         take(id, "sdi");
         take(id, "sck");
         devices.push({ kind: "climate", name: next("climate", true) });
+        break;
+      }
+      case "bno085": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        take(id, "di");
+        devices.push({ kind: "orientation", name: next("orientation", true) });
         break;
       }
       case "bh1750": {
@@ -386,7 +397,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 }
 
 export const isReadable = (d: ConsoleDevice): boolean =>
-  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "lidar" ||
+  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "orientation" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "lidar" ||
   d.kind === "tof" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" || d.kind === "motorEncoder" ||
   (d.kind === "pin" && d.readable);
 
@@ -501,7 +512,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "imu" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "driverServo");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "imu" || d.kind === "orientation" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -637,6 +648,51 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `  }`,
           ...climateMathsCpp(oneLine(c.climateCompensate)).map((l) => `  ${l}`),
           `  ${say((a, b, cc) => t.climate(n, a, b, cc), "String(celsius, 1)", "String(h, 1)", "String(pa / 100.0, 1)")}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "orientation": {
+        const [a0, a1] = [BNO085_ADDRESS, BNO085_ADDRESS_HIGH].map((a) => "0x" + a.toString(16));
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.orientation)}`,
+          `  const uint8_t setFeature[21] = {21, 0, 2, 0, 0xFD, 0x05, 0, 0, 0, 0x10, 0x27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};`,
+          `  uint8_t addr = ${a0};`,
+          `  Wire.beginTransmission(addr);`,
+          `  Wire.write(setFeature, 21);`,
+          `  if (Wire.endTransmission() != 0) {`,
+          `    addr = ${a1};`,
+          `    Wire.beginTransmission(addr);`,
+          `    Wire.write(setFeature, 21);`,
+          `    if (Wire.endTransmission() != 0) {`,
+          `      ${say(() => t.noAnswer(n))}`,
+          `      return;`,
+          `    }`,
+          `  }`,
+          `  for (int round = 0; round < 8; round++) {`,
+          `    delay(20);`,
+          `    if (Wire.requestFrom(addr, (uint8_t)4) != 4) continue;`,
+          `    uint8_t head[4];`,
+          `    for (int i = 0; i < 4; i++) head[i] = Wire.read();`,
+          `    int len = (head[0] | (head[1] << 8)) & 0x7FFF;`,
+          `    if (len <= 4 || len > 32) continue;`,
+          `    if (Wire.requestFrom(addr, (uint8_t)len) != len) continue;`,
+          `    uint8_t data[32];`,
+          `    for (int i = 0; i < len; i++) data[i] = Wire.read();`,
+          `    int k = (data[4] == 0xFB) ? 9 : 4;`,
+          `    if (data[2] != 3 || data[k] != 0x05) continue;`,
+          `    float q[4];`,
+          `    for (int i = 0; i < 4; i++) q[i] = (int16_t)(data[k + 4 + 2 * i] | (data[k + 5 + 2 * i] << 8)) / 16384.0;`,
+          `    float roll = atan2(2 * (q[3] * q[0] + q[1] * q[2]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])) * 180 / PI;`,
+          `    float pitch = asin(constrain(2 * (q[3] * q[1] - q[2] * q[0]), -1, 1)) * 180 / PI;`,
+          `    float yaw = atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2])) * 180 / PI;`,
+          `    ${say((a, b, cc) => t.orientation(n, a, b, cc), "String(yaw, 1)", "String(pitch, 1)", "String(roll, 1)")}`,
+          `    return;`,
+          `  }`,
+          `  ${say(() => t.noAnswer(n))}`,
           `}`,
           "",
         );

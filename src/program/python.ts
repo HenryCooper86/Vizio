@@ -7,6 +7,7 @@
 import { pyString } from "../export/codeText";
 import type { CodeLanguage } from "../export/pinSetupModel";
 import { luxPython } from "../sim/devices/bh1750Math";
+import { orientationPython } from "../sim/devices/bno085Math";
 import { CALIB_HIGH, CALIB_HIGH_LENGTH, CALIB_LOW, CALIB_LOW_LENGTH, CLIMATE_ADDRESSES, FORCED_CTRL_HUM, FORCED_CTRL_MEAS } from "../sim/devices/bme280Math";
 import { lcdPython, matrixPython } from "../sim/devices/displayPython";
 import { DS3231_ADDRESS, DS3231_STATUS, rtcTimePython } from "../sim/devices/ds3231Math";
@@ -133,7 +134,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
   const orSilent = (body: string[], label: string, message = t.noAnswer, error = "OSError"): string[] => ["try:", ...indent(body), `except ${error}:`, ...indent([say(label, message)])];
 
   // ---- the buses
-  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "tof", "clock", "oled", "lcd", "servoDriver"].includes(j.kind));
+  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "servoDriver"].includes(j.kind));
   const api = micro ? "machine" : "smbus";
   if (plan.bus && onBus) {
     if (micro) {
@@ -143,7 +144,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       extras.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)));
       const controller = plan.bus.controller ?? "";
       extras.push(`I2C_BUS = ${plan.bus.bus ?? Number(/\d+$/.exec(controller)?.[0] ?? 0)}${hobot ? `  ${note(t.i2cBusLook(controller))}` : ""}`);
-      if (plan.jobs.some((j) => ["imu", "climate", "lux", "clock", "lcd", "servoDriver"].includes(j.kind))) {
+      if (plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "clock", "lcd", "servoDriver"].includes(j.kind))) {
         imports.add("from smbus2 import SMBus");
         needPip("smbus2");
         starts.push("try:", "    bus = SMBus(I2C_BUS)", "except OSError:", `    raise SystemExit(${pyString(t.i2cClosed)})`);
@@ -378,6 +379,15 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       const m = named("measure_lux");
       functions.push([`def ${m}():`, ...indent([note(t.lux), ...bare(luxPython(api, ""))])]);
       fn(`${f}()`, [], orSilent([say(label, t.luxReading, `${m}()`)], label));
+      loop.push(`${f}()`);
+    },
+    orientation(_j, label) {
+      const f = named("read_orientation");
+      const m = named("measure_orientation");
+      imports.add("import math");
+      if (!micro) imports.add("from smbus2 import i2c_msg");
+      functions.push([`def ${m}():`, ...indent([note(t.orientation), ...bare(orientationPython(api, ""))])]);
+      fn(`${f}()`, [], orSilent([`yaw, pitch, roll = ${m}()`, say(label, t.orientationReading, "yaw", "pitch", "roll")], label));
       loop.push(`${f}()`);
     },
     tof(_j, label) {

@@ -181,6 +181,18 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           {text(`${fmt(v.pitch)}° ${fmt(v.roll)}°`, -2)}
         </>
       );
+    case "head": {
+      // A head seen from above turns by its yaw; the pitch and roll beside it.
+      return (
+        <g data-sim-head={`${fmt(v.yaw)} ${fmt(v.pitch)} ${fmt(v.roll)}`}>
+          <g className="sim-turn" style={{ transform: `rotate(${v.yaw}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
+            <circle cx={-14} cy={0} r={7} fill="none" stroke={color} strokeWidth={1.5} />
+            <path d="M-14 -7v-4" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
+          </g>
+          {text(`${fmt(v.yaw)}° ${fmt(v.pitch)}° ${fmt(v.roll)}°`, -4)}
+        </g>
+      );
+    }
     case "climate": {
       // A thermometer whose mercury rises with the temperature (-40..85 °C), and the figures beside it.
       const level = Math.max(0, Math.min(1, (v.celsius + 40) / 125));
@@ -447,6 +459,8 @@ const widthOf = (v: SimVisual): number => {
       return 94;
     case "clock": // "2026-11-23" beside the face
       return 92;
+    case "head": // "-180° -90° -180°" beside the head
+      return 112;
     case "climate":
     case "lux": // "10000 lx"
     case "pwm":

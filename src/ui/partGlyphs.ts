@@ -58,10 +58,14 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-relay": [rect(2, 5, 20, 14, 2), rect(5, 8, 8, 8, 0.5), p("M17.5 9.5h.01M17.5 14.5h.01")],
   // MPU-6050: the three axes it measures.
   "part-imu": [p("M12 13V3"), p("m9 6 3-3 3 3"), p("m12 13 8.5 5"), p("m12 13-8.5 5"), p("M16.5 18.5 20.5 18l-1.5-3.8"), p("M7.5 18.5 3.5 18 5 14.2")],
+  // BNO085: a tilted cube (the orientation it reports) with a turn arrow over it.
+  "part-imu-fusion": [p("M12 9 5 12.5v6L12 22l7-3.5v-6z"), p("M5 12.5 12 16l7-3.5M12 16v6"), p("M7 7a6 6 0 0 1 10 0"), p("m17 3 .5 4-4 .5")],
   // PCA9685 servo driver: the chip above its rows of three-pin output ports.
   "part-servo-driver": [rect(2, 4, 20, 16, 2), rect(8.5, 7, 7, 4, 0.5), p("M6 14h.01M10 14h.01M14 14h.01M18 14h.01"), p("M6 17h.01M10 17h.01M14 17h.01M18 17h.01")],
   // WS2812B strip: a length of strip with its square LEDs.
   "part-led-strip": [rect(1.5, 7.5, 21, 9, 1.5), rect(4.5, 10, 3, 4, 0.5), rect(10.5, 10, 3, 4, 0.5), rect(16.5, 10, 3, 4, 0.5)],
+  // NeoPixel ring: sixteen LEDs round a circle, shown by the eight on its axes.
+  "part-led-ring": [circle(12, 12, 9.5), circle(12, 12, 5.5), p("M12 2.5v1M12 20.5v1M2.5 12h1M20.5 12h1M5.3 5.3l.7.7M18 18l.7.7M18 6l.7-.7M5.3 18.7l.7-.7")],
   // An LED: its dome on its rim, the longer leg and the shorter.
   "part-led": [p("M8 14V8a4 4 0 0 1 8 0v6"), p("M6 14h12"), p("M10 14v7.5M14 14v5")],
   // A buzzer: the round can from above, the sound hole in its middle.
@@ -134,6 +138,12 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "power-aa-6": [rect(2, 5, 20, 14, 2), p("M8.7 5v14M15.3 5v14"), p("M2 12h20")],
   // 2S LiPo: the flat pack, its label band and two leads.
   "power-lipo": [rect(2, 7, 16, 10, 1.5), p("M6.5 7v10"), p("M18 10h4M18 14h4")],
+  // 1S LiPo: the flat cell with one band and a lead.
+  "power-lipo-1s": [rect(2, 7, 16, 10, 1.5), p("M6.5 7v10"), p("M18 12h4")],
+  // TP4056 charger: the board, its lightning bolt and a USB plug.
+  "power-charger": [rect(2, 5, 20, 14, 2), p("m11 8-2.5 4H12l-2.5 4"), rect(15, 9, 5, 6, 0.5)],
+  // MT3608 boost converter: the board with its inductor and an arrow up.
+  "power-boost": [rect(2, 6, 20, 12, 2), rect(4.5, 9.5, 5, 5, 0.5), p("M16 15V9"), p("m13.5 11.5 2.5-2.5 2.5 2.5")],
   // 3S LiPo: the same pack with a band for each extra cell.
   "power-lipo-3s": [rect(2, 7, 16, 10, 1.5), p("M7 7v10M12.5 7v10"), p("M18 10h4M18 14h4")],
   // 9 V battery: the block standing up, its two snap terminals on top, one round and one wide.

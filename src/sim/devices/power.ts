@@ -8,12 +8,17 @@
 // (`ctx.loadMa`), shown in amps.
 //
 // Battery curves, piecewise linear in charge: empty, nominal at 50 %, full.
+//   1S LiPo      3.0 V (the 1200 mAh cell's page: the protection "cuts out at 3.0V"),
+//                the pin's volts (3.7 V), the pin's maxVolts (4.2 V)
 //   2S LiPo      6.6 V,        the pin's volts (7.4 V),  the pin's maxVolts (8.4 V)
 //   3S LiPo      9.9 V (the 2S pack's 3.3 V a cell), 11.1 V, 12.6 V
 //   9 V battery  4.8 V (the Energizer 522 sheet's capacities are a "Continuous
 //                discharge to 4.8 volts"), the pin's volts, the pin's volts
 //   AA pack      1.0 V / cell, the pin's volts,          the pin's volts (the catalog figure
 //                is the top of the curve, so a full pack reads exactly that)
+// The TP4056 module's OUT+ follows the cell wired to its B+ (the pads are "the
+// protected load output"), else its catalog figure; the MT3608's follows its
+// `outVolts` setting like the LM2596's.
 // A board reading the rail with analogRead gets these volts on the part's
 // output pin (`readAnalog`). Made up to show what code does; the checks keep
 // using the catalog figures.
@@ -23,12 +28,15 @@ import type { DeviceFactory, SceneKnob } from "../types";
 
 /** The part types this factory serves, for `simModel` to list them without a signal pin. */
 export const POWER_TYPES: readonly string[] = [
+  "lipo-1s",
   "lipo-2s",
   "lipo-3s",
   "battery-9v",
   "aa-pack-4",
   "aa-pack-6",
   "lm2596",
+  "tp4056-module",
+  "mt3608",
   "dc-power-supply-12v",
   "rdk-x5-poe-module",
   "rdk-x5-power-adapter",
@@ -38,7 +46,7 @@ export const POWER_TYPES: readonly string[] = [
 const CELLS: Readonly<Record<string, number>> = { "aa-pack-4": 4, "aa-pack-6": 6 };
 const EMPTY_AA_CELL = 1.0;
 /** A battery that isn't an AA pack: its volts when empty, and whether a full one reads above its nominal figure (the pin's maxVolts). */
-const EMPTY_VOLTS: Readonly<Record<string, number>> = { "lipo-2s": 6.6, "lipo-3s": 9.9, "battery-9v": 4.8 };
+const EMPTY_VOLTS: Readonly<Record<string, number>> = { "lipo-1s": 3.0, "lipo-2s": 6.6, "lipo-3s": 9.9, "battery-9v": 4.8 };
 
 /** Volts at `charge` (0-100 %) on the curve through (0, empty), (50, nominal), (100, full). */
 export function curve(charge: number, empty: number, nominal: number, full: number): number {
@@ -62,6 +70,10 @@ export const power: DeviceFactory = (ctx) => {
       const nominal = out.volts!.value;
       if (cells) return round2(curve(charge, cells * EMPTY_AA_CELL, nominal, nominal));
       return round2(curve(charge, empty ?? nominal, nominal, out.maxVolts?.value ?? nominal));
+    }
+    if (ctx.def.id === "tp4056-module") {
+      const cell = ctx.netVolts?.("b_plus");
+      if (cell !== null && cell !== undefined) return cell;
     }
     if (out) return out.volts!.value;
     // A part that passes power on: whatever supply reaches its power-in line.

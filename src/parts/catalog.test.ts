@@ -211,6 +211,7 @@ describe("part catalog", () => {
         "hc-sr04",
         "tcrt5000",
         "mpu6050-gy521",
+        "bno085",
         "bme280",
         "bh1750",
         "vl53l0x",
@@ -222,8 +223,12 @@ describe("part catalog", () => {
         "rotary-encoder-ky040",
         "aa-pack-4",
         "aa-pack-6",
+        "lipo-1s",
         "lipo-2s",
         "lm2596",
+        "tp4056-module",
+        "mt3608",
+        "neopixel-ring-16",
         "level-shifter-bss138",
         "pi-camera-module-3",
         "rdk-x5",
@@ -3993,6 +3998,31 @@ describe("pinned figures", () => {
       "lm2596 [outVolts=5] in_plus.drawMa": "10",
       "lm2596 [outVolts=5] out_plus.volts": "5",
       "lm2596 [outVolts=5] out_plus.maxCurrentMa": "1500",
+      "lipo-1s [capacityMah=1200] plus.volts": "3.7",
+      "lipo-1s [capacityMah=1200] plus.maxVolts": "4.2",
+      "lipo-1s [capacityMah=1200] plus.maxCurrentMa": "2000",
+      "tp4056-module [] in_plus.minInVolts": "4",
+      "tp4056-module [] in_plus.maxInVolts": "8",
+      "tp4056-module [] in_plus.drawMa": "1050e",
+      "tp4056-module [] b_plus.maxInVolts": "4.2",
+      "tp4056-module [] out_plus.volts": "3.7e",
+      "tp4056-module [] out_plus.maxVolts": "4.2",
+      "tp4056-module [] out_plus.maxCurrentMa": "2000e",
+      "mt3608 [outVolts=5] in_plus.minInVolts": "2",
+      "mt3608 [outVolts=5] in_plus.maxInVolts": "4.5e",
+      "mt3608 [outVolts=5] in_plus.drawMa": "2.2",
+      "mt3608 [outVolts=5] out_plus.volts": "5",
+      "mt3608 [outVolts=5] out_plus.maxCurrentMa": "1000e",
+      "bno085 [] vin.minInVolts": "3",
+      "bno085 [] vin.maxInVolts": "5",
+      "bno085 [] vin.drawMa": "14.64e",
+      "bno085 [] 3vo.volts": "3.3",
+      "bno085 [] 3vo.maxCurrentMa": "100",
+      "bno085 [] int.logic": "3.3",
+      "bno085 [] rst.logic": "3.3",
+      "neopixel-ring-16 [] 5v.minInVolts": "4",
+      "neopixel-ring-16 [] 5v.maxInVolts": "7",
+      "neopixel-ring-16 [] 5v.drawMa": "960",
       "level-shifter-bss138 [] lv.minInVolts": "1.8",
       "level-shifter-bss138 [] lv.drawMa": "1.3e",
       "level-shifter-bss138 [] hv.maxInVolts": "10",
@@ -5086,7 +5116,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max7219-matrix", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max7219-matrix", "neopixel-ring-16", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 

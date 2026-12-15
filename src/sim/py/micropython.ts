@@ -5,7 +5,7 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BH1750, BME280, DS3231, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
+  BH1750, BME280, BNO085, DS3231, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
 } from "./common";
 import { oledScreen } from "../oledScreens";
 import { dhtDecode } from "../devices/dht22Math";
@@ -13,6 +13,7 @@ import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
+import { orientationPython } from "../devices/bno085Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 import { rtcNatives } from "./rtc";
 import { neopixelModule } from "./pixels";
@@ -387,6 +388,24 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "def lux():",
       "    # BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux",
       ...luxPython("machine", "    "),
+      "",
+    );
+  }
+
+  const headSensor = wiredOfType(board, BNO085)[0];
+  const headSda = headSensor && setupPinOf(headSensor, "sda");
+  const headScl = headSensor && setupPinOf(headSensor, "scl");
+  if (headSensor && headSda && headScl && headSda.bus === "i2c-sda" && headScl.bus === "i2c-scl") {
+    imports.add("import time").add("import math");
+    natives.orientation = fn("orientation", () => {
+      const o = orientationAt((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (o === null) throw enodev();
+      return list(o.map((v) => float(v)), true);
+    });
+    src.push(
+      "def orientation():",
+      "    # BNO085 at 0x4A (0x4B with DI high): switch the rotation vector on, read its packet, turn the quaternion into (yaw, pitch, roll) in degrees",
+      ...orientationPython("machine", "    "),
       "",
     );
   }
