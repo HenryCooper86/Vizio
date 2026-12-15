@@ -849,12 +849,22 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .tour-ring, .tutorial-card { transition: none !important; }
 }
 
-/* Show flow: dashes run along a flowing wire, one 16px cycle per second. */
-.wire-flow { stroke-dasharray: 5 11; pointer-events: none; animation-duration: 1s; animation-timing-function: linear; animation-iteration-count: infinite; }
+/* The diagram's motion (R195): one tempo, --beat; every moving thing lasts whole beats or an even share
+   of one (glow.ts's BEAT_S is the same value). Only what the design or the console says is happening
+   moves; at a far zoom, in a busy diagram and with reduced motion nothing marches or pulses, and the
+   state is steady colour and weight alone. */
+.diagram-view { --beat: 1.6s; }
+
+/* Show flow: beads, one every 32 units, travel the way a wire runs, one spacing a beat (20 units a
+   second). Where motion is off a still arrowhead at the wire's middle shows the way instead. */
+.wire-flow {
+  stroke-dasharray: 0.5 31.5; pointer-events: none;
+  animation-duration: var(--beat, 1.6s); animation-timing-function: linear; animation-iteration-count: infinite;
+}
 .wire-flow-forward { animation-name: wire-flow-forward; }
 .wire-flow-backward { animation-name: wire-flow-backward; }
-@keyframes wire-flow-forward { to { stroke-dashoffset: -16; } }
-@keyframes wire-flow-backward { to { stroke-dashoffset: 16; } }
+@keyframes wire-flow-forward { to { stroke-dashoffset: -32; } }
+@keyframes wire-flow-backward { to { stroke-dashoffset: 32; } }
 .wire-flow-arrow { display: none; pointer-events: none; }
 /* The live wires' key, in the diagram's lower left while the console runs. */
 .live-legend {
@@ -865,53 +875,51 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .live-legend-title { font-weight: 600; }
 .live-legend ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
 .live-legend li { display: flex; align-items: center; gap: 4px; color: var(--muted); }
-/* Live wires (R166): a PWM wave's dashes march the way the wire runs (one 12-unit period a step); a bus line's dots pulse in place. */
-.wire-live-march { animation-duration: 0.6s; animation-timing-function: linear; animation-iteration-count: infinite; }
+/* Live wires (R166, R195): a wave's or a motor current's dashes march the way the wire runs, at Show
+   flow's pace (two 12-unit periods in three quarters of a beat). Nothing else on a live wire moves. */
+.wire-live-march { animation-duration: calc(var(--beat, 1.6s) * 0.75); animation-timing-function: linear; animation-iteration-count: infinite; }
 .wire-live-forward { animation-name: wire-live-forward; }
 .wire-live-backward { animation-name: wire-live-backward; }
 @keyframes wire-live-forward { to { stroke-dashoffset: -24; } }
 @keyframes wire-live-backward { to { stroke-dashoffset: 24; } }
-.wire-live-pulse { animation: wire-live-pulse 0.9s ease-in-out infinite alternate; }
-@keyframes wire-live-pulse { from { stroke-opacity: 0.45; } to { stroke-opacity: 1; } }
+
+/* The console's device badges: a horn or rotor turns to its angle (a quarter beat), a wheel spins at
+   its speed (one beat a turn at full speed, set inline), a LiDAR sweeps once a beat, sonar rings ripple
+   once a beat, the second half a beat behind. */
+.sim-turn { transition: transform 0.4s ease-in-out, y 0.4s, fill 0.4s, height 0.4s; }
+.sim-spin { animation: sim-spin var(--beat, 1.6s) linear infinite; }
+@keyframes sim-spin { to { transform: rotate(360deg); } }
+.sim-sweep { animation: sim-spin var(--beat, 1.6s) linear infinite; }
+.sim-ping { animation: sim-ping var(--beat, 1.6s) ease-out infinite; }
+.sim-ping-late { animation-delay: calc(var(--beat, 1.6s) / 2); }
+@keyframes sim-ping { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+/* The ready glow: fades in, then breathes slowly and faintly (three beats, between full and 0.6) while
+   nothing runs; steady while the console runs, so the live wires and badges are what moves. */
+.part-glow { animation: part-glow-in 0.4s ease-out, part-glow-pulse calc(var(--beat, 1.6s) * 3) ease-in-out 0.4s infinite; }
+.diagram-view.is-live .part-glow { animation: part-glow-in 0.4s ease-out; }
+@keyframes part-glow-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes part-glow-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+/* A part's icon turns only while the console has it turning (R195): a motor at its speed, a LiDAR
+   while it sweeps; the length of a turn and its way are set inline. */
+.part-icon-spin { animation: part-icon-spin var(--beat, 1.6s) linear infinite; }
+@keyframes part-icon-spin { to { transform: rotate(360deg); } }
+
+/* Far out or busy: no marching or pulsing; a flowing wire shows its still arrowhead. */
+.diagram-view.is-far .wire-flow, .diagram-view.is-busy .wire-flow { display: none; }
+.diagram-view.is-far .wire-flow-arrow, .diagram-view.is-busy .wire-flow-arrow { display: inline; }
+.diagram-view.is-far .wire-live-march, .diagram-view.is-busy .wire-live-march,
+.diagram-view.is-far .part-icon-spin, .diagram-view.is-far .sim-spin, .diagram-view.is-far .sim-sweep,
+.diagram-view.is-far .sim-ping { animation: none; }
+.diagram-view.is-far .part-glow, .diagram-view.is-busy .part-glow { animation: part-glow-in 0.4s ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   .wire-flow { animation: none !important; display: none; }
   .wire-flow-arrow { display: inline; }
-  .wire-live-march, .wire-live-pulse { animation: none !important; }
-}
-
-/* The console's device badges: a horn or rotor turns to its angle, a wheel spins at its speed,
-   a LiDAR sweeps, sonar rings ripple on each ping. Final states only with reduced motion. */
-.sim-turn { transition: transform 0.4s ease-in-out, y 0.15s, fill 0.15s, height 0.3s; }
-.sim-spin { animation: sim-spin 1.6s linear infinite; }
-@keyframes sim-spin { to { transform: rotate(360deg); } }
-.sim-sweep { animation: sim-spin 2s linear infinite; }
-.sim-ping { animation: sim-ping 0.6s ease-out infinite; }
-.sim-ping-late { animation-delay: 0.3s; }
-@keyframes sim-ping { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
+  .wire-live-march { animation: none !important; }
   .sim-turn { transition: none !important; }
   .sim-spin, .sim-sweep, .sim-ping { animation: none !important; }
-}
-
-/* The ready glow: brightens as it appears, then pulses like Schematica's halo
-   (a 1.5 s ease-in-out cycle between full and a quarter). The pulse starts at
-   full, where the fade-in ends, so the glow never snaps down. Static with reduced motion. */
-.part-glow { animation: part-glow-in 0.6s ease-out, part-glow-pulse 1.5s ease-in-out 0.6s infinite; }
-@keyframes part-glow-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes part-glow-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-/* A ready part's icon runs (R120): a gear, stepper or LiDAR spins, a servo
-   sways, a sensor blinks in step with the glow, a board or supply breathes. */
-.part-icon-spin { animation: part-icon-spin 4s linear infinite; }
-@keyframes part-icon-spin { to { transform: rotate(360deg); } }
-.part-icon-sway { animation: part-icon-sway 2.4s ease-in-out infinite; }
-/* From rest and back to it, so the icon doesn't jump as the part turns ready. */
-@keyframes part-icon-sway { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(40deg); } 75% { transform: rotate(-40deg); } }
-.part-icon-blink { animation: part-icon-blink 1.5s ease-in-out 0.6s infinite; }
-@keyframes part-icon-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-.part-icon-breathe { animation: part-icon-breathe 3s ease-in-out infinite; }
-@keyframes part-icon-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.12); opacity: 0.75; } }
-@media (prefers-reduced-motion: reduce) {
-  .part-glow, .part-icon-spin, .part-icon-sway, .part-icon-blink, .part-icon-breathe { animation: none !important; }
+  .part-glow, .part-icon-spin { animation: none !important; }
 }
 
 /* A tool that is on (Show flow, Console, Assistant) is tinted, not filled: the

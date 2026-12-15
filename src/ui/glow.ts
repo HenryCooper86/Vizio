@@ -6,6 +6,7 @@
 
 import { getPart } from "../parts/catalog";
 import type { Category } from "../parts/types";
+import type { SimVisual } from "../sim/types";
 import { LIGHT, type GlowHue, type Palette } from "./palette";
 
 const BY_PART: Readonly<Record<string, GlowHue>> = {
@@ -53,39 +54,45 @@ export function glowColor(type: string, palette: Palette = LIGHT): string {
   return hue ? palette.glow[hue] : palette.kind[getPart(type)?.category ?? "Helpers"].color;
 }
 
-/** How a ready part's icon moves: a gear spins, a servo sways, a sensor blinks, a board or supply breathes. */
-export type IconMotion = "spin" | "sway" | "blink" | "breathe";
+/** How a part's icon moves while its device runs: a motor or LiDAR spins. */
+export type IconMotion = "spin";
 
-// Parts whose icon has a motion of its own; everything else moves by kind.
-const MOTION_BY_PART: Readonly<Record<string, IconMotion>> = {
-  "tt-gear-motor": "spin",
-  "nema17-stepper": "spin",
-  "n20-encoder-motor": "spin",
-  "ld19-lidar": "spin",
-  sg90: "sway",
-  mg90s: "sway",
-  mg996r: "sway",
-  sts3215: "sway",
-  "ssd1306-oled-i2c": "blink",
-  "lcd-1602-i2c": "blink",
-  "max7219-matrix": "blink",
-  "hc05-bluetooth": "blink",
-  nrf24l01: "blink",
-};
+// Parts whose icon turns while the console has them turning (R120, amended by R195): every
+// other icon stays still, its state being the console's badge above it and the wires into it.
+const SPINS: ReadonlySet<string> = new Set(["tt-gear-motor", "n20-encoder-motor", "ld19-lidar"]);
 
-// The motion a kind's icons share; the Helpers (a button, relay, shifter or
-// adapter) stay still, since they have nothing of their own to show running.
-const MOTION_BY_KIND: Readonly<Partial<Record<Category, IconMotion>>> = {
-  Sensors: "blink",
-  Boards: "breathe",
-  Power: "breathe",
-  Drivers: "breathe",
-};
-
-/** The motion a ready part's icon makes on screen (R120), or null for one that stays still. */
+/** The motion a part's icon can make (R195), or null for one that stays still. */
 export function iconMotion(type: string): IconMotion | null {
-  const own = MOTION_BY_PART[type];
-  if (own) return own;
-  const def = getPart(type);
-  return def ? (MOTION_BY_KIND[def.category] ?? null) : null;
+  return SPINS.has(type) ? "spin" : null;
+}
+
+/**
+ * The diagram's one tempo (R195): every moving thing is a whole number of beats or an even share of
+ * one, so nothing beats against anything else. The same value is `--beat` in styles.css.
+ */
+export const BEAT_S = 1.6;
+
+/** A turn's length in seconds at a speed (-1..1): one beat at full speed, in steps of a tenth, so a reading that wavers doesn't restart the turn. */
+export function spinSeconds(speed: number): number {
+  const step = Math.max(1, Math.round(Math.min(1, Math.abs(speed)) * 10));
+  return Math.round((BEAT_S * 10 * 100) / step) / 100;
+}
+
+/** An icon that runs now: its motion, how long a turn takes, and whether it turns backwards. */
+export type IconRun = { motion: IconMotion; seconds: number; reverse: boolean };
+
+/** Slower than this is standing still: no turn is drawn. */
+const STILL = 0.05;
+
+/**
+ * How a part's icon runs now, from its device's state in the console (R195): only while the part is
+ * actually doing something (a motor turns at a speed, a LiDAR sweeps). Null when it isn't, and
+ * always without the console: being ready is the glow's to say, not the icon's.
+ */
+export function iconRun(type: string, visual: SimVisual | undefined): IconRun | null {
+  if (!visual || iconMotion(type) !== "spin") return null;
+  if (visual.kind === "motor")
+    return Math.abs(visual.speed) < STILL ? null : { motion: "spin", seconds: spinSeconds(visual.speed), reverse: visual.speed < 0 };
+  if (visual.kind === "lidar") return visual.sweeping ? { motion: "spin", seconds: BEAT_S, reverse: false } : null;
+  return null;
 }

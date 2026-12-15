@@ -342,7 +342,8 @@ export interface UiMessages {
     busy: string;
     alreadyConnected: string;
     /** The live wires' key while the console runs (R166). */
-    live: { title: string; high: string; low: string; pwm: string; bus: string; power: string; ground: string };
+    /** The live wires' key: one name per look a wire can have (LiveLook in WireView.tsx). */
+    live: { title: string; high: string; low: string; pwm: string; drive: string; analog: string; float: string; bus: string; off: string; power: string; ground: string };
     wireFailed: string;
     cableFailed: string;
     ambiguous: string;
@@ -678,7 +679,7 @@ const en: UiMessages = {
     samePart: "A cable can't join two ports of the same part.",
     busy: "That port already has a cable.",
     alreadyConnected: "Those pins are already connected.",
-    live: { title: "Live", high: "High", low: "Low", pwm: "PWM", bus: "Bus", power: "Supply", ground: "Ground" },
+    live: { title: "Live", high: "High", low: "Low", pwm: "PWM", drive: "Motor current", analog: "Analog level", float: "Not held", bus: "Bus", off: "Off", power: "Supply", ground: "Ground" },
     wireFailed: "Couldn't add that wire.",
     cableFailed: "Couldn't add that cable.",
     ambiguous: "Zoomed in — tap the pin you want.",
@@ -1022,7 +1023,7 @@ const zh: UiMessages = {
     samePart: "线缆不能连接同一个元件上的两个接口。",
     busy: "这个接口已经连接了线缆。",
     alreadyConnected: "这两个引脚已经连接了。",
-    live: { title: "实时", high: "高电平", low: "低电平", pwm: "PWM", bus: "总线", power: "电源", ground: "地" },
+    live: { title: "实时", high: "高电平", low: "低电平", pwm: "PWM", drive: "电机电流", analog: "模拟电平", float: "悬空", bus: "总线", off: "无电流", power: "电源", ground: "地" },
     wireFailed: "无法添加这条导线。",
     cableFailed: "无法添加这条线缆。",
     ambiguous: "已放大——请点按你要的引脚。",

@@ -12,7 +12,9 @@ import { summaryHtml } from "../export/summary";
 import { LangProvider } from "../i18n/LangProvider";
 import { CATALOG } from "../parts/catalog";
 import { Diagram } from "./Diagram";
-import { glowColor, iconMotion } from "./glow";
+import { BEAT_S, glowColor, iconMotion, iconRun, spinSeconds } from "./glow";
+import type { SimVisual } from "../sim/types";
+import { readFileSync } from "node:fs";
 import { DARK, LIGHT, STUDIO } from "./palette";
 import { KIND_LOOK, partLook } from "./partLook";
 import { ICON_NODES } from "./partIcons";
@@ -112,23 +114,41 @@ describe("a ready part never looks wrong", () => {
   });
 });
 
-describe("iconMotion", () => {
-  it("spins a gear, stepper and LiDAR, sways a servo, blinks a sensor, breathes a board or supply, stills a helper", () => {
+describe("iconMotion and iconRun (R195)", () => {
+  it("only a motor or LiDAR icon can turn; every other icon stays still", () => {
     expect(iconMotion("tt-gear-motor")).toBe("spin");
-    expect(iconMotion("nema17-stepper")).toBe("spin");
+    expect(iconMotion("n20-encoder-motor")).toBe("spin");
     expect(iconMotion("ld19-lidar")).toBe("spin");
-    expect(iconMotion("sg90")).toBe("sway");
-    expect(iconMotion("sts3215")).toBe("sway");
-    expect(iconMotion("hc-sr04")).toBe("blink");
-    expect(iconMotion("pi-camera-module-3")).toBe("blink");
-    expect(iconMotion("ssd1306-oled-i2c")).toBe("blink");
-    expect(iconMotion("arduino-uno-r3")).toBe("breathe");
-    expect(iconMotion("lipo-2s")).toBe("breathe");
-    expect(iconMotion("l298n")).toBe("breathe");
-    expect(iconMotion("push-button-6mm")).toBeNull();
-    expect(iconMotion("level-shifter-bss138")).toBeNull();
-    expect(iconMotion("no-such-part")).toBeNull();
-    for (const p of CATALOG) expect([null, "spin", "sway", "blink", "breathe"]).toContain(iconMotion(p.id));
+    // A stepper's console state is an angle, not a speed: its badge turns, its icon doesn't.
+    expect(iconMotion("nema17-stepper")).toBeNull();
+    for (const t of ["sg90", "sts3215", "hc-sr04", "ssd1306-oled-i2c", "arduino-uno-r3", "lipo-2s", "l298n", "push-button-6mm", "no-such-part"])
+      expect(iconMotion(t), t).toBeNull();
+    for (const p of CATALOG) expect([null, "spin"]).toContain(iconMotion(p.id));
+  });
+
+  it("runs only while the console has the part doing something", () => {
+    expect(iconRun("tt-gear-motor", undefined)).toBeNull();
+    expect(iconRun("tt-gear-motor", { kind: "motor", speed: 0 })).toBeNull();
+    expect(iconRun("tt-gear-motor", { kind: "motor", speed: 0.02 })).toBeNull();
+    expect(iconRun("tt-gear-motor", { kind: "motor", speed: 1 })).toEqual({ motion: "spin", seconds: BEAT_S, reverse: false });
+    expect(iconRun("tt-gear-motor", { kind: "motor", speed: -0.5 })).toEqual({ motion: "spin", seconds: 3.2, reverse: true });
+    expect(iconRun("ld19-lidar", { kind: "lidar", sweeping: true, angle: 0 })).toEqual({ motion: "spin", seconds: BEAT_S, reverse: false });
+    expect(iconRun("ld19-lidar", { kind: "lidar", sweeping: false, angle: 0 })).toBeNull();
+    // A part whose icon never turns, whatever its state.
+    expect(iconRun("sg90", { kind: "servo", angle: 30 })).toBeNull();
+  });
+
+  it("turns in steps of a tenth of full speed, so a wavering speed never restarts the turn", () => {
+    expect(spinSeconds(0.49)).toBe(spinSeconds(0.52));
+    expect(spinSeconds(-0.49)).toBe(spinSeconds(0.5));
+    expect(spinSeconds(1)).toBe(BEAT_S);
+    expect(spinSeconds(0.06)).toBe(BEAT_S * 10);
+    expect(spinSeconds(3)).toBe(BEAT_S);
+  });
+
+  it("is the same tempo as the stylesheet's beat", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).toMatch(new RegExp(`\\.diagram-view \\{ --beat: ${BEAT_S}s; \\}`));
   });
 });
 
@@ -150,30 +170,24 @@ describe("the glow on screen", () => {
     expect(container.querySelectorAll("[data-ready]").length).toBe(d.parts.length);
   });
 
-  it("a ready part's icon moves by its kind; a part that isn't ready keeps a still icon", () => {
+  it("a ready part's icon stays still while nothing runs; a motor's turns only while the console turns it (R195)", () => {
     const d = obstacleCar();
-    const { container } = draw(d);
-    const ready = readyParts(d, runChecks(d));
-    expect(ready.size).toBe(d.parts.length);
-    for (const p of d.parts) {
-      const icon = container.querySelector(`[data-part="${p.id}"] [data-part-icon]`)!;
-      const moving = icon.querySelector("[data-icon-motion]");
-      const motion = iconMotion(p.type);
-      if (motion) {
-        expect(moving, p.type).not.toBeNull();
-        expect(moving!.getAttribute("data-icon-motion")).toBe(motion);
-        expect(moving!.getAttribute("class")).toBe(`part-icon-${motion}`);
-      } else expect(moving, p.type).toBeNull();
-    }
-    expect(container.querySelectorAll('[data-icon-motion="spin"]').length).toBe(d.parts.filter((p) => p.type === "tt-gear-motor").length);
-
-    const b = builder();
-    const uno = b.add("arduino-uno-r3", { usb: false });
-    const motor = b.add("tt-gear-motor");
-    b.wire([motor, "m1"], [uno, "d3"]);
-    const still = draw(b.design).container;
-    expect(still.querySelector("[data-ready='true']")).toBeNull();
-    expect(still.querySelector("[data-icon-motion]")).toBeNull();
+    expect(draw(d).container.querySelector("[data-icon-motion]")).toBeNull();
+    const [left, right] = d.parts.filter((p) => p.type === "tt-gear-motor");
+    const sim = new Map<string, SimVisual>([
+      [left.id, { kind: "motor", speed: -1 }],
+      [right.id, { kind: "motor", speed: 0 }],
+    ]);
+    const { container } = render(
+      <Diagram design={d} warnings={runChecks(d)} selection={null} highlight={null} readOnly={false} sim={sim}
+        onSelect={() => {}} onPreview={() => {}} onCommit={() => {}} onApply={() => {}} />,
+    );
+    const turning = container.querySelectorAll<SVGGElement>("[data-icon-motion]");
+    expect(turning).toHaveLength(1);
+    expect(turning[0].closest("[data-part]")!.getAttribute("data-part")).toBe(left.id);
+    expect(turning[0].getAttribute("class")).toBe("part-icon-spin");
+    expect(turning[0].style.animationDuration).toBe(`${BEAT_S}s`);
+    expect(turning[0].style.animationDirection).toBe("reverse");
   });
 
   it("a part with a to-finish todo has no glow", () => {
