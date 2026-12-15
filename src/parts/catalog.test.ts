@@ -3870,9 +3870,9 @@ describe("pinned figures", () => {
       "sg90 [] vplus.maxInVolts": "6",
       "sg90 [] vplus.drawMa": "825e",
       "mg996r [] vplus.minInVolts": "4.8",
-      "micro-oled-hdmi-kit [] usb-vbus.drawMa": "800",
-      "micro-oled-hdmi-kit [] usb-vbus.maxInVolts": "5.25e",
-      "micro-oled-hdmi-kit [] usb-vbus.minInVolts": "3.6",
+      "micro-oled-hdmi-kit [] vin.drawMa": "800",
+      "micro-oled-hdmi-kit [] vin.maxInVolts": "5",
+      "micro-oled-hdmi-kit [] vin.minInVolts": "3.6",
       "mg996r [] vplus.maxInVolts": "7.2",
       "mg996r [] vplus.drawMa": "2500",
       "l298n [reg5v=true,enJumpers=true] vs.minInVolts": "7",
@@ -5593,25 +5593,23 @@ describe("the LCD 1602 (I²C) and the MAX7219 matrix (R176)", () => {
 describe("HDMI", () => {
   const SHEET = "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf";
 
-  it("the HUD kit is a display with a micro-HDMI input and a USB-C power input, and no pins to wire", () => {
+  it("the HUD kit is a display with a micro-HDMI input and two power leads, and no USB-C socket", () => {
     const kit = getPart("micro-oled-hdmi-kit")!;
     expect(kit.category).toBe("Displays");
-    expect(kit.ports).toEqual([
-      { id: "hdmi", label: "Micro-HDMI in", type: "micro-hdmi", required: true, video: "in" },
-      { id: "usb", label: "USB-C power", type: "usb-c", required: true },
-    ]);
+    // The adapter's photos show a red and a black lead on its pads and no socket but the micro-HDMI
+    // input (the sheet's "type-c connector" line is read as a slip, R201 amended by R202).
+    expect(kit.ports).toEqual([{ id: "hdmi", label: "Micro-HDMI in", type: "micro-hdmi", required: true, video: "in" }]);
     const pins = pinsOf("micro-oled-hdmi-kit");
-    expect(pins.every((p) => p.port)).toBe(true);
-    expect(pins.map((p) => [p.id, p.kind, p.port!.id, p.port!.line])).toEqual([
-      ["usb-vbus", "power-in", "usb", "vbus"],
-      ["usb-gnd", "ground", "usb", "gnd"],
+    expect(pins.map((p) => [p.id, p.kind, p.label, !!p.port])).toEqual([
+      ["vin", "power-in", "+ (red lead)", false],
+      ["gnd", "ground", "− (black lead)", false],
     ]);
     const vbus = pins[0];
     expect(vbus.powersPart).toBe(true);
     expect(vbus.required).toBe(true);
     // "Power Supply | 3.6 (Min.) … 5 (Max.) V", "Current | 800 (Min.) mA", "power dissipation | 2 (Typ.) W".
     expect(fig(vbus.minInVolts)).toEqual({ value: 3.6, estimate: false });
-    expect(fig(vbus.maxInVolts)).toEqual({ value: 5.25, estimate: true });
+    expect(fig(vbus.maxInVolts)).toEqual({ value: 5, estimate: false });
     expect(fig(vbus.drawMa)).toEqual({ value: 800, estimate: false });
     expect(fig(vbus.typicalMa)).toEqual({ value: 400, estimate: true });
     for (const f of [vbus.minInVolts, vbus.maxInVolts, vbus.drawMa, vbus.typicalMa]) expect(f!.source).toBe(SHEET);

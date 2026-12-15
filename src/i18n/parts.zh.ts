@@ -298,8 +298,8 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "micro-oled-hdmi-kit": {
     description:
-      "DisplayModule 的 0.71 英寸 micro OLED HDMI 套件，单屏，用于 AR 眼镜和头盔抬头显示：DM-OLEDC070-661 显示屏（Sony ECX335SN-6，1920 × 1080、60 Hz，亮度最高 3000 cd/m²）装在 DM-ADTTR-028-1 HDMI 转 LVDS 转接板上。它显示主板送到它 Micro HDMI 输入口的画面，例如 Raspberry Pi 的桌面；Raspberry Pi 4 或 5 需要一条 Micro HDMI 转 Micro HDMI 线缆，RDK 主板需要一条 Micro HDMI 转 HDMI 线缆。它的 USB-C 插座接 3.6–5 V，电源至少要能提供 800 mA。它没有要接线的引脚。价格为显示屏和转接板合计。",
-    ports: { hdmi: "Micro HDMI 输入", usb: "USB-C 电源接口" },
+      "DisplayModule 的 0.71 英寸 micro OLED HDMI 套件，单屏，用于 AR 眼镜和头盔抬头显示：DM-OLEDC070-661 显示屏（Sony ECX335SN-6，1920 × 1080、60 Hz，亮度最高 3000 cd/m²）装在 DM-ADTTR-028-1 HDMI 转 LVDS 转接板上。它显示主板送到它 Micro HDMI 输入口的画面，例如 Raspberry Pi 的桌面；Raspberry Pi 4 或 5 需要一条 Micro HDMI 转 Micro HDMI 线缆，RDK 主板需要一条 Micro HDMI 转 HDMI 线缆。它的红色（+）和黑色（−）电源引线接 3.6–5 V，电源至少要能提供 800 mA。价格为显示屏和转接板合计。",
+    ports: { hdmi: "Micro HDMI 输入" },
   },
   "st7735r-tft-128x160": {
     description:

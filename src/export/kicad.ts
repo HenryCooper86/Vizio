@@ -389,14 +389,26 @@ function layout(plan: KicadPlan, lang: Lang, labelOf: Map<string, string>, textW
   return { placed: p.placed, size: node("paper", quote("User"), num(round(p.needW)), num(round(p.needH))) };
 }
 
+/**
+ * A part's power outputs that a tie joins to an earlier one (the Pi's two 3V3 pins): one rail, so only
+ * the first is drawn as a power output. KiCad's checks call two joined power outputs an error.
+ */
+function tiedPowerOuts(def: PartDef, pins: PinDef[]): Set<string> {
+  const kindOf = new Map(pins.map((p) => [p.id, p.kind]));
+  const later = new Set<string>();
+  for (const tie of def.ties ?? []) tie.filter((id) => kindOf.get(id) === "power-out").slice(1).forEach((id) => later.add(id));
+  return later;
+}
+
 function libSymbol(s: Placed): Node {
   const name = s.libName;
+  const demoted = tiedPowerOuts(s.def, [...s.left, ...s.right]);
   const prop = (key: string, value: string, x: number, y: number, hide?: boolean) =>
     node("property", quote(key), quote(value), at(x, y), fontJustified("left", hide));
   const pin = (p: PinDef, side: "left" | "right", row: number) =>
     node(
       "pin",
-      PIN_TYPE[p.kind],
+      demoted.has(p.id) ? "passive" : PIN_TYPE[p.kind],
       "line",
       side === "left" ? at(-s.pinLen, -(row + 1) * G, 0) : at(s.width + s.pinLen, -(row + 1) * G, 180),
       node("length", num(s.pinLen)),

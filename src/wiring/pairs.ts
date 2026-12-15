@@ -103,6 +103,10 @@ export function workOut(part: PartDef, board: PartDef, lang: Lang = "en"): Wirin
   if (!placedBoard.partId || !placedPart.partId) return null;
   const found = planWithParts(d, placedPart.partId, { lang });
   if (!found.ok) return null;
+  // A socket the part needs is filled by a cable, which a page of wires can't give (the HDMI kit's
+  // picture): with one left empty the part isn't finished, so there is no page.
+  const cabled = (port: string) => found.design.cables.some((c) => [c.a, c.b].some((e) => e.part === placedPart.partId && e.port === port));
+  if ((part.ports ?? []).some((q) => q.required && !cabled(q.id))) return null;
   const alone = found.added.length ? planConnection(d, placedPart.partId, { lang }) : null;
   const plan = { ...found, design: laidOut(found, placedBoard.partId), why: alone?.ok ? alone.left : [] };
   const { why, ...settled } = settle(slug, plan);

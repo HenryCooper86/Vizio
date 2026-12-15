@@ -1,4 +1,3 @@
-import { portLine } from "../ports";
 import type { Figure, PartDef, PortDef } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
 
@@ -31,33 +30,32 @@ export const MICRO_OLED_PICTURE: { width: Figure; height: Figure } = {
 };
 
 const MIN_VOLTS: Figure = { value: 3.6, source: KIT_SHEET };
-// Estimate. The sheet's table gives 5 V as the most, and the socket is
-// USB-C, whose 5 V supplies run a little above it (the RDK X5 Power Adapter
-// gives "5.1 V at the plug"); a USB supply may give up to 5.25 V at the plug
-// (USB 2.0 specification, VBUS), so that is the limit taken, not the sheet's
-// rounder 5 V, which no USB supply in the catalog would meet.
-const MAX_VOLTS: Figure = { value: 5.25, source: KIT_SHEET, estimate: true };
+const MAX_VOLTS: Figure = { value: 5, source: KIT_SHEET };
 // "Current | 800 (Min.) mA": the current the supply must be able to give,
 // the sheet's own figure for what the kit needs.
 const DRAW: Figure = { value: 800, source: KIT_SHEET };
-// Estimate. "power dissipation | 2 (Typ.) W", at the USB socket's 5 V: 400 mA.
-// The sheet doesn't say at which voltage the 2 W was measured.
+// Estimate. "power dissipation | 2 (Typ.) W", at 5 V: 400 mA. The sheet
+// doesn't say at which voltage the 2 W was measured.
 const TYPICAL: Figure = { value: 400, source: KIT_SHEET, estimate: true };
 
-// Video: "Input interface | Micro-HDMI". Power: the sheet's "External Pins":
-// "the input interface is a standard type-c connector", the "external power
-// supply" its overview asks for when the HDMI source can't give 800 mA on
-// HDMI's 5 V. No board's documents give that much on their HDMI port, so the
-// USB-C socket is the kit's one power input here.
+// Video: "Input interface | Micro-HDMI". Power: the adapter's photos on its
+// product page (ADAPTER_PAGE) show a red and a black lead soldered to its
+// pads beside the micro-HDMI socket and the LVDS connector, and no other
+// socket. The sheet's one line "the input interface is a standard type-c
+// connector" counts a single input while its table names Micro-HDMI, so it is
+// read as a slip for the video input, not a third connector (R201, amended).
+// The overview asks for "external power supply" when the HDMI source can't
+// give 800 mA on HDMI's 5 V; no board's documents give that much on their
+// HDMI port, so the leads are the kit's power input here. Their labels say
+// the leads' colours, as the photos show them; nothing on the board names them.
 const HDMI: PortDef = { id: "hdmi", label: "Micro-HDMI in", type: "micro-hdmi", required: true, video: "in" };
-const USB: PortDef = { id: "usb", label: "USB-C power", type: "usb-c", required: true };
 
 export const microOledHdmiKit: PartDef = {
   id: "micro-oled-hdmi-kit",
   name: "Micro OLED HDMI Kit (0.71-inch)",
   category: "Displays",
   description:
-    "DisplayModule's 0.71-inch micro OLED HDMI kit for AR glasses and helmet head-up displays, single screen: the DM-OLEDC070-661 display (a Sony ECX335SN-6, 1920 × 1080 at 60 Hz, up to 3000 cd/m²) on the DM-ADTTR-028-1 HDMI to LVDS adapter board. It shows the picture a board sends to its micro-HDMI input, such as a Raspberry Pi's desktop; a Raspberry Pi 4 or 5 needs a micro-HDMI to micro-HDMI cable, an RDK board a micro-HDMI to HDMI cable. It takes 3.6–5 V on its USB-C socket from a supply that gives at least 800 mA. It has no pins to wire. The price is the display and the adapter together.",
+    "DisplayModule's 0.71-inch micro OLED HDMI kit for AR glasses and helmet head-up displays, single screen: the DM-OLEDC070-661 display (a Sony ECX335SN-6, 1920 × 1080 at 60 Hz, up to 3000 cd/m²) on the DM-ADTTR-028-1 HDMI to LVDS adapter board. It shows the picture a board sends to its micro-HDMI input, such as a Raspberry Pi's desktop; a Raspberry Pi 4 or 5 needs a micro-HDMI to micro-HDMI cable, an RDK board a micro-HDMI to HDMI cable. It takes 3.6–5 V on its red (+) and black (−) power leads from a supply that gives at least 800 mA. The price is the display and the adapter together.",
   keywords: [
     "micro oled",
     "oled",
@@ -83,15 +81,20 @@ export const microOledHdmiKit: PartDef = {
   buy: searchBuy("Sony ECX335 0.71寸 micro OLED HDMI 驱动板 套件"),
   sources: [KIT_SHEET, KIT_SHEET_DUAL, ADAPTER_PAGE, PANEL_PAGE, PANEL_SHEET],
   pins: [
-    portLine(USB.id, "vbus", "USB-C VBUS", "power-in", {
+    {
+      id: "vin",
+      label: "+ (red lead)",
+      kind: "power-in",
+      group: "power",
+      side: "left",
       minInVolts: MIN_VOLTS,
       maxInVolts: MAX_VOLTS,
       drawMa: DRAW,
       typicalMa: TYPICAL,
       powersPart: true,
       required: true,
-    }),
-    portLine(USB.id, "gnd", "USB-C GND", "ground"),
+    },
+    { id: "gnd", label: "− (black lead)", kind: "ground", group: "power", side: "left", required: true },
   ],
-  ports: [HDMI, USB],
+  ports: [HDMI],
 };

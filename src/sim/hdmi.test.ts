@@ -20,13 +20,20 @@ import { pythonRepl } from "./pyRepl";
 
 const KIT = "micro-oled-hdmi-kit";
 
-/** A board with the kit on `port`, the kit powered by the RDK X5 Power Adapter on its USB-C. */
+/** A supply on the kit's two leads: a 1S LiPo, whose 3.7 V is inside the sheet's 3.6–5 V. */
+function powerKit(b: ReturnType<typeof builder>, kit: string) {
+  const cell = b.add("lipo-1s");
+  b.wire([cell, "plus"], [kit, "vin"]);
+  b.wire([cell, "minus"], [kit, "gnd"]);
+}
+
+/** A board with the kit on `port`, the kit powered on its leads. */
 function hud(boardType: string, port: string, powered = true) {
   const b = builder();
   const board = b.add(boardType);
   const kit = b.add(KIT);
   b.cable([board, port], [kit, "hdmi"]);
-  if (powered) b.cable([b.add("rdk-x5-power-adapter"), "usb"], [kit, "usb"]);
+  if (powered) powerKit(b, kit);
   return { d: b.design, board, kit, b };
 }
 
@@ -56,7 +63,7 @@ describe("the HUD kit on a board's HDMI port", () => {
   it("is unfinished without its picture or without power, and isn't ready", () => {
     const b = builder();
     const kit = b.add(KIT);
-    b.cable([b.add("rdk-x5-power-adapter"), "usb"], [kit, "usb"]);
+    powerKit(b, kit);
     const w = runChecks(b.design);
     expect(w.some((x) => x.rule === "unfinished" && x.parts.includes(kit))).toBe(true);
     expect(readyParts(b.design, w).has(kit)).toBe(false);
@@ -190,9 +197,16 @@ describe("the starter program, Connect it for me and the wiring guides", () => {
     if (text) expect(text.code).toContain("an HDMI display shows the board's desktop or console");
   });
 
-  it("Connect it for me refuses a part that only takes cables, and no wiring guide is made for it", () => {
-    const { d, kit } = hud("raspberry-pi-5", "hdmi0");
-    expect(planConnection(d, kit)).toEqual({ ok: false, reason: "cables" });
+  it("Connect it for me wires its power leads, and no wiring guide is made for it, since a page can't give its cable", () => {
+    const { d, kit, board } = hud("raspberry-pi-5", "hdmi0", false);
+    const plan = planConnection(d, kit);
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.wires.map((w) => [w.from.pin, w.to.part === board ? w.to.pin : "?"]).sort()).toEqual([
+      ["gnd", "pin6"],
+      ["vin", "pin2"],
+    ]);
+    expect(runChecks(plan.design)).toEqual([]);
     for (const board of ["raspberry-pi-5", "arduino-uno-r3", "pi-pico-2"]) expect(workOut(getPart(KIT)!, getPart(board)!)).toBeNull();
   });
 });

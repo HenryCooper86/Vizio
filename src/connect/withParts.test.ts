@@ -108,8 +108,9 @@ describe("every part on every board", () => {
   it("leaves only the parts that truly can't be finished", () => {
     const left: Record<string, number> = {};
     for (const { type, plan } of all) if (!plan.complete) left[type] = (left[type] ?? 0) + 1;
-    // No supply in the catalog fits an MG996R's stall, and six boards have no analog input.
-    expect(left).toEqual({ mg996r: 14, "photoresistor-ky018": 6, "joystick-ky023": 6, "potentiometer-10k": 6, "soil-moisture-capacitive": 6 });
+    // No supply in the catalog fits an MG996R's stall, six boards have no analog input, and the HDMI
+    // kit's picture needs a cable, which no plan of wires gives.
+    expect(left).toEqual({ mg996r: 14, "micro-oled-hdmi-kit": 14, "photoresistor-ky018": 6, "joystick-ky023": 6, "potentiometer-10k": 6, "soil-moisture-capacitive": 6 });
   });
 
   it("never puts a serial part on a pin the board's USB chip holds", () => {

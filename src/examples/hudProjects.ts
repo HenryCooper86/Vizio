@@ -101,27 +101,38 @@ export function s3HelmetHud(lang: Lang = "en"): Design {
   return b.design;
 }
 
-const GLASSES: Record<Lang, { supply: string }> = {
-  en: { supply: "Display's USB-C supply" },
-  zh: { supply: "显示套件的 USB-C 电源" },
+const GLASSES: Record<Lang, { boost: string }> = {
+  en: { boost: "Boost for the display" },
+  zh: { boost: "显示屏升压模块" },
 };
 
 /**
- * AR glasses: a Raspberry Pi 4 sends its picture over micro-HDMI to a 0.71 inch micro OLED kit, which
- * takes its own power over USB-C, and reads a BNO085 head tracker on its I²C pins.
+ * AR glasses: a Raspberry Pi 4 sends its picture over micro-HDMI to a 0.71 inch micro OLED kit and
+ * reads a BNO085 head tracker on its I²C pins. The kit needs a supply that gives 800 mA, more than the
+ * Pi's 5 V pins are rated for, so it has its own: a 1S LiPo on a TP4056 charger and an MT3608 boost
+ * set to 5 V, its ground joined to the Pi's.
  */
 export function pi4ArGlasses(lang: Lang = "en"): Design {
   const b = start(EXAMPLE_TEXT[lang]["pi4-ar-glasses"].title);
-  const kit = b.add("micro-oled-hdmi-kit", 0, 40);
-  const supply = b.add("rdk-x5-power-adapter", 0, 320);
-  const pi = b.add("raspberry-pi-4", 420, 0);
-  const imu = b.add("bno085", 860, 40);
-  b.name(supply, GLASSES[lang].supply);
+  const cell = b.add("lipo-1s", 0, 520);
+  const charger = b.add("tp4056-module", 0, 300);
+  const boost = b.add("mt3608", 0, 120);
+  const kit = b.add("micro-oled-hdmi-kit", 300, 340);
+  const pi = b.add("raspberry-pi-4", 620, 0);
+  const imu = b.add("bno085", 1060, 40);
+  b.name(boost, GLASSES[lang].boost);
 
-  // The picture on a micro-HDMI cable from the Pi's HDMI0; the kit's power on its own USB-C supply,
-  // because no board's documents say how much current its HDMI 5 V line gives.
+  // The picture on a micro-HDMI cable from the Pi's HDMI0.
   b.cable([pi, "hdmi0"], [kit, "hdmi"]);
-  b.cable([supply, "usb"], [kit, "usb"]);
+
+  // The kit's power on its two leads: the cell through the charger to the boost (its trimmer at 5 V).
+  b.wire([cell, "plus"], [charger, "b_plus"]);
+  b.wire([cell, "minus"], [charger, "b_minus"]);
+  b.wire([charger, "out_plus"], [boost, "in_plus"]);
+  b.wire([charger, "out_minus"], [boost, "in_minus"]);
+  b.wire([boost, "out_plus"], [kit, "vin"]);
+  b.wire([boost, "out_minus"], [kit, "gnd"]);
+  b.wire([boost, "out_minus"], [pi, "pin14"]);
 
   // The tracker on the Pi's 3.3 V and its I²C pins (GPIO2 and GPIO3).
   b.wire([pi, "pin1"], [imu, "vin"]);

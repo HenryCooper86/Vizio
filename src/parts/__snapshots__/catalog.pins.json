@@ -16695,26 +16695,21 @@
             "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
             "value": 800
           },
-          "group": "port",
-          "id": "usb-vbus",
+          "group": "power",
+          "id": "vin",
           "kind": "power-in",
-          "label": "USB-C VBUS",
+          "label": "+ (red lead)",
           "maxInVolts": {
-            "estimate": true,
             "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
-            "value": 5.25
+            "value": 5
           },
           "minInVolts": {
             "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
             "value": 3.6
           },
-          "port": {
-            "id": "usb",
-            "line": "vbus"
-          },
           "powersPart": true,
           "required": true,
-          "side": "bottom",
+          "side": "left",
           "typicalMa": {
             "estimate": true,
             "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
@@ -16722,15 +16717,12 @@
           }
         },
         {
-          "group": "port",
-          "id": "usb-gnd",
+          "group": "power",
+          "id": "gnd",
           "kind": "ground",
-          "label": "USB-C GND",
-          "port": {
-            "id": "usb",
-            "line": "gnd"
-          },
-          "side": "bottom"
+          "label": "− (black lead)",
+          "required": true,
+          "side": "left"
         }
       ]
     },
@@ -16741,12 +16733,6 @@
         "required": true,
         "type": "micro-hdmi",
         "video": "in"
-      },
-      {
-        "id": "usb",
-        "label": "USB-C power",
-        "required": true,
-        "type": "usb-c"
       }
     ],
     "ties": null
