@@ -13,7 +13,7 @@ import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, 
 import { LIGHT, type Palette } from "./palette";
 import { ICON_STROKE, IconShapes, partLook, portColor } from "./partLook";
 import { partPreview } from "./partPreview";
-import { iconMotion } from "./glow";
+import type { IconRun } from "./glow";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const RADIUS = 4;
@@ -97,10 +97,12 @@ type Props = {
   palette?: Palette;
   /** The ready glow's colour (screen only; exports never pass it). */
   glow?: string;
+  /** How the icon runs now, while the console has the part doing something (screen only, R195). */
+  run?: IconRun | null;
 };
 
 export function PartBox(props: Props) {
-  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en", palette: C = LIGHT, glow } = props;
+  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en", palette: C = LIGHT, glow, run } = props;
   const ui = UI[lang];
   const text = partText(lang, part.type);
   const def = getPart(part.type);
@@ -114,8 +116,6 @@ export function PartBox(props: Props) {
   const sideMax = sideLabelMax(width, hasLeft && hasRight);
 
   const look = partLook(part.type, C, part.color);
-  // A ready part's icon moves by its kind (R120): screen only, like the glow.
-  const motion = glow ? iconMotion(part.type) : null;
   const tileSize = isBoard ? TILE.boardSize : TILE.size;
   const tileY = topH + (headerH - tileSize) / 2;
   const iconAt = (tileSize - ICON) / 2;
@@ -201,9 +201,13 @@ export function PartBox(props: Props) {
           fill={isBoard ? C.onBoard : look.tint} fillOpacity={isBoard ? 0.14 : 1} />
         <g data-part-icon="" transform={`translate(${TILE.x + iconAt} ${tileY + iconAt}) scale(${ICON / 24})`}
           stroke={isBoard ? C.onBoard : look.color} {...ICON_STROKE}>
-          {motion ? (
-            // The icon turns or fades about its own centre (the 24-unit grid's middle).
-            <g className={`part-icon-${motion}`} data-icon-motion={motion} style={{ transformOrigin: "12px 12px" }}>
+          {run ? (
+            // The icon turns about its own centre (the 24-unit grid's middle), at the device's own speed.
+            <g
+              className={`part-icon-${run.motion}`}
+              data-icon-motion={run.motion}
+              style={{ transformOrigin: "12px 12px", animationDuration: `${run.seconds}s`, animationDirection: run.reverse ? "reverse" : "normal" }}
+            >
               {artwork}
             </g>
           ) : (

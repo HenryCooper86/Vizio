@@ -38,6 +38,7 @@ import type { SimVisual } from "../sim/types";
 import { wireFlow } from "../checks/flow";
 import { liveWires } from "../sim/liveWires";
 import { LiveLegend } from "./LiveLegend";
+import { BUSY_WIRES, FAR_ZOOM, movingWires } from "./motion";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { contenders, pickNearest } from "./touchPick";
 import {
@@ -891,10 +892,13 @@ export function Diagram(props: DiagramProps) {
   const warnParts = useMemo(() => new Set(hidden ? [] : warnings.flatMap((w) => w.parts)), [warnings, hidden]);
   const warnWires = useMemo(() => new Set(hidden ? [] : warnings.flatMap((w) => w.wires)), [warnings, hidden]);
   const ready = useMemo(() => (hidden ? new Set<string>() : readyParts(design, warnings)), [design, warnings, hidden]);
-  // Skipped while a part is dragged: the routes are the simple ones then.
-  const flows = useMemo(() => (showFlow && !dragging ? wireFlow(design) : null), [showFlow, dragging, design]);
   // While the console runs, what each wire carries now (R166); not while a part is dragged.
   const live = useMemo(() => (sim && !dragging ? liveWires(design, sim) : null), [sim, dragging, design]);
+  const isLive = !!live && live.size > 0;
+  // One look at a time (R195): while the console runs, the live wires replace Show flow; a wave's or a
+  // motor's dashes then march the way Show flow would have them. Skipped while a part is dragged too.
+  const flows = useMemo(() => (showFlow && !dragging && !isLive ? wireFlow(design) : null), [showFlow, dragging, isLive, design]);
+  const busy = movingWires(flows, live) > BUSY_WIRES;
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
   const buildEnds = [];
@@ -910,7 +914,7 @@ export function Diagram(props: DiagramProps) {
 
   return (
     <div
-      className={`diagram-view${view.zoom < 0.5 ? " is-far" : ""}${props.className ? ` ${props.className}` : ""}`}
+      className={`diagram-view${view.zoom < FAR_ZOOM ? " is-far" : ""}${busy ? " is-busy" : ""}${isLive ? " is-live" : ""}${props.className ? ` ${props.className}` : ""}`}
       style={{ "--grid-x": `${view.x}px`, "--grid-y": `${view.y}px`, "--grid-zoom": view.zoom } as CSSProperties}
     >
       <svg
@@ -972,7 +976,7 @@ export function Diagram(props: DiagramProps) {
           )}
         </g>
       </svg>
-      {live && live.size > 0 && <LiveLegend live={live} palette={palette} />}
+      {isLive && <LiveLegend live={live} palette={palette} />}
       <p className="sr-only" aria-live="polite" aria-atomic="true" data-announce="">
         {announcement}
       </p>

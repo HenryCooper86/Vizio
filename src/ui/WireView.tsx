@@ -29,38 +29,59 @@ export function pwmDash(duty: number): string {
   return `${on} ${12 - on}`;
 }
 
-/** What a live wire draws: a glow behind the wire for a live supply or ground, an overlay over it for a signal's state. */
+/** Which legend row a live wire is drawn as: the key (LiveLegend.tsx) names exactly these. */
+export type LiveLook = "high" | "low" | "pwm" | "drive" | "analog" | "float" | "off" | "bus" | "power" | "ground";
+
+/** How a live wire is drawn (R195): a motor's current and a wire that carries nothing come before its level. */
+export function liveLook(live: LiveWire): LiveLook {
+  if (live.idle) return "off";
+  if (live.drive !== undefined) return "drive";
+  return live.state;
+}
+
+/**
+ * What a live wire draws: a steady tint behind the wire for a supply, ground or a lit signal, and an overlay
+ * over it for a signal's state. Only a wave or a motor's current moves, and only along a wire whose way is
+ * certain (`flow`); a bus line's dots stay still, since nothing says when it carries traffic.
+ */
 export function LiveMarks({ d, live, color, palette, behind }: { d: string; live: LiveWire; color: string; palette: Palette; behind: boolean }) {
   const L = palette.live;
   const common = { d, fill: "none", strokeLinejoin: "round" as const, pointerEvents: "none" as const };
+  const look = liveLook(live);
   if (behind) {
-    if (live.state === "power") return <path {...common} data-live-glow="" stroke={color} strokeOpacity={0.28} strokeWidth={8} strokeLinecap="round" />;
-    if (live.state === "ground") return <path {...common} data-live-glow="" stroke={L.ground} strokeOpacity={0.22} strokeWidth={7} strokeLinecap="round" />;
-    if (live.state === "high" || live.state === "pwm") return <path {...common} data-live-glow="" stroke={L.high} strokeOpacity={0.25} strokeWidth={8} strokeLinecap="round" />;
+    if (look === "power") return <path {...common} data-live-glow="" stroke={color} strokeOpacity={0.2} strokeWidth={7} strokeLinecap="round" />;
+    if (look === "ground") return <path {...common} data-live-glow="" stroke={L.ground} strokeOpacity={0.16} strokeWidth={7} strokeLinecap="round" />;
+    if (look === "high" || look === "pwm" || look === "drive") return <path {...common} data-live-glow="" stroke={L.high} strokeOpacity={0.2} strokeWidth={7} strokeLinecap="round" />;
     return null;
   }
-  switch (live.state) {
+  const march = live.flow ? `wire-live-march wire-live-${live.flow}` : undefined;
+  switch (look) {
     case "high":
       return <path {...common} stroke={L.high} strokeWidth={3} strokeLinecap="round" />;
     case "low":
       return <path {...common} stroke={L.low} strokeWidth={2.75} strokeLinecap="round" />;
+    case "off":
+      // Quiet: a thin faint line (WireView leaves the wire's own colour out under it).
+      return <path {...common} data-live-off="" stroke={L.low} strokeOpacity={0.6} strokeWidth={1.75} strokeLinecap="round" />;
     case "float":
       return <path {...common} stroke={L.low} strokeWidth={2.75} strokeDasharray="1 5" strokeLinecap="round" />;
     case "analog":
       return <path {...common} stroke={L.high} strokeOpacity={0.2 + 0.8 * (live.amount ?? 0)} strokeWidth={3} strokeLinecap="round" />;
     case "bus":
-      return <path {...common} className="wire-live-pulse" stroke={L.bus} strokeWidth={3.5} strokeDasharray="0.5 5.5" strokeLinecap="round" />;
+      return <path {...common} stroke={L.bus} strokeWidth={3.5} strokeDasharray="0.5 5.5" strokeLinecap="round" />;
     case "pwm":
       return (
         <>
           <path {...common} stroke={L.low} strokeWidth={2.75} />
-          <path
-            {...common}
-            className={live.flow ? `wire-live-march wire-live-${live.flow}` : undefined}
-            stroke={L.high}
-            strokeWidth={3}
-            strokeDasharray={pwmDash(live.amount ?? 0.5)}
-          />
+          <path {...common} className={march} stroke={L.high} strokeWidth={3} strokeDasharray={pwmDash(live.amount ?? 0.5)} />
+        </>
+      );
+    case "drive":
+      // A motor's current: wider than a wave, its dashes the share of the supply across the motor.
+      return (
+        <>
+          <path {...common} stroke={L.low} strokeWidth={3} />
+          <path {...common} className={march} data-live-drive="" stroke={L.high} strokeWidth={3.75} strokeDasharray={pwmDash(live.drive ?? 1)} />
         </>
       );
     default:
@@ -92,13 +113,14 @@ export function WireView({ id, points, type, selected = false, highlighted = fal
   const d = pathOf(points);
   const style = palette.wire[type];
   const mid = flow ? midpoint(points) : null;
+  const quiet = !!live && liveLook(live) === "off";
   return (
     <g
       data-wire={id}
       data-selected={selected ? "true" : undefined}
       data-highlighted={highlighted ? "true" : undefined}
       data-warning={warning ? "true" : undefined}
-      data-live={live?.state}
+      data-live={live ? liveLook(live) : undefined}
     >
       {(selected || highlighted) && (
         <path d={d} fill="none" stroke={palette.accent} strokeOpacity={0.3} strokeWidth={9} strokeLinejoin="round" />
@@ -111,6 +133,8 @@ export function WireView({ id, points, type, selected = false, highlighted = fal
         d={d}
         data-type={type}
         fill="none"
+        // A wire that carries nothing now is drawn quiet: its type's colour comes back when the console stops.
+        strokeOpacity={quiet ? 0 : undefined}
         stroke={style.color}
         strokeWidth={selected ? 3 : 2.25}
         strokeDasharray={style.dash}
@@ -118,18 +142,15 @@ export function WireView({ id, points, type, selected = false, highlighted = fal
       />
       {live && <LiveMarks d={d} live={live} color={style.color} palette={palette} behind={false} />}
       {flow && (
-        <path
-          d={d}
-          data-flow={flow}
-          className={`wire-flow wire-flow-${flow}`}
-          fill="none"
-          stroke={style.color}
-          strokeOpacity={0.75}
-          strokeWidth={3.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pointerEvents="none"
-        />
+        // Show flow: beads, one every 32 units, that travel the way the wire runs (styles.css), each a dot
+        // of the wire's colour in a ring of the halo so it stands off the wire's own dashes; a still
+        // arrowhead instead where motion is off (reduced motion, a far zoom, a busy diagram).
+        <>
+          <path d={d} data-flow-halo="" className={`wire-flow wire-flow-${flow}`} fill="none" stroke={palette.halo}
+            strokeWidth={7.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+          <path d={d} data-flow={flow} className={`wire-flow wire-flow-${flow}`} fill="none" stroke={style.color}
+            strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+        </>
       )}
       {flow && mid && (
         <path

@@ -5,13 +5,13 @@
 // console is open, exports never do. Pointer-events off, aria-hidden: the
 // console panel carries the same state in words.
 
-import type { CSSProperties, ReactElement } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import type { Design } from "../design/types";
 import { pixel } from "../sim/scene";
 import type { CameraFrame, SimVisual } from "../sim/types";
 import { partBox } from "./layout";
 import { LIGHT, type Palette } from "./palette";
-import { glowColor } from "./glow";
+import { BEAT_S, glowColor, spinSeconds } from "./glow";
 
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 const W = 52; // the badge's width; the OLED's is wider
@@ -73,8 +73,9 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
       );
     case "motor": {
       const speed = Math.abs(v.speed);
+      // The same turn as the part's own icon (glow.ts), in steps of a tenth, so a wavering speed never restarts it.
       const style: CSSProperties | undefined = speed > 0.01
-        ? { animationDuration: `${(1.6 / speed).toFixed(2)}s`, animationDirection: v.speed < 0 ? "reverse" : "normal", transformOrigin: "-14px 0px" }
+        ? { animationDuration: `${spinSeconds(v.speed)}s`, animationDirection: v.speed < 0 ? "reverse" : "normal", transformOrigin: "-14px 0px" }
         : undefined;
       return (
         <>
@@ -476,12 +477,46 @@ const widthOf = (v: SimVisual): number => {
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
 const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" ? 42 : H);
 
+/** How long a sonar's rings stay after its last ping: one beat, so a sensor read every few tenths ripples steadily instead of flickering. */
+export const PING_HOLD_MS = BEAT_S * 1000;
+
+/**
+ * The sonars that pinged within the last beat (R195). A ping lasts a few
+ * hundredths of a second, so a sampled `pinging` comes and goes between ticks;
+ * held for a beat, the rings ripple on at their own pace while the sensor is
+ * read, and go once it isn't.
+ */
+function usePingsHeld(visuals: ReadonlyMap<string, SimVisual>): ReadonlySet<string> {
+  const last = useRef(new Map<string, number>());
+  const [, wake] = useState(0);
+  const now = performance.now();
+  for (const [id, v] of visuals) if (v.kind === "sonar" && v.pinging) last.current.set(id, now);
+  const held = new Set<string>();
+  let next = Infinity;
+  for (const [id, at] of last.current) {
+    const left = at + PING_HOLD_MS - now;
+    if (left > 0 && visuals.get(id)?.kind === "sonar") {
+      held.add(id);
+      next = Math.min(next, left);
+    } else last.current.delete(id);
+  }
+  // Draw again once the oldest hold runs out, even if no new state arrives.
+  useEffect(() => {
+    if (next === Infinity) return;
+    const timer = window.setTimeout(() => wake((n) => n + 1), next + 20);
+    return () => window.clearTimeout(timer);
+  });
+  return held;
+}
+
 export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
+  const pinging = usePingsHeld(visuals);
   return (
     <g data-layer="sim" pointerEvents="none" aria-hidden="true">
       {design.parts.map((p) => {
-        const v = visuals.get(p.id);
-        if (!v || v.kind === "none" || v.kind === "board") return null;
+        const seen = visuals.get(p.id);
+        if (!seen || seen.kind === "none" || seen.kind === "board") return null;
+        const v: SimVisual = seen.kind === "sonar" && pinging.has(p.id) ? { ...seen, pinging: true } : seen;
         const { width } = partBox(p);
         const bw = widthOf(v);
         const bh = heightOf(v);

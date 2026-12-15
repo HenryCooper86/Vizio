@@ -5,7 +5,7 @@ import { movePart } from "../design/commands";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape } from "./CableView";
 import { diagramExtent } from "./extent";
-import { glowColor } from "./glow";
+import { glowColor, iconRun } from "./glow";
 import { partBox, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { PartBox } from "./PartBox";
 import { routeWires } from "./routing";
@@ -71,6 +71,7 @@ function DiagramLayers(p: Drawing) {
             highlighted={hiParts.has(part.id)}
             warning={warnParts.has(part.id)}
             glow={ready.has(part.id) ? glowColor(part.type, palette) : undefined}
+            run={iconRun(part.type, sim?.get(part.id))}
             usedPorts={usedPorts.get(part.id)}
             lang={lang}
             palette={palette}

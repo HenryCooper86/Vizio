@@ -1,8 +1,8 @@
 // The console's device badges over the diagram: one per simulated part,
 // screen only.
 
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { runChecks } from "../checks";
 import { obstacleCar } from "../examples/obstacleCar";
 import { diagramSvg } from "../export/diagramSvg";
@@ -10,7 +10,7 @@ import { LangProvider } from "../i18n/LangProvider";
 import type { SimVisual } from "../sim/types";
 import { Diagram } from "./Diagram";
 import { glowColor } from "./glow";
-import { SimLayer } from "./SimLayer";
+import { PING_HOLD_MS, SimLayer } from "./SimLayer";
 
 const ALL: SimVisual[] = [
   { kind: "servo", angle: 90 },
@@ -416,5 +416,42 @@ describe("Diagram with sim", () => {
   });
   it("the SVG export has no sim layer", () => {
     expect(diagramSvg(obstacleCar())).not.toContain('data-layer="sim"');
+  });
+});
+
+// Badges that hold still (R195): a reading that wavers doesn't restart a turn, and a sonar read
+// every few tenths ripples steadily instead of flickering with each 60 ms ping.
+describe("steady badges", () => {
+  const d = obstacleCar();
+  const sonar = d.parts.find((p) => p.type === "hc-sr04")!.id;
+  const motor = d.parts.find((p) => p.type === "tt-gear-motor")!.id;
+  const layer = (v: Map<string, SimVisual>) => <svg><SimLayer design={d} visuals={v} /></svg>;
+
+  it("a motor's wheel turns in steps of a tenth of full speed", () => {
+    const at = (speed: number) => {
+      const r = render(layer(new Map([[motor, { kind: "motor", speed }]])));
+      const s = (r.container.querySelector(".sim-spin") as SVGGElement).style.animationDuration;
+      r.unmount();
+      return s;
+    };
+    expect(at(0.49)).toBe(at(0.52));
+    expect(at(1)).toBe("1.6s");
+    expect(at(-1)).toBe("1.6s");
+  });
+
+  it("a sonar's rings stay for a beat after its last ping, then go", () => {
+    vi.useFakeTimers();
+    try {
+      const r = render(layer(new Map([[sonar, { kind: "sonar", pinging: true, distanceCm: 42 }]])));
+      expect(r.container.querySelectorAll(".sim-ping")).toHaveLength(2);
+      // Sampled between pings: still rippling.
+      r.rerender(layer(new Map([[sonar, { kind: "sonar", pinging: false, distanceCm: 42 }]])));
+      expect(r.container.querySelectorAll(".sim-ping")).toHaveLength(2);
+      act(() => void vi.advanceTimersByTime(PING_HOLD_MS + 50));
+      expect(r.container.querySelectorAll(".sim-ping")).toHaveLength(0);
+      r.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

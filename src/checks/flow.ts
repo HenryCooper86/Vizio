@@ -138,21 +138,33 @@ function flowOf(d: Design): Map<string, Flow> {
     if (!start) continue;
     // With no cable on the net, every id in wireIds is a wire.
     const wires = net.wireIds.map((id) => wireById.get(id)!);
-    const dist = distances(net, wires, start);
-    const contacts = new Set(
-      net.pins
-        .filter((p) => p.def.kind === "contact")
-        .map((p) => pinKey(p.ref)),
-    );
-    for (const w of wires) {
-      // A switch's own wires stay still: whether anything runs through them
-      // depends on a switch state Vizio doesn't know.
-      if (contacts.has(pinKey(w.a)) || contacts.has(pinKey(w.b))) continue;
-      const da = dist.get(pinKey(w.a));
-      const db = dist.get(pinKey(w.b));
-      if (da === undefined || db === undefined || da === db) continue;
-      out.set(w.id, da < db ? "forward" : "backward");
-    }
+    for (const [id, flow] of runsFrom(net, wires, start)) out.set(id, flow);
+  }
+  return out;
+}
+
+/**
+ * Which way each of a net's wires runs away from the start pins, by hops.
+ * Left out: a wire whose ends are equally far from the start (a loop's
+ * middle), a wire an end of which the walk never reaches, and a switch's own
+ * wires, since whether anything runs through them depends on a switch state.
+ * Shared with the live wires (src/sim/liveWires.ts), which start a motor's
+ * current at the H-bridge terminal that drives it.
+ */
+export function runsFrom(net: Net, wires: Wire[], start: NetPin[]): Map<string, Flow> {
+  const out = new Map<string, Flow>();
+  const dist = distances(net, wires, start);
+  const contacts = new Set(
+    net.pins
+      .filter((p) => p.def.kind === "contact")
+      .map((p) => pinKey(p.ref)),
+  );
+  for (const w of wires) {
+    if (contacts.has(pinKey(w.a)) || contacts.has(pinKey(w.b))) continue;
+    const da = dist.get(pinKey(w.a));
+    const db = dist.get(pinKey(w.b));
+    if (da === undefined || db === undefined || da === db) continue;
+    out.set(w.id, da < db ? "forward" : "backward");
   }
   return out;
 }

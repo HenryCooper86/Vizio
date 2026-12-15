@@ -164,11 +164,9 @@ test("the example car's parts glow as ready", async ({ page }) => {
   const parts = await page.locator("[data-part]").count();
   await expect(page.locator('[data-part][data-ready="true"]')).toHaveCount(parts);
   await expect(page.locator(".part-glow").first()).toBeAttached();
-  // The glow pulses and the icons run: the car's gear motors spin, its sonar blinks.
+  // The glow breathes slowly; no icon moves, since nothing runs (R195).
   await expect(page.locator(".part-glow").first()).toHaveCSS("animation-name", /part-glow-pulse/);
-  const gear = page.locator('[data-icon-motion="spin"]').first();
-  await expect(gear).toHaveCSS("animation-name", "part-icon-spin");
-  await expect(page.locator('[data-icon-motion="blink"]').first()).toHaveCSS("animation-name", "part-icon-blink");
+  await expect(page.locator("[data-icon-motion]")).toHaveCount(0);
 });
 
 test("the console simulates the example car's Uno: read, motor, watch; the diagram shows device badges", async ({ page }) => {
@@ -189,6 +187,9 @@ test("the console simulates the example car's Uno: read, motor, watch; the diagr
   await input.press("Enter");
   await expect(panel.getByRole("log")).toContainText("motor_a: forward");
   await expect(page.locator('[data-sim-kind="motor"] .sim-spin').first()).toBeAttached();
+  // The running motor's own icon turns with it, and only that one (R195).
+  await expect(page.locator('[data-icon-motion="spin"]')).toHaveCount(1);
+  await expect(page.locator('[data-icon-motion="spin"]')).toHaveCSS("animation-name", "part-icon-spin");
   await input.fill("watch distance 200");
   await input.press("Enter");
   await expect.poll(() => panel.getByRole("log").locator("text=distance: 42 cm").count(), { timeout: 3000 }).toBeGreaterThanOrEqual(3);
@@ -1000,12 +1001,18 @@ test("live wires: the car's supply and ground glow while the console runs, and a
   await expect(page.locator('[data-wire][data-live="power"]').first()).toBeAttached();
   await expect(page.locator('[data-wire][data-live="ground"]').first()).toBeAttached();
   await expect(page.locator('[data-wire][data-live="high"]')).toHaveCount(0);
+  // At rest the motors' wires carry nothing, and nothing marches (R195).
+  await expect(page.locator('[data-wire][data-live="off"]')).toHaveCount(4);
+  await expect(page.locator(".wire-live-march")).toHaveCount(0);
   const input = page.getByLabel("Console input");
   await input.fill("motor_a 160");
   await input.press("Enter");
-  // IN1 from the Uno, and OUT1 on to the left motor.
-  await expect.poll(() => page.locator('[data-wire][data-live="high"]').count()).toBeGreaterThanOrEqual(2);
+  // IN1 from the Uno is high; the left motor's two wires carry its current, marching.
+  await expect.poll(() => page.locator('[data-wire][data-live="high"]').count()).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('[data-wire][data-live="drive"]')).toHaveCount(2);
+  await expect(page.locator(".wire-live-march")).toHaveCount(2);
   await expect(legend).toContainText("High");
+  await expect(legend).toContainText("Motor current");
   // Another tab stops the console: the wires are as drawn again.
   await page.getByRole("tab", { name: "Pin table" }).click();
   await expect(page.locator("[data-live]")).toHaveCount(0);
