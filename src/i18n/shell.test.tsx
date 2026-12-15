@@ -54,8 +54,9 @@ describe("Chinese shell", () => {
     zh(<App initial={obstacleCar("zh")} store={{ saveDesign: () => ({ ok: true }) }} {...noHash} />);
     await userEvent.click(screen.getByRole("button", { name: "导出" }));
     const menu = screen.getByRole("menu", { name: "导出" });
-    noEnglish(words(menu));
-    expect(within(menu).getAllByRole("menuitem")).toHaveLength(12);
+    // KiCad's name and its file type stay as KiCad writes them.
+    expect(strayEnglish(words(menu), [...EXTRA, "KiCad", "kicad", "sch"])).toEqual([]);
+    expect(within(menu).getAllByRole("menuitem")).toHaveLength(13);
   });
 
   it("the Designs dialog has no English, with a row and a delete confirm", async () => {

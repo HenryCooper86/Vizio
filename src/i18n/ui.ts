@@ -83,6 +83,12 @@ export interface UiMessages {
     /** A switch for the PNG and SVG diagrams: Vizio's link and a QR code of the design under the picture. */
     credit: string;
   };
+  /**
+   * The Export menu's KiCad schematic item (src/export/kicad.ts). Apart from
+   * `exportMenu`, whose items the user guide lists one by one, until the
+   * guide has a row for it.
+   */
+  kicadExport: { menuItem: string };
   pinSetupDialog: {
     title: string;
     board: string;
@@ -429,6 +435,7 @@ const en: UiMessages = {
     pinSetup: "Pin setup code…",
     credit: "Add Vizio's link and a QR code to pictures",
   },
+  kicadExport: { menuItem: "KiCad schematic (.kicad_sch)" },
   pinSetupDialog: {
     title: "Pin setup code",
     board: "Board",
@@ -761,6 +768,7 @@ const zh: UiMessages = {
     pinSetup: "引脚设置代码…",
     credit: "图片附上 Vizio 链接和二维码",
   },
+  kicadExport: { menuItem: "KiCad 原理图（.kicad_sch）" },
   pinSetupDialog: {
     title: "引脚设置代码",
     board: "主板",

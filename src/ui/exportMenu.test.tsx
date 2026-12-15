@@ -112,6 +112,25 @@ describe("export menu", () => {
     await vi.waitFor(() => expect(gate.summary).toHaveBeenCalledWith(d, "usd", "en", "taobao"));
   });
 
+  it("downloads the design as a KiCad schematic named after it, in the interface's language", async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (blobs.push(b as Blob), "blob:x"));
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    const kicad = await import("../export/kicad");
+    const spy = vi.spyOn(kicad, "kicadSchematic");
+    const d = newDesign("My car");
+    render(<ExportMenu design={d} currency="usd" onNotice={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "KiCad schematic (.kicad_sch)" }));
+    await vi.waitFor(() => expect(names).toEqual(["my-car.kicad_sch"]));
+    expect(spy).toHaveBeenCalledWith(d, "en");
+    expect(await blobs[0].text()).toMatch(/^\(kicad_sch\n\t\(version 20231120\)/);
+  });
+
   // That the export code stays out of the entry is checked on the module
   // graph itself, in exportChunks.test.ts.
 });
