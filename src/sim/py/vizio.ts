@@ -12,11 +12,13 @@
 //   vizio.gps                 .sentence() the next NMEA line   .position() (latitude, longitude) in degrees, None without a fix
 //   vizio.camera.capture()    prints "640x480 frame 12: object 38 px wide at 100 cm, light 80 %"
 //   vizio.battery()           (volts, charge %)        vizio.rail(name=None)  volts
+//   vizio.hdmi.show(text)     lines on the HDMI display's test picture (R201)   .clear()
 
 import type { PyReplMessages } from "../../i18n/pyRepl";
 import { INSTR, STEPS, packet } from "../devices/sts3215";
 import { nmeaPosition } from "../devices/nmeaMath";
 import { objectRadius } from "../scene";
+import { HDMI_DISPLAYS, HDMI_ROWS } from "../devices/hdmiDisplay";
 import type { Device, SimBoard, SimDevice } from "../types";
 import { roundTo } from "./common";
 import { NONE, PyError, asInt, asStr, float, fn, instance, int, list, module, parseArgs, str, type PyValue } from "./eval";
@@ -36,6 +38,8 @@ export const VIZIO_NAMES = [
   "vizio.gps.sentence()",
   "vizio.gps.position()",
   "vizio.camera.capture()",
+  "vizio.hdmi.show()",
+  "vizio.hdmi.clear()",
   "vizio.battery()",
   "vizio.rail()",
 ];
@@ -43,7 +47,7 @@ export const VIZIO_NAMES = [
 /** What the shortcuts say they understand, for the refusal line and `help()`. */
 export const VIZIO_UNDERSTOOD =
   "vizio.bus_servo(id) .position() .degrees() .move() .ping(); vizio.bluetooth .send() .lines() .at(); vizio.gps .sentence() .position(); " +
-  "vizio.camera.capture(); vizio.battery(); vizio.rail()";
+  "vizio.camera.capture(); vizio.hdmi .show() .clear(); vizio.battery(); vizio.rail()";
 
 const oserror = (msg: string) => new PyError("OSError", msg);
 
@@ -213,6 +217,29 @@ export function vizioModule(board: SimBoard, m: PyReplMessages, print: (line: st
     },
   });
 
+  // ---- an HDMI display (R201): text over its test picture, the stand-in for what the board would draw
+  const hdmiScreen = (): Device => {
+    const sd = board.devices.find((d) => HDMI_DISPLAYS.has(d.part.type) && d.device) ?? board.devices.find((d) => HDMI_DISPLAYS.has(d.part.type));
+    if (!sd) throw oserror(m.hdmiNone);
+    if (sd.why || !sd.device) throw oserror(m.notLive(sd.part.name));
+    return sd.device;
+  };
+  const hdmi = instance("Hdmi", {
+    show: (a, k) => {
+      const [textv] = parseArgs("show", a, k, ["text"], 1);
+      const screen = hdmiScreen();
+      const lines = asStr(textv, "text").split("\n").slice(0, HDMI_ROWS);
+      screen.showText?.(lines);
+      const v = screen.visual(board.now());
+      if (v.kind === "hdmi") print(m.hdmiShown(String(v.width), String(v.height), v.lines.length));
+      return NONE;
+    },
+    clear: () => {
+      hdmiScreen().showText?.([]);
+      return NONE;
+    },
+  });
+
   // ---- power: a battery's (volts, charge) and any rail's volts, from the power devices' visuals
   const powers = () =>
     board.devices.flatMap((sd) => {
@@ -225,6 +252,7 @@ export function vizioModule(board: SimBoard, m: PyReplMessages, print: (line: st
     bluetooth,
     gps,
     camera,
+    hdmi,
     battery: fn("battery", () => {
       const b = powers().find((p) => p.charge !== null);
       if (!b) throw oserror(m.batteryNone);

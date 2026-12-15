@@ -77,30 +77,30 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "raspberry-pi-5": {
     description:
-      "Raspberry Pi 5（任意内存容量），带 40 针 GPIO 排针、USB-C 电源接口和两个 22 针摄像头/显示屏接口（CAM/DISP 0 和 1）。它的 GPIO 引脚为 3.3 V，不耐受 5 V。",
+      "Raspberry Pi 5（任意内存容量），带 40 针 GPIO 排针、USB-C 电源接口、两个 22 针摄像头/显示屏接口（CAM/DISP 0 和 1）和两个 Micro HDMI 接口（HDMI0 和 HDMI1）。它的 GPIO 引脚为 3.3 V，不耐受 5 V。",
     settings: {
       usb: {
         label: "由 USB 供电",
         help: "Pi 由其 USB-C 电源供电时请打开。通过排针上的 5V 引脚供电时请关闭。",
       },
     },
-    ports: { usb: "USB-C 电源接口", cam0: "CAM/DISP 0", cam1: "CAM/DISP 1" },
+    ports: { usb: "USB-C 电源接口", cam0: "CAM/DISP 0", cam1: "CAM/DISP 1", hdmi0: "HDMI0", hdmi1: "HDMI1" },
   },
   "rdk-x5": {
     description:
-      "D-Robotics RDK X5 开发板（Sunrise 5 芯片；4GB 或 8GB），带 40 针排针、USB-C 电源接口（5 V、5 A 电源适配器）、两个 22 针 MIPI 摄像头接口（CAM1 和 CAM2）和 4 针 PoE 排针。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 4GB 版本。",
+      "D-Robotics RDK X5 开发板（Sunrise 5 芯片；4GB 或 8GB），带 40 针排针、USB-C 电源接口（5 V、5 A 电源适配器）、两个 22 针 MIPI 摄像头接口（CAM1 和 CAM2）、4 针 PoE 排针和 HDMI 接口。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 4GB 版本。",
     settings: usbOrHeader("RDK X5"),
-    ports: { usb: "USB-C 电源接口", cam1: "CAM1", cam2: "CAM2", poe: "PoE" },
+    ports: { usb: "USB-C 电源接口", cam1: "CAM1", cam2: "CAM2", poe: "PoE", hdmi: "HDMI" },
   },
   "rdk-x3": {
     description:
-      "D-Robotics RDK X3 开发板（2.0 版硬件，Sunrise 3 芯片；2GB 或 4GB），带 40 针排针、USB-C 电源接口（5 V、3 A 电源适配器）和 24 针 MIPI CSI 摄像头接口。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 2GB 版本。",
+      "D-Robotics RDK X3 开发板（2.0 版硬件，Sunrise 3 芯片；2GB 或 4GB），带 40 针排针、USB-C 电源接口（5 V、3 A 电源适配器）、24 针 MIPI CSI 摄像头接口和 HDMI 接口。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 2GB 版本。",
     settings: usbOrHeader("RDK X3"),
-    ports: { usb: "USB-C 电源接口", cam: "MIPI CSI" },
+    ports: { usb: "USB-C 电源接口", cam: "MIPI CSI", hdmi: "HDMI" },
   },
   "rdk-x3-module": {
     description:
-      "D-Robotics RDK X3 Module（Sunrise 3 芯片），装在它的官方载板 RDK X3 MD Carrier Board 上，带载板的 40 针排针、12 V DC 输入（12 V、2 A 电源适配器）和三个摄像头接口：CAM0 和 CAM2（15 针）以及 CAM1（24 针）。排针的 GPIO 引脚默认为 3.3 V，插上电平跳线帽并使用 1.8 V 启动固件时为 1.8 V，都不耐受 5 V。价格为 2GB、32GB eMMC 无线版模组（RDK X3 MD 102032），含载板。",
+      "D-Robotics RDK X3 Module（Sunrise 3 芯片），装在它的官方载板 RDK X3 MD Carrier Board 上，带载板的 40 针排针、12 V DC 输入（12 V、2 A 电源适配器）、三个摄像头接口（CAM0 和 CAM2 为 15 针，CAM1 为 24 针）和 HDMI 接口。排针的 GPIO 引脚默认为 3.3 V，插上电平跳线帽并使用 1.8 V 启动固件时为 1.8 V，都不耐受 5 V。价格为 2GB、32GB eMMC 无线版模组（RDK X3 MD 102032），含载板。",
     settings: {
       io: {
         label: "排针逻辑电平",
@@ -116,11 +116,11 @@ export const PARTS_ZH: Record<string, PartZh> = {
         help: "U112 上插有跳线帽时请打开，这样 40 针排针的 5V 引脚可以用 5 V 电源给主板供电。使用 12 V 电源适配器之前，请先拔掉这个跳线帽。",
       },
     },
-    ports: { cam0: "CAM0", cam1: "CAM1", cam2: "CAM2" },
+    ports: { cam0: "CAM0", cam1: "CAM1", cam2: "CAM2", hdmi: "HDMI" },
   },
   "rdk-s100": {
     description:
-      "D-Robotics RDK S100 开发者套件（S100 芯片；80 TOPS、12GB 版本，或排针相同的 24GB 版 S100P），带 40 针主排针、16 针 MCU 排针（实时 MCU 域的引脚）、12–20 V DC 输入（6.0 × 2.5 mm DC 插座）和摄像头扩展接口（J25），它可接 RDK S100 Camera Expansion Board。所有排针信号都是 3.3 V，不耐受 5 V。价格为 80 TOPS 套件，含它的电源 12 V Power Supply。",
+      "D-Robotics RDK S100 开发者套件（S100 芯片；80 TOPS、12GB 版本，或排针相同的 24GB 版 S100P），带 40 针主排针、16 针 MCU 排针（实时 MCU 域的引脚）、12–20 V DC 输入（6.0 × 2.5 mm DC 插座）、摄像头扩展接口（J25，可接 RDK S100 Camera Expansion Board）和 HDMI 接口（J21）。所有排针信号都是 3.3 V，不耐受 5 V。价格为 80 TOPS 套件，含它的电源 12 V Power Supply。",
     settings: {
       sw: {
         label: "40PIN 开关（SW6）",
@@ -137,7 +137,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
         help: "RDK S100 由不在本设计中的自带 12–20 V DC 电源适配器供电时请打开。由本设计中的电源接入它的 DC 插座，或连接它的 DC+ 和 DC− 引脚供电时，请关闭。",
       },
     },
-    ports: { jack: "DC 插座", j25: "摄像头接口（J25）" },
+    ports: { jack: "DC 插座", j25: "摄像头接口（J25）", hdmi: "HDMI" },
   },
   "pi-pico-2": {
     description:
@@ -163,14 +163,14 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "raspberry-pi-4": {
     description:
-      "Raspberry Pi 4 Model B（任意内存容量），带 40 针 GPIO 排针、USB-C 电源接口和一个 15 针摄像头接口（CAMERA）。它的 GPIO 引脚为 3.3 V，不耐受 5 V。主串口被蓝牙芯片占用，所以引脚设置代码会关闭蓝牙（dtoverlay=disable-bt），把这个串口放到 GPIO14 和 GPIO15 上。",
+      "Raspberry Pi 4 Model B（任意内存容量），带 40 针 GPIO 排针、USB-C 电源接口、一个 15 针摄像头接口（CAMERA）和两个 Micro HDMI 接口（HDMI0 和 HDMI1）。它的 GPIO 引脚为 3.3 V，不耐受 5 V。主串口被蓝牙芯片占用，所以引脚设置代码会关闭蓝牙（dtoverlay=disable-bt），把这个串口放到 GPIO14 和 GPIO15 上。",
     settings: {
       usb: {
         label: "由 USB 供电",
         help: "Pi 由其 USB-C 电源供电时请打开。通过排针上的 5V 引脚供电时请关闭。",
       },
     },
-    ports: { usb: "USB-C 电源接口", cam: "CAMERA (CSI)" },
+    ports: { usb: "USB-C 电源接口", cam: "CAMERA (CSI)", hdmi0: "HDMI0", hdmi1: "HDMI1" },
   },
   "pi-pico-w": {
     description:
@@ -267,6 +267,11 @@ export const PARTS_ZH: Record<string, PartZh> = {
   "max7219-matrix": {
     description:
       "MAX7219 驱动模块上的 8x8 红色 LED 点阵，五个引脚：VCC、GND、DIN、CS、CLK。任意三个数字引脚都能驱动它。工作电压为 5 V：它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。所有 LED 以最大亮度点亮时，电流可达 330 mA，主板的 5V 引脚再带上其他器件就不够了，所以请把亮度设低一些，或给它单独的 5 V 电源。另一侧的第二排排针把信号传给级联的下一个模块。",
+  },
+  "micro-oled-hdmi-kit": {
+    description:
+      "DisplayModule 的 0.71 英寸 micro OLED HDMI 套件，单屏，用于 AR 眼镜和头盔抬头显示：DM-OLEDC070-661 显示屏（Sony ECX335SN-6，1920 × 1080、60 Hz，亮度最高 3000 cd/m²）装在 DM-ADTTR-028-1 HDMI 转 LVDS 转接板上。它显示主板送到它 Micro HDMI 输入口的画面，例如 Raspberry Pi 的桌面；Raspberry Pi 4 或 5 需要一条 Micro HDMI 转 Micro HDMI 线缆，RDK 主板需要一条 Micro HDMI 转 HDMI 线缆。它的 USB-C 插座接 3.6–5 V，电源至少要能提供 800 mA。它没有要接线的引脚。价格为显示屏和转接板合计。",
+    ports: { hdmi: "Micro HDMI 输入", usb: "USB-C 电源接口" },
   },
   a4988: {
     description:

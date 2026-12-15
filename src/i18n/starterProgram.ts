@@ -53,6 +53,7 @@ export interface StarterMessages {
     radio: string;
     lidar: string;
     camera: string;
+    hdmi: string;
     otherBoard: string;
     ownPart: string;
     unknown: string;
@@ -210,6 +211,7 @@ const en: StarterMessages = {
     radio: "a radio needs a second radio to talk to; start with the RF24 library's own examples",
     lidar: "it streams packets at 230400 baud, which need their own parser; start with the maker's example",
     camera: "a camera needs the board's own camera software",
+    hdmi: "an HDMI display shows the board's desktop or console, with nothing for this program to drive",
     otherBoard: "two boards need a program each, written to talk to each other",
     ownPart: "it is a part you made, and Vizio doesn't know how to talk to it",
     unknown: "this program doesn't know how to use it yet",
@@ -378,6 +380,7 @@ const zh: StarterMessages = {
     radio: "无线模块要有另一个无线模块才能通信；可以先从 RF24 库自带的示例开始",
     lidar: "它以 230400 波特率连续发送数据包，需要专门的解析程序；可以先从厂家的示例开始",
     camera: "摄像头需要主板自己的摄像头软件",
+    hdmi: "HDMI 显示屏显示主板的桌面或控制台，这个程序没有要控制它的地方",
     otherBoard: "两块主板各需要一个程序，并且要约定好怎么互相通信",
     ownPart: "它是你的自制元件，Vizio 不知道怎么和它通信",
     unknown: "这个程序还不会使用它",

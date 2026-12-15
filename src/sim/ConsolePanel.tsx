@@ -4,6 +4,7 @@
 // Lazy-loaded from App on first open and kept mounted while another tab shows,
 // so a lab session stays connected. Nothing here edits the design.
 
+import { HDMI_DISPLAYS } from "./devices/hdmiDisplay";
 import { pinRows, type PinRow } from "./pinReadout";
 import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -410,6 +411,7 @@ function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang:
     if (d.device) {
       const through = d.pins.find((p) => p.through)?.through ?? d.driven?.[0]?.driver;
       const shifter = through && devices.find((x) => x.part.id === through)?.part.name;
+      if (HDMI_DISPLAYS.has(d.part.type)) return m.status.picture;
       return shifter ? m.status.through(shifter) : m.status.simulated;
     }
     const why = d.why;

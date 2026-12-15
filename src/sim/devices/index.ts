@@ -14,6 +14,7 @@ import { drv8825 } from "./drv8825";
 import { gpsNeo6m } from "./gpsNeo6m";
 import { hc05 } from "./hc05";
 import { hcSr04 } from "./hcSr04";
+import { hdmiDisplay } from "./hdmiDisplay";
 import { irObstacle } from "./irObstacle";
 import { joystick } from "./joystick";
 import { drv8833, l298n, tb6612fng } from "./hBridge";
@@ -47,6 +48,8 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "hc-sr04": hcSr04,
   "lcd-1602-i2c": lcd1602,
   "max7219-matrix": max7219,
+  // An HDMI display on a cable from the board's HDMI port (R201).
+  "micro-oled-hdmi-kit": hdmiDisplay,
   "push-button-6mm": pushButton,
   "limit-switch": limitSwitch,
   tcrt5000,

@@ -98,7 +98,7 @@ export type Reason =
   | { why: "sharedPin"; other: string }
   | { why: "consolePins" | "serialPin" | "serialBusy" | "serialFast" }
   | { why: "switchSide" | "shifterIdle" | "motorIdle" | "usbOnly" | "noBusServo" }
-  | { why: "radio" | "lidar" | "camera" | "otherBoard" | "ownPart" | "unknown" };
+  | { why: "radio" | "lidar" | "camera" | "hdmi" | "otherBoard" | "ownPart" | "unknown" };
 
 /** The one I²C bus the program opens: its two board pins, and where Linux or MicroPython finds it. */
 export type Bus = { sda: Pin; scl: Pin; bus: number | null; controller: string | null };
@@ -604,6 +604,9 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return [{ why: "radio" }];
       case "ld19-lidar":
         return [{ why: "lidar" }];
+      // An HDMI display on a cable from the board's HDMI port (R201): the board's own graphics drive it.
+      case "micro-oled-hdmi-kit":
+        return [{ why: "hdmi" }];
       case "tt-gear-motor":
       case "n20-encoder-motor":
       case "nema17-stepper":
@@ -620,7 +623,7 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
     if (p.id === boardId) return false;
     const category = getPart(p.type)?.category;
     if (category === "Power") return false;
-    return reach.has(p.id) || otherBoards.has(p.id) || (cabled.has(p.id) && category === "Sensors");
+    return reach.has(p.id) || otherBoards.has(p.id) || (cabled.has(p.id) && (category === "Sensors" || category === "Displays"));
   });
   const isMotor = (p: PlacedPart) => getPart(p.type)?.category === "Motors" && !SERVOS.has(p.type);
   for (const part of [...wired.filter((p) => !isMotor(p) && !isShifter(p.id)), ...wired.filter(isMotor)]) {

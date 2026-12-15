@@ -380,6 +380,9 @@ function dcPins(): PinDef[] {
 // to DC+ and DC−. An empty jack's lines carry nothing (nets.ts), so a design
 // that wires a supply to DC+ and DC− is unchanged.
 const JACK: PortDef = { id: "jack", label: "DC jack", type: "dc-6025" };
+// "Display | 1 x HDMI Type-A port, up to 2560x1440@60Hz" and "HDMI Interface
+// (J21)" (HW_INTRO). No power line (R201).
+const HDMI: PortDef = { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" };
 const JACK_PINS: PinDef[] = [
   portLine(JACK.id, "vplus", `${JACK.label} +`, "power-in", {
     minInVolts: VIN_MIN,
@@ -428,7 +431,7 @@ export const rdkS100: PartDef = {
   name: "RDK S100",
   category: "Boards",
   description:
-    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain), its 12–20 V DC input, a 6.0 × 2.5 mm DC jack, and its camera expansion connector (J25), which takes the RDK S100 Camera Expansion Board. All header signals are 3.3 V and not 5 V tolerant. The price is the 80 TOPS kit with its power supply, the 12 V Power Supply.",
+    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain), its 12–20 V DC input, a 6.0 × 2.5 mm DC jack, its camera expansion connector (J25), which takes the RDK S100 Camera Expansion Board, and its HDMI port (J21). All header signals are 3.3 V and not 5 V tolerant. The price is the 80 TOPS kit with its power supply, the 12 V Power Supply.",
   keywords: [
     "d-robotics",
     "rdk",
@@ -532,6 +535,6 @@ export const rdkS100: PartDef = {
     ...JACK_PINS,
     ...J25_PINS,
   ],
-  ports: [JACK, J25],
+  ports: [JACK, J25, HDMI],
   poweredBySetting: "supply",
 };

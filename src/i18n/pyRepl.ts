@@ -44,6 +44,10 @@ export interface PyReplMessages {
   cameraFrame(width: string, height: string, counter: string, objectPx: string, cm: string | null, light: string): string;
   batteryNone: string;
   railNone(name: string): string;
+  /** No HDMI display on a cable from this board's HDMI port (R201). */
+  hdmiNone: string;
+  /** `vizio.hdmi.show()`: the picture's size and how many lines it shows now. */
+  hdmiShown(width: string, height: string, lines: number): string;
 }
 
 const en: PyReplMessages = {
@@ -74,6 +78,9 @@ const en: PyReplMessages = {
     `${w}\u00d7${h} frame ${n}: object ${px} px wide${cm === null ? "" : ` at ${cm} cm`}, light ${light} %`,
   batteryNone: "No battery is listed for this board.",
   railNone: (name) => (name ? `No power part named "${name}" is listed for this board.` : "No power part is listed for this board."),
+  hdmiNone: "No HDMI display is cabled to this board's HDMI port.",
+  hdmiShown: (w, h, n) =>
+    `HDMI display ${w}\u00d7${h}: ${n === 1 ? "1 line" : `${n} lines`} over a test picture. Simulated: a real one shows what the board draws, its desktop or console.`,
 };
 
 const zh: PyReplMessages = {
@@ -103,6 +110,8 @@ const zh: PyReplMessages = {
     `${w}\u00d7${h} 第 ${n} 帧：物体宽 ${px} 像素${cm === null ? "" : `，距离 ${cm} 厘米`}，光照 ${light} %`,
   batteryNone: "这块板子没有列出电池。",
   railNone: (name) => (name ? `这块板子没有列出名为“${name}”的供电部件。` : "这块板子没有列出供电部件。"),
+  hdmiNone: "这块板子的 HDMI 接口上没有用线缆接 HDMI 显示屏。",
+  hdmiShown: (w, h, n) => `HDMI 显示屏 ${w}\u00d7${h}：在测试画面上显示 ${n} 行文字。这是模拟：真实的显示屏显示主板画出的内容，即它的桌面或控制台。`,
 };
 
 export const PY_REPL: Record<Lang, PyReplMessages> = { en, zh };

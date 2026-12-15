@@ -34,6 +34,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "ssd1306-oled-i2c": "part-oled",
   "lcd-1602-i2c": "part-lcd",
   "max7219-matrix": "part-led-matrix",
+  "micro-oled-hdmi-kit": "glasses",
   "hc05-bluetooth": "bluetooth",
   "nrf24l01": "part-radio",
   "relay-module-5v-1ch": "part-relay",

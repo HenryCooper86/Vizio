@@ -42,6 +42,12 @@ export interface PlugFitMessages {
   /** The accessory is a go-between: plug its other part straight into the board. */
   straightInto(part: string, socket: string): string;
   pickMade(kind: AccessoryKind, board: string): string;
+
+  // Two video sockets that both send (`out`) or both take a picture (R201).
+  sameWayWhat(a: string, b: string, out: boolean): string;
+  sameWayWhy(out: boolean): string;
+  /** `to`: a catalog socket that goes the other way, "DisplayModule …'s Micro-HDMI in". */
+  sameWayFix(out: boolean, to?: string): string;
 }
 
 /** "FAKRA connectors (C-code, blue)": the plural of a port type's label. */
@@ -79,6 +85,20 @@ const en: PlugFitMessages = {
   notMadeFix: (first, instead) => `Use it with ${first}, or ${instead}.`,
   straightInto: (part, socket) => `plug ${part} straight into ${socket}`,
   pickMade: (kind, board) => `pick ${KIND_EN[kind]} made for ${board}`,
+
+  sameWayWhat: (a, b, out) => (out ? `${a} and ${b} both send a picture.` : `${a} and ${b} both take a picture.`),
+  sameWayWhy: (out) =>
+    out
+      ? "An HDMI port on a board is an output: a cable between two of them shows nothing on either."
+      : "A display's HDMI input only takes a picture: a cable between two of them shows nothing on either.",
+  sameWayFix: (out, to) =>
+    out
+      ? to
+        ? `Plug one end into a display's HDMI input instead, such as ${to}.`
+        : "Plug one end into a display's HDMI input instead."
+      : to
+        ? `Plug one end into a board's HDMI port instead, such as ${to}.`
+        : "Plug one end into a board's HDMI port instead.",
 };
 
 const KIND_ZH: Record<AccessoryKind, string> = {
@@ -108,6 +128,20 @@ const zh: PlugFitMessages = {
   notMadeFix: (first, instead) => cn`把它用在${first}上，或者${instead}。`,
   straightInto: (part, socket) => cn`把${part}直接插到${socket}上`,
   pickMade: (kind, board) => cn`选一个为${board}设计的${KIND_ZH[kind]}`,
+
+  sameWayWhat: (a, b, out) => (out ? cn`${a}和${b}都在输出画面。` : cn`${a}和${b}都在接收画面。`),
+  sameWayWhy: (out) =>
+    out
+      ? "主板上的 HDMI 接口是输出口：把两个输出口连起来，哪一边都不会显示画面。"
+      : "显示屏的 HDMI 输入口只接收画面：把两个输入口连起来，哪一边都不会显示画面。",
+  sameWayFix: (out, to) =>
+    out
+      ? to
+        ? cn`改为把其中一端插到显示屏的 HDMI 输入口上，例如${to}。`
+        : "改为把其中一端插到显示屏的 HDMI 输入口上。"
+      : to
+        ? cn`改为把其中一端插到主板的 HDMI 接口上，例如${to}。`
+        : "改为把其中一端插到主板的 HDMI 接口上。",
 };
 
 export const plugFitMessages: Record<Lang, PlugFitMessages> = { en, zh };

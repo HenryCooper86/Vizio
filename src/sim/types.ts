@@ -50,6 +50,7 @@ export type SimVisual =
   | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
   | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)
   | { kind: "camera"; frame: CameraFrame } // the scene the camera sees right now
+  | { kind: "hdmi"; width: number; height: number; lines: string[] } // an HDMI display (R201): a test picture at the panel's size, with the lines the code sent over it; never the board's own desktop
   | { kind: "power"; volts: number; amps: number; charge: number | null } // a rail: its volts, the budget's load, a battery's charge 0–100
   | { kind: "board"; pins: Record<string, BoardPinState> } // the simulated board itself: its wired and driven pins, by board pin id (R165)
   | { kind: "none" };
@@ -199,7 +200,8 @@ export interface Device {
   /**
    * The shells' plain text path to a display (the SSD1306): show these lines,
    * at most 4, each cut to 16 characters. Drawing bytes sent over I²C are not
-   * rendered.
+   * rendered. An HDMI display (R201) takes up to 6 lines of 40 over its test
+   * picture.
    */
   showText?(lines: string[]): void;
   /**

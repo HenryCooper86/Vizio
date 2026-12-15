@@ -41,6 +41,8 @@ export interface ConsoleMessages {
     through(shifter: string): string;
     /** A part behind a shifter (or a PWM driver) that isn't ready: its warning, or that it has no power. */
     viaShifter(shifter: string, what: string | null): string;
+    /** An HDMI display (R201): simulated, but its picture stands in for the board's own. */
+    picture: string;
   };
   knob: {
     distance: string;
@@ -163,6 +165,7 @@ const en: ConsoleMessages = {
     unpowered: "Not simulated: it has no power.",
     through: (shifter) => `Simulated, through ${shifter}`,
     viaShifter: (shifter, what) => `Not simulated: reached through ${shifter}, ${what ? `and ${what.replace(/\.$/, "")}` : "which has no power"}.`,
+    picture: "Simulated: a test picture with the text vizio.hdmi.show() sends, not the board's desktop",
   },
   knob: {
     distance: "Distance",
@@ -282,6 +285,7 @@ const zh: ConsoleMessages = {
     unpowered: "未模拟：没有供电。",
     through: (shifter) => `模拟中，经过${zhGap("过", shifter[0] ?? "")}${shifter}`,
     viaShifter: (shifter, what) => `未模拟：经过${zhGap("过", shifter[0] ?? "")}${shifter}${zhGap(shifter.slice(-1), "连")}连接，${what ? what.replace(/。$/, "") : "它没有供电"}。`,
+    picture: "模拟中：显示测试画面和 vizio.hdmi.show() 发送的文字，不是主板的桌面",
   },
   knob: {
     distance: "距离",

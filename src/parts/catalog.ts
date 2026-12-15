@@ -44,6 +44,7 @@ import { lcd1602I2c } from "./defs/lcd-1602-i2c";
 import { ds3231 } from "./defs/ds3231";
 import { limitSwitch } from "./defs/limit-switch";
 import { max7219Matrix } from "./defs/max7219-matrix";
+import { microOledHdmiKit } from "./defs/micro-oled-hdmi-kit";
 import { pushButton6mm } from "./defs/push-button-6mm";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { realsenseD457 } from "./defs/realsense-d457";
@@ -132,6 +133,7 @@ export const CATALOG: PartDef[] = [
   ssd1306OledI2c,
   lcd1602I2c,
   max7219Matrix,
+  microOledHdmiKit,
   aaPack4,
   aaPack6,
   battery9v,

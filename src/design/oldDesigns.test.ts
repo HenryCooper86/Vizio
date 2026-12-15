@@ -77,7 +77,7 @@ describe("old designs", () => {
   // (final review): its left pins and every pin's y stayed put, its right
   // pins moved from x 200 to 250 and CAM2 moved up beside CAM1. No saved X5
   // designs exist from before this round, so nothing saved moves.
-  it("an RDK X5 keeps its pin and port positions after gaining its PoE port", () => {
+  it("an RDK X5 keeps its pin and port positions after gaining its PoE port and its HDMI port", () => {
     const box = partBox({
       id: "x5",
       type: "rdk-x5",
@@ -95,6 +95,8 @@ describe("old designs", () => {
       ["cam1", 130, 482, 52],
       ["cam2", 190, 482, 52],
       ["poe", 36, 516, 52],
+      // The HDMI port (R201) joins the PoE header's row, so the box and every other port stay put.
+      ["hdmi", 96, 516, 52],
     ]);
   });
 

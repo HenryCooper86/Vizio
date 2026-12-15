@@ -7,6 +7,7 @@ import {
   type CnyPrice,
   type PartDef,
   type PinDef,
+  type PortDef,
   type SettingValues,
 } from "./types";
 import { estimatedCny, searchBuy, searchUrl } from "./shops";
@@ -21,7 +22,9 @@ export type PortType =
   | "dc-6025"
   | "s100-camera-b2b"
   | "gmsl-mini-fakra"
-  | "fakra-c";
+  | "fakra-c"
+  | "micro-hdmi"
+  | "hdmi";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
@@ -51,7 +54,15 @@ export type PortType =
 // connector is "a mini Fakra 4-in-1 z code connector", one camera's coax per
 // position. The RealSense D457 "has a C-Coding (blue)"
 // FAKRA connector (D457 datasheet, 3.7.8), a full-size FAKRA, not the camera
-// board's mini-FAKRA; Seeed's 4-in-1 cable joins them (see below).
+// board's mini-FAKRA; Seeed's 4-in-1 cable joins them (see below). HDMI
+// (R201): Raspberry Pi 4 and 5 have "Two micro-HDMI ports" and "need a
+// micro-HDMI-to-HDMI cable" for a display (getting-started page), the
+// official cable's "19-pin HDMI Type D(M) to 19-pin HDMI Type A(M)" (its
+// product page). The RDK X5's schematic draws an "HDMI Type-A" receptacle,
+// the RDK X3's and the X3 Module carrier's an "HDMI_19plug type A", and the
+// S100 has "1 x HDMI Type-A port" (hardware introduction). A port's lines
+// carry no power: the HDMI +5V pin's current is in no board's documents, so
+// a display takes its power from its own socket.
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
@@ -63,7 +74,14 @@ export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "s100-camera-b2b": "100-pin camera expansion connector",
   "gmsl-mini-fakra": "GMSL mini-Fakra connector",
   "fakra-c": "FAKRA connector (C-code, blue)",
+  "micro-hdmi": "micro-HDMI port",
+  "hdmi": "standard HDMI port",
 };
+
+/** Two video sockets that both send, or both take, a picture: a cable between them shows nothing. */
+export function sameVideoWay(a: PortDef, b: PortDef): boolean {
+  return Boolean(a.video && a.video === b.video);
+}
 
 export type CableType = {
   id: string;
@@ -158,6 +176,20 @@ const RDK_S100_CAMERA_BOARD_SHEET =
 const YAHBOOM_CAMERA = "https://www.yahboom.store/products/rdk-x5-camera";
 const YAHBOOM_SHIPPING_LIST =
   "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDKX5MIPIHDCamera_10.jpg";
+
+// HDMI cables (R201). Raspberry Pi's "Micro HDMI® to HDMI® Cable", "19-pin
+// HDMI® Type D(M) to 19-pin HDMI® Type A(M)", 1 m and 2 m (product page);
+// Raspberry Pi's page shows no price, so the 1 m cable's is Waveshare's
+// listing of the official cable ($5.99). A micro-to-micro cable is what puts
+// a Raspberry Pi's micro-HDMI port on the micro-HDMI input of DisplayModule's
+// HUD kit; the kit's sheet says it "contains … HDMI connection cable" but not
+// which ends it has, so that cable is listed as sold separately, the safer
+// mistake, and its price is an estimate (a search page).
+const PI_HDMI_CABLE = "https://www.raspberrypi.com/products/micro-hdmi-to-standard-hdmi-a-cable/";
+const PI_SETUP =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/getting-started/setting-up.adoc";
+const PI_HDMI_CABLE_PRICE = "https://www.waveshare.com/product/accessories/pi-official-micro-hdmi-cable-1m.htm";
+const DM_HUD_KIT_SHEET = "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -366,6 +398,26 @@ export const CABLE_TYPES: CableType[] = [
     inBoxWith: [],
     sources: [SEEED_CABLE, FAKRA_CODES, RDK_S100_CAMERA_BOARD],
     onePerPart: "gmsl-mini-fakra",
+  },
+  {
+    id: "micro-hdmi-to-hdmi-cable",
+    name: "Micro-HDMI to HDMI cable",
+    ends: ["micro-hdmi", "hdmi"],
+    priceUsd: 6, // Waveshare, the official 1 m cable, $5.99 (see PI_HDMI_CABLE_PRICE)
+    priceCny: estimatedCny(6, "树莓派 官方 Micro HDMI 转 HDMI 线 1米"),
+    buy: searchBuy("树莓派 官方 Micro HDMI 转 HDMI 线 1米"),
+    inBoxWith: [],
+    sources: [PI_HDMI_CABLE, PI_SETUP, PI_HDMI_CABLE_PRICE],
+  },
+  {
+    id: "micro-hdmi-cable",
+    name: "Micro-HDMI to micro-HDMI cable",
+    ends: ["micro-hdmi", "micro-hdmi"],
+    priceUsd: 6, // estimate: no maker's listing in hand, priced as the micro-HDMI to HDMI cable
+    priceCny: estimatedCny(6, "Micro HDMI 公对公 线 双头 微型HDMI"),
+    buy: searchBuy("Micro HDMI 公对公 线 双头 微型HDMI"),
+    inBoxWith: [],
+    sources: [PI_SETUP, DM_HUD_KIT_SHEET],
   },
 ];
 

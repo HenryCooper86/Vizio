@@ -58,6 +58,10 @@ const MAX7219_GUIDE = "https://www.handsontec.com/dataspecs/display/MAX7219-8x8.
 // Xiamen Ocular's GDM1602K: "Module dimension 80.0x36.0", "Viewing area 64.5x16.4".
 const GDM1602K = "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf";
 const OMRON_SS = "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf";
+// DisplayModule's HDMI micro OLED kit (R201): the adapter's sheet ("Outline | 37.5*16 mm") and the display's
+// datasheet ("Panel Dimension 21.443 × 15.623 × 1.5 mm", "Active Area 15.8 × 8.99 mm").
+const DM_KIT_SHEET = "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf";
+const DM_PANEL_SHEET = "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLEDC070-661_Datasheet.pdf";
 
 export const MODULE_SHAPES: Record<string, PartShape> = {
   // ------------------------------------------------------------------ HC-SR04
@@ -449,6 +453,28 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // The backpack's four pins (GND, VCC, SDA, SCL). On the module they leave sideways from the backpack behind the
       // board; drawn standing at the board's end so the model shows where the four wires go.
       { kind: "header", source: LCD1602_GUIDE, estimate: true, x: 1.6, y: 14.2, z: 1.6, pins: 4, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "micro-oled-hdmi-kit": {
+    // The adapter board (37.5 x 16 mm, its sheet) with the display beside it on its ribbon. Neither sheet draws how
+    // the two lie, nor any height but the panel's 1.5 mm, so the layout and the connectors' sizes are estimates.
+    size: { source: DM_KIT_SHEET, estimate: true, w: 37.5 + 4 + 21.443, d: 16, h: 1.0 + 3.5 },
+    extraSources: [DM_KIT_SHEET, DM_PANEL_SHEET],
+    features: [
+      // Outline 37.5 x 16 (the sheet). Thickness and colour: estimates.
+      { kind: "pcb", source: DM_KIT_SHEET, estimate: true, x: 0, y: 0, w: 37.5, d: 16, t: 1.0, finish: "pcb-black" },
+      // The micro-HDMI input and the USB-C power socket on the board's far end: their sizes are the common
+      // receptacles' and their places are a look (no drawing of the board).
+      { kind: "box", source: DM_KIT_SHEET, estimate: true, x: 0, y: 1, z: 1.0, w: 6.5, d: 7.5, h: 3.5, finish: "metal", label: "micro-HDMI", socket: "single" },
+      { kind: "box", source: DM_KIT_SHEET, estimate: true, x: 0, y: 9.5, z: 1.0, w: 7.3, d: 5.5, h: 3.2, finish: "metal", label: "USB-C", socket: "single" },
+      // The LVDS bridge chip in the middle of the board: a look.
+      { kind: "chip", source: DM_KIT_SHEET, estimate: true, x: 14, y: 4, z: 1.0, w: 8, d: 8, h: 1.0, package: "qfn", pins: 48 },
+      // The ribbon from the board to the panel: a look.
+      { kind: "box", source: DM_PANEL_SHEET, estimate: true, x: 33, y: 4, z: 1.0, w: 8.5, d: 8, h: 0.2, finish: "copper" },
+      // The panel, 21.443 x 15.623 x 1.5 mm (its datasheet), laid beside the board: its place is a look.
+      { kind: "box", source: DM_PANEL_SHEET, estimate: true, x: 41.5, y: 0.2, z: 0, w: 21.443, d: 15.623, h: 1.5, finish: "black", label: "ECX335" },
+      // Its 15.8 x 8.99 mm active area (datasheet), centred on the panel (its place there is not given in the text).
+      { kind: "screen", source: DM_PANEL_SHEET, estimate: true, x: 41.5 + (21.443 - 15.8) / 2, y: 0.2 + (15.623 - 8.99) / 2, z: 1.5, w: 15.8, d: 8.99 },
     ],
   },
   "max7219-matrix": {

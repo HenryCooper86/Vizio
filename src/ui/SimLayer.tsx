@@ -21,6 +21,9 @@ const THUMB_W = 48; // the camera's thumbnail, in cells
 const THUMB_H = 32;
 const PIXELS_SHOWN = 16; // the most LEDs of a strip the badge draws
 const PIXEL_PITCH = 6; // one LED square and its gap
+const HDMI_LINES_SHOWN = 3; // the most of an HDMI display's lines the badge draws
+// The test picture's bars, left to right: white, yellow, cyan, green, magenta, red, blue.
+const HDMI_BARS = ["#C0C0C0", "#C0C000", "#00C0C0", "#00C000", "#C000C0", "#C00000", "#0000C0"];
 
 type Props = { design: Design; visuals: ReadonlyMap<string, SimVisual>; palette?: Palette };
 
@@ -116,6 +119,23 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           ))}
         </>
       );
+    case "hdmi": {
+      // An HDMI display (R201): colour bars standing in for the board's picture (a browser has none of it),
+      // the lines the code sent over them, and the panel's size. Never the board's desktop.
+      const shown = v.lines.slice(0, HDMI_LINES_SHOWN);
+      return (
+        <g data-sim-hdmi={`${v.width}x${v.height}`} data-sim-lines={v.lines.length}>
+          <rect x={-48} y={-21} width={96} height={42} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          {HDMI_BARS.map((c, i) => (
+            <rect key={c} x={-46 + i * (92 / HDMI_BARS.length)} y={-19} width={92 / HDMI_BARS.length} height={30} fill={c} fillOpacity={shown.length ? 0.35 : 0.8} />
+          ))}
+          {shown.map((line, i) => (
+            <text key={i} x={-44} y={-11 + i * 8} fontSize={6.5} fontFamily={MONO} fill="#FFFFFF">{line.slice(0, 24)}</text>
+          ))}
+          <text x={0} y={18} fontSize={6} fontFamily={MONO} fill="#CFE8FF" textAnchor="middle">{`HDMI ${v.width}\u00d7${v.height}`}</text>
+        </g>
+      );
+    }
     case "matrix":
       // The 8x8 LEDs as the driver holds them: a lit one red, a dark one a faint dot.
       return (
@@ -436,6 +456,7 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
 const widthOf = (v: SimVisual): number => {
   switch (v.kind) {
     case "oled":
+    case "hdmi":
     case "gps": // "-90.00 -180.00" is 14 characters
       return 104;
     case "matrix":
@@ -475,7 +496,7 @@ const widthOf = (v: SimVisual): number => {
   }
 };
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
-const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" ? 42 : H);
+const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" || v.kind === "hdmi" ? 42 : H);
 
 /** How long a sonar's rings stay after its last ping: one beat, so a sensor read every few tenths ripples steadily instead of flickering. */
 export const PING_HOLD_MS = BEAT_S * 1000;
@@ -524,7 +545,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
             <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} fillOpacity={0.88} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
-            <g transform={v.kind === "oled" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+            <g transform={v.kind === "oled" || v.kind === "hdmi" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>
           </g>
