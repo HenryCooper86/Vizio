@@ -75,6 +75,23 @@ export type WiringMessages = {
   code: { heading: string; note(language: string): string; starterHeading: string; starterNote(language: string): string; noStarter(reason: string): string; language: Record<"arduino" | "micropython" | "gpiozero" | "hobot", string> };
   open: { heading: string; button: string; note: string };
   about: { heading: string; reference(part: string): string };
+  /** Records that a person built the guide on real hardware (community/tested/). Said apart from "the checks pass". */
+  tested: {
+    /** The label of a page with records, and of one without. */
+    yes: string;
+    no: string;
+    /** Under `no`: what that does and does not mean. */
+    noNote: string;
+    /** One record's line: who, when, which Vizio, what happened. */
+    record(by: string, date: string, vizio: string, result: "worked" | "worked-with-changes"): string;
+    changes: string;
+    evidence: string;
+    /** The index: the mark after a tested page's link, and how many pages are tested. */
+    mark: string;
+    count(tested: number, pages: number): string;
+    /** The index, when no page is tested yet. */
+    none: string;
+  };
   more: { otherBoards(part: string): string; otherParts(board: string): string };
   disclaimer: string;
   index: {
@@ -164,6 +181,17 @@ const en: WiringMessages = {
     note: "It opens read-only, and you can make your own copy to change it, add parts and run it in the console. Nothing is uploaded: the whole design is in the link.",
   },
   about: { heading: "About the two parts", reference: (part) => `Pins, figures and sources for the ${part}` },
+  tested: {
+    yes: "Built and tested on a real board",
+    no: "Not yet tested on a real board",
+    noNote: "No one has told us they built this guide. Vizio's checks above are not a test on hardware.",
+    record: (by, date, vizio, result) => `${by}, ${date}, Vizio ${vizio}: ${result === "worked" ? "worked as written" : "worked, with changes"}.`,
+    changes: "What they changed:",
+    evidence: "Evidence:",
+    mark: " (tested)",
+    count: (tested, pages) => `${tested} of ${pages} pages have been built and tested on a real board by someone other than Vizio's checks.`,
+    none: "No page has been tested on a real board yet.",
+  },
   more: { otherBoards: (part) => `The ${part} on other boards`, otherParts: (board) => `Other parts on the ${board}` },
   disclaimer: "Vizio's checks catch common wiring mistakes. They are not a guarantee that a design is safe, so read the datasheets before you power anything.",
   index: {
@@ -247,6 +275,17 @@ const zh: WiringMessages = {
     note: "它以只读方式打开，你可以复制一份来修改、添加元件，并在控制台里运行。不会上传任何内容：整个设计都在链接里。",
   },
   about: { heading: "关于这两个元件", reference: (part) => `${part} 的引脚、数据和来源` },
+  tested: {
+    yes: "已在真实主板上搭建并测试",
+    no: "尚未在真实主板上测试",
+    noNote: "还没有人告诉我们他们按这份指南搭过。上面 Vizio 的检查并不是在硬件上的测试。",
+    record: (by, date, vizio, result) => `${by}，${date}，Vizio ${vizio}：${result === "worked" ? "按页面所述接线即可正常工作" : "可以工作，但做了改动"}。`,
+    changes: "他们做的改动：",
+    evidence: "凭证：",
+    mark: "（已测试）",
+    count: (tested, pages) => `${pages} 页中有 ${tested} 页已有人在真实主板上搭建并测试，这不同于 Vizio 自己的检查。`,
+    none: "还没有任何一页在真实主板上测试过。",
+  },
   more: { otherBoards: (part) => `${part} 接在其他主板上`, otherParts: (board) => `${board} 上的其他元件` },
   disclaimer: "Vizio 的检查能发现常见的接线错误，但不能保证设计一定安全，所以通电前请先阅读数据手册。",
   index: {

@@ -59,6 +59,15 @@ A reviewer checks every pin name, pin kind and figure against the sources before
 
 To correct a community part, change its file and say in the pull request what the source says.
 
+## Reporting a tested guide
+
+Each wiring guide (`/wiring/<part>-on-<board>`) says Vizio's checks pass, which is not a test on hardware. If you built one on a real board, you can add a record that it worked. The guide's page then shows "Built and tested on a real board" with your name, the date, the Vizio version, and your evidence.
+
+- Easiest: press **Built it? Tell us how it went** at the top of the guide. It opens an issue with the guide's address, board and part filled in; add the result, anything you changed, links to a photo or video, and the name to credit.
+- Or open a pull request that adds `community/tested/<part>-on-<board>-<handle>-<date>.json`. The shape and the rules are in `community/tested/README.md`.
+
+A reviewer opens the evidence and merges only a record it shows. Put nothing about yourself in a record beyond the name you want credited. `npm test` reads every file (`src/wiring/tested.test.ts`).
+
 ## Change a check
 
 Read `docs/rulings-2026-11-02.md` first: it records why each rule behaves as it does. Follow the rule of one mistake, one warning: a new rule skips nets another rule already covers. A warning says what is wrong, why, and a concrete fix, and it never blocks editing.

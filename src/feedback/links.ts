@@ -16,3 +16,7 @@ export const wrongPartHref = (partName: string, page?: string): string =>
 
 /** An idea, a question or a bug. */
 export const FEEDBACK_HREF = `${NEW_ISSUE}?${new URLSearchParams({ template: "feedback.yml" })}`;
+
+/** "I built this guide", for a wiring guide: its address and the board and part names, nothing else. */
+export const testedGuideHref = (guide: string, boardName: string, partName: string): string =>
+  issue("tested-guide.yml", `Tested guide: ${partName} on ${boardName}`, { guide, board: boardName, part: partName });
