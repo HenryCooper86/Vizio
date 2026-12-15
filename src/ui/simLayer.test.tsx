@@ -454,4 +454,30 @@ describe("steady badges", () => {
       vi.useRealTimers();
     }
   });
+
+  it("draws a colour screen's picture inside its badge, and only while the screen is lit (R198)", () => {
+    const d = obstacleCar();
+    const draw = (v: SimVisual) =>
+      render(
+        <svg>
+          <SimLayer design={d} visuals={new Map([[d.parts[0].id, v]])} />
+        </svg>,
+      );
+    const pixels = new Uint16Array(240 * 320).fill(0x001f);
+    let r = draw({ kind: "screen", width: 240, height: 320, round: false, light: 1, pixels, version: 3 });
+    const g = r.container.querySelector('[data-sim-screen="240x320"]')!;
+    expect(g.getAttribute("data-sim-version")).toBe("3");
+    const image = g.querySelector("image")!;
+    expect(image.getAttribute("href")).toMatch(/^data:image\/bmp;base64,/);
+    // 96 samples on the long side, drawn at half: 36 x 48, inside the badge's 58 x 54.
+    expect([image.getAttribute("width"), image.getAttribute("height")]).toEqual(["36", "48"]);
+    const badge = r.container.querySelector("[data-sim] > rect")!;
+    expect(Number(badge.getAttribute("height"))).toBeGreaterThan(48);
+    expect(Number(badge.getAttribute("width"))).toBeGreaterThan(36);
+    r.unmount();
+    r = draw({ kind: "screen", width: 240, height: 240, round: true, light: 0, pixels: new Uint16Array(240 * 240), version: 0 });
+    expect(r.container.querySelector('[data-sim-light="0"]')).not.toBeNull();
+    expect(r.container.querySelector("image")).toBeNull();
+    r.unmount();
+  });
 });

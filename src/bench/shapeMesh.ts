@@ -691,8 +691,9 @@ function feature(f: Feature, c: Ctx): Object3D | null {
     case "screen": {
       const mat = real ? new MeshStandardMaterial({ color: "#05070c", roughness: 0.15, emissive: new Color("#000000") }) : mats.finish("black");
       const mesh = place(new Mesh(new PlaneGeometry(f.w, f.d), mat), f.x + f.w / 2, f.y + f.d / 2, f.z + 0.02);
-      // A square face is an LED matrix's: its 64 LEDs show dark until the bench lights them (R177).
-      const square = Math.abs(f.w - f.d) < 0.01;
+      // A square face without pixels is an LED matrix's: its 64 LEDs show dark until the bench lights them (R177).
+      // A face with `pixels` is a colour screen's glass, dark until the bench draws its picture (R198).
+      const square = Math.abs(f.w - f.d) < 0.01 && !f.pixels;
       if (real && square && typeof document !== "undefined") {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 256;
@@ -700,7 +701,7 @@ function feature(f: Feature, c: Ctx): Object3D | null {
         mat.color.set("#ffffff");
         mat.map = new CanvasTexture(canvas);
       }
-      mesh.userData.screen = { square };
+      mesh.userData.screen = { square, pixels: f.pixels ?? null };
       return mesh;
     }
     case "led": {

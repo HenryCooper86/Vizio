@@ -1,6 +1,6 @@
 // What the bench lights (R165), from the console's visuals: a board's LEDs
 // by the pin that drives each (or its power), the design's own LEDs, and an
-// LED matrix's 64 (R177).
+// LED matrix's 64 (R177), and a colour screen whose backlight is on (R198).
 // Pure, so the view can say it in a data attribute and tests can read it
 // without WebGL.
 
@@ -36,7 +36,7 @@ export function matrixDots(v: SimVisual | undefined): boolean[] {
   return Array.from({ length: 64 }, (_, i) => (((rows[i >> 3] ?? 0) >> (7 - (i & 7))) & 1) === 1);
 }
 
-/** Everything lit now: `part` for an LED part or an LED matrix with an LED on, `part:led` for a board's LED. Sorted. */
+/** Everything lit now: `part` for an LED part, an LED matrix with an LED on or a colour screen alight, `part:led` for a board's LED. Sorted. */
 export function litNow(items: BenchItem[], visuals: ReadonlyMap<string, SimVisual> | null): string[] {
   const out: string[] = [];
   for (const item of items) {
@@ -45,6 +45,7 @@ export function litNow(items: BenchItem[], visuals: ReadonlyMap<string, SimVisua
       for (const led of item.body.leds) if (boardLedLevel(v, led.pin) > 0) out.push(`${item.part.id}:${led.id}`);
     } else if (v?.kind === "led" && v.brightness > 0) out.push(item.part.id);
     else if (matrixDots(v).some(Boolean)) out.push(item.part.id);
+    else if (v?.kind === "screen" && v.light > 0) out.push(item.part.id);
   }
   return out.sort();
 }
