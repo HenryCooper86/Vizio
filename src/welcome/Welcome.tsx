@@ -215,6 +215,19 @@ export function Welcome() {
           ))}
         </section>
 
+        <section className="welcome-band" aria-labelledby="welcome-build">
+          <h2 id="welcome-build">{t.build.title}</h2>
+          <p className="welcome-band-lede">{t.build.lede}</p>
+          <ul className="welcome-cards" data-build="">
+            {t.build.cards.map((card) => (
+              <li key={card.title}>
+                <h3>{card.title}</h3>
+                <p>{card.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className="welcome-band" aria-labelledby="welcome-checks">
           <h2 id="welcome-checks">
             {t.checks.title}

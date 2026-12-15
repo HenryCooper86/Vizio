@@ -20,6 +20,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - The console runs the design's starter program by itself, typing each line for you: outputs at rest, a short notice, then things move and sensors are read in a gentle loop. The car's wheels turn, the arms and robot dogs move, and the diagram, the bench and the 3D view follow. Type anything or press Stop to take over; Stop is remembered. On a Pico 2 the real MicroPython runs the program itself.
 - The 3D bench draws the design's wires as jumper wires between the parts' pins, coloured as in the Picture view, and they glow with what they carry while the console runs. A wire ends on a pin's real place only where the part's drawing gives it; other pins are on a labelled card in front of the part. A Wires switch hides them.
 - The 3D robot fits the view, its joints turn at a servo's speed instead of jumping, and the servo that moved is marked in the joint list, on the robot and in the diagram. The 3D tab opens taller and starts loading sooner.
+- The overview page has a new section, "From a plan to a robot that moves", with a card for each of Connect it for me, the starter program, the self-running console, live wires, the 3D robots, the bench's wires, the Picture view, the breadboard, the KiCad schematic, Find the fault, Wokwi import and the wiring guides. More in the box adds real MicroPython, Vizio Lab and the real board monitor, and the exports, the steps and the limits name what is new.
 
 ### Changed
 

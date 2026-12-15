@@ -42,6 +42,7 @@ describe("the overview page", () => {
     expect(h2).toEqual([
       WELCOME.en.demo.title,
       WELCOME.en.cases.title,
+      WELCOME.en.build.title,
       WELCOME.en.checks.title,
       WELCOME.en.parts.title(CATALOG.length),
       WELCOME.en.route.title,
@@ -153,11 +154,22 @@ describe("the overview page", () => {
     expect(arm.parts.filter((part) => part.type === "sg90"), "the robot arm example drives four servos").toHaveLength(4);
   });
 
-  it("says the same four cases and twelve more features in Chinese", () => {
+  it("says the same four cases, twelve build features and fifteen more in Chinese", () => {
     expect(WELCOME.zh.cases.items.map((c) => [c.clip, c.example])).toEqual(WELCOME.en.cases.items.map((c) => [c.clip, c.example]));
     for (const item of WELCOME.zh.cases.items) expect(item.points).toHaveLength(3);
     expect(WELCOME.zh.more.cards).toHaveLength(WELCOME.en.more.cards.length);
-    expect(WELCOME.en.more.cards).toHaveLength(12);
+    expect(WELCOME.en.more.cards).toHaveLength(15);
+    expect(WELCOME.zh.build.cards).toHaveLength(WELCOME.en.build.cards.length);
+    expect(WELCOME.en.build.cards).toHaveLength(12);
+    expect(WELCOME.zh.limits.items).toHaveLength(WELCOME.en.limits.items.length);
+  });
+
+  it("lists what comes after the wiring, one card per feature, under its own heading", () => {
+    const { container } = show();
+    const cards = [...container.querySelectorAll("[data-build] li h3")].map((h) => h.textContent);
+    expect(cards).toEqual(WELCOME.en.build.cards.map((c) => c.title));
+    expect(cards).toContain("Connect it for me");
+    expect(cards).toContain("A KiCad schematic");
   });
 
   it("shows everything without a script to reveal it: the markup carries no mark of the motion, and nothing is marked ready in a browser with no observer", () => {
