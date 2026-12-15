@@ -227,6 +227,18 @@ describe("wireLook (R194)", () => {
     expect(wireLook({ state: "high" }, "forward", false)).toMatchObject({ pattern: "pulse" });
   });
 
+  it("leaves a stopped motor's wire dark and runs a driven one's current its own way (R195)", () => {
+    expect(wireLook({ state: "high", idle: true }, "forward", false).pattern).toBe("none");
+    const slow = wireLook({ state: "low", drive: 0.2, flow: "backward" }, undefined, false);
+    const fast = wireLook({ state: "high", drive: 0.9, flow: "forward" }, undefined, false);
+    expect(slow.pattern).toBe("pulse");
+    expect(slow.speed).toBeLessThan(0);
+    expect(fast.speed).toBeGreaterThan(-slow.speed);
+    expect(wireLook({ state: "high", drive: 0.9 }, undefined, false)).toMatchObject({ pattern: "steady", speed: 0 });
+    expect(wireLook({ state: "high", drive: 0.9, flow: "forward" }, undefined, true)).toMatchObject({ pattern: "steady", speed: 0 });
+    expect(wireLook({ state: "bus" }, "forward", false)).toMatchObject({ pattern: "dots", speed: 0 });
+  });
+
   it("dots a bus, and holds every pattern still with reduced motion", () => {
     expect(wireLook({ state: "bus" }, undefined, false)).toMatchObject({ pattern: "dots", speed: 0 });
     for (const live of [{ state: "pwm", amount: 0.7 }, { state: "high" }, { state: "bus" }] as const) {

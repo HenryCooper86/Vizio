@@ -234,9 +234,16 @@ const STILL: WireLook = { glow: 0, pattern: "none", speed: 0, spacing: 0 };
  * with reduced motion nothing moves and a steady tint stands for it.
  */
 export function wireLook(live: LiveWire | undefined, flow: Flow | undefined, reduced: boolean): WireLook {
-  if (!live) return STILL;
-  const way = flow === "forward" ? 1 : flow === "backward" ? -1 : 0;
+  if (!live || live.idle) return STILL;
+  // The live wire's own way (a wave's, a motor current's) where it gives one, else the static flow map's.
+  const dir = live.flow ?? flow;
+  const way = dir === "forward" ? 1 : dir === "backward" ? -1 : 0;
   const moving = way !== 0 && !reduced;
+  // A driven motor's wire (R195): its current, at a speed and brightness from the share of the supply across the motor.
+  if (live.drive !== undefined) {
+    const drive = Math.max(0, Math.min(1, live.drive));
+    return moving ? { glow: 0.5 + 0.5 * drive, pattern: "pulse", speed: way * (18 + 60 * drive), spacing: 24 } : { glow: 0.3 + 0.5 * drive, pattern: "steady", speed: 0, spacing: 0 };
+  }
   switch (live.state) {
     case "power":
       return { glow: 0.25, pattern: "steady", speed: 0, spacing: 0 };
@@ -251,7 +258,8 @@ export function wireLook(live: LiveWire | undefined, flow: Flow | undefined, red
       return level > 0 ? { glow: 0.15 + 0.5 * level, pattern: "steady", speed: 0, spacing: 0 } : STILL;
     }
     case "bus":
-      return reduced ? { glow: 0.35, pattern: "steady", speed: 0, spacing: 0 } : { glow: 0.9, pattern: "dots", speed: way * 30, spacing: 14 };
+      // Whether a bus carries traffic now isn't known (R195), so its dots stand still.
+      return reduced ? { glow: 0.35, pattern: "steady", speed: 0, spacing: 0 } : { glow: 0.6, pattern: "dots", speed: 0, spacing: 14 };
     default:
       return STILL;
   }
