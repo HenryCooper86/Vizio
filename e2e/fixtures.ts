@@ -56,6 +56,15 @@ export const test = base.extend({
     // ports as a companion that isn't there would; a test that mocks a companion registers its own
     // route afterwards, and the later route wins.
     await page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:734\d\//, (ws) => void ws.close());
+    // The console runs the starter program by itself (R192); the tests that type into it were
+    // written for a quiet one. A test about the player sets the key itself, after this.
+    await page.addInitScript(() => {
+      try {
+        if (localStorage.getItem("vizio-maker-v1:console-autoplay") === null) localStorage.setItem("vizio-maker-v1:console-autoplay", "0");
+      } catch {
+        /* no storage */
+      }
+    });
     await use(page);
     for (const request of aborted) problems.push(`request aborted on the current page: ${request.url}`);
     expect(problems, "page errors, console errors or failed requests").toEqual([]);

@@ -1149,6 +1149,7 @@ export default function App({
                     live={consoleOpen || sim3dActive}
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}
+                    readOnly={d.readOnly}
                   />
                 </Suspense>
               )

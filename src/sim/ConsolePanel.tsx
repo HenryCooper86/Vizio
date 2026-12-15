@@ -9,6 +9,8 @@ import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type Ke
 import { createPortal } from "react-dom";
 import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
+import { useWarningsHidden } from "../challenges/hiding";
+import { AUTOPLAY } from "../i18n/autoplay";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
 import { SERIAL } from "../i18n/serial";
@@ -48,11 +50,16 @@ type Props = {
   focusRequest?: number;
   /** A new value opens the real board's serial monitor on that board (the pin setup dialog's way to put a Pico's starter program on it). */
   realBoardRequest?: { boardId: string; n: number } | null;
+  /** A shared design: the starter program waits for the viewer to start it. */
+  readOnly?: boolean;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null, readOnly = false }: Props) {
   const m = CONSOLE[lang];
-  const c = useConsole(design, warnings, lang, live, preferredBoard, onVisuals);
+  const ap = AUTOPLAY[lang];
+  // A running challenge keeps the starter program off: its notes would name the parts left out, and why.
+  const hidden = useWarningsHidden();
+  const c = useConsole(design, warnings, lang, live, preferredBoard, onVisuals, { hidden, readOnly });
   const [draft, setDraft] = useState("");
   const [steps, setSteps] = useState(0); // history recall position
   const [showCode, setShowCode] = useState(false);
@@ -297,6 +304,17 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
           <pre tabIndex={0}>{c.shell.code}</pre>
         </div>
       )}
+      {c.autoplay.available && (
+        // The starter program runs by itself; this starts and stops it, and the choice is remembered (R192).
+        <div className="console-autoplay" data-autoplay={c.autoplay.playing ? "playing" : "idle"}>
+          <span className="console-autoplay-status" role="status">{c.autoplay.playing ? (c.mode === "real" ? ap.runningReal : ap.running) : ""}</span>
+          {c.autoplay.playing ? (
+            <button type="button" className="icon-btn" onClick={c.autoplay.stop}>{ap.stop}</button>
+          ) : (
+            <button type="button" className="icon-btn" disabled={c.busy || c.loading} onClick={c.autoplay.start}>{ap.run}</button>
+          )}
+        </div>
+      )}
       <div className="console-log" ref={log} role="log" aria-label={m.output} aria-live="polite">
         {c.lines.map((l, i) => (
           <div key={i} className={`console-line console-${l.kind}${l.text.startsWith("\u2139 ") ? " console-info" : ""}`}>{l.text}</div>
@@ -326,7 +344,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
         />
         <button type="submit" className="icon-btn primary" disabled={c.busy || c.loading}>{m.send}</button>
         {/* A line that never ends blocks the board as a program does: Stop is here too while the Program editor is closed. */}
-        {c.busy && !showProgram && (
+        {c.busy && !showProgram && !c.autoplay.playing && (
           <button type="button" className="icon-btn danger" onClick={c.stopProgram}>{m.stop}</button>
         )}
         <button type="button" className="icon-btn" onClick={c.clear}>{m.clear}</button>

@@ -24,7 +24,7 @@ import type { Words } from "./words";
 /** `covered` and `left` are placed-part ids: what the program uses, and what is wired to this board that it doesn't. */
 export type StarterProgram = { code: string; filename: string; language: CodeLanguage; covered: string[]; left: string[] };
 
-function reasonText(reason: Reason, w: Words, pixelPin: string): string {
+export function reasonText(reason: Reason, w: Words, pixelPin: string): string {
   const r = w.t.reasons;
   switch (reason.why) {
     case "pins":
@@ -40,7 +40,7 @@ function reasonText(reason: Reason, w: Words, pixelPin: string): string {
   }
 }
 
-const pixelPinOf = (language: CodeLanguage) => (language === "gpiozero" ? "GPIO10" : "19");
+export const pixelPinOf = (language: CodeLanguage) => (language === "gpiozero" ? "GPIO10" : "19");
 
 /**
  * Why a part wired to this board isn't in its starter program, as the

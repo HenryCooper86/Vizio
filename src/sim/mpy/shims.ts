@@ -17,7 +17,8 @@
 import { nmeaPython } from "../devices/nmeaMath";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { servoDriverPython } from "../devices/pca9685Math";
-import { rangePython } from "../devices/vl53l0xMath";
+import { VL53L0X_ADDRESS, rangePython } from "../devices/vl53l0xMath";
+import { OLED_ADDRESS } from "../sketchText";
 import { luxPython } from "../devices/bh1750Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 
@@ -151,6 +152,70 @@ class DHT22:
 
     def humidity(self):
         return self._h
+`;
+
+/**
+ * /lib/ssd1306.py: the calls of MicroPython's ssd1306 driver that the starter
+ * program makes (R192), so it runs here as the maker would run it with the
+ * driver copied to the board. The panel's pixels can't be modelled, so show()
+ * hands the text to the display through the vizio_board module, a line for
+ * each 16 pixels down, as the console's oled_text does.
+ */
+export const SSD1306_PY = `# ssd1306 for Vizio's simulated Pico 2: SSD1306_I2C(width, height, i2c, addr=0x3C)
+# with fill(), text(), show() and poweroff()/poweron(), as MicroPython's driver.
+import vizio_board as _b
+
+
+class SSD1306_I2C:
+    def __init__(self, width, height, i2c, addr=0x${OLED_ADDRESS.toString(16).toUpperCase()}, external_vcc=False):
+        self.width = width
+        self.height = height
+        self.i2c = i2c
+        self.addr = addr
+        if addr not in i2c.scan():
+            raise OSError(19)  # ENODEV: nothing answered
+        self._rows = {}
+
+    def fill(self, c):
+        self._rows = {}
+
+    def text(self, s, x, y, c=1):
+        row = y // 16
+        line = self._rows.get(row, "")
+        col = x // 8
+        line = (line + " " * col)[:col] + str(s)
+        self._rows[row] = line[:16]
+
+    def show(self):
+        rows = [self._rows.get(r, "") for r in range(4)]
+        while rows and rows[-1] == "":
+            rows.pop()
+        _b.oled_text(self.addr, rows)
+
+    def poweroff(self):
+        _b.oled_text(self.addr, [])
+
+    def poweron(self):
+        self.show()
+`;
+
+/**
+ * /lib/vl53l0x.py: the one call of the VL53L0X driver the starter program
+ * makes, ping() in millimetres, over the console's single-shot range (R192).
+ */
+export const VL53L0X_PY = `# vl53l0x for Vizio's simulated Pico 2: VL53L0X(i2c).ping(), the range in mm,
+# as the driver the starter program names; one single-shot measurement each time.
+import vizio
+
+
+class VL53L0X:
+    def __init__(self, i2c, address=0x${VL53L0X_ADDRESS.toString(16)}):
+        if address not in i2c.scan():
+            raise OSError(19)  # ENODEV: nothing answered
+        self.i2c = i2c
+
+    def ping(self):
+        return vizio.range_mm(self.i2c)
 `;
 
 /** /lib/machine.py */
@@ -849,4 +914,6 @@ export const SHIM_FILES: Readonly<Record<string, string>> = Object.freeze({
   "/lib/neopixel.py": NEOPIXEL_PY,
   "/lib/dht.py": DHT_PY,
   "/lib/_vizio_time.py": VIZIO_TIME_PY,
+  "/lib/ssd1306.py": SSD1306_PY,
+  "/lib/vl53l0x.py": VL53L0X_PY,
 });

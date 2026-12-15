@@ -63,6 +63,8 @@ const setWidth = (w: number) => {
 const realWidth = window.innerWidth;
 beforeEach(() => {
   localStorage.clear();
+  // These tests are about the console as the maker types into it: the starter program stays off (consoleAutoplay.test.tsx).
+  localStorage.setItem("vizio-maker-v1:console-autoplay", "0");
   fake.supported = false;
   fake.shells.length = 0;
   setWidth(1280);
