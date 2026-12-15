@@ -5,6 +5,7 @@
 // start-up, the bus servos, and a servo on an ESP32): those are named at the
 // top. Text it prints sits in program memory (F()), as the Uno has 2 KB of RAM.
 
+import { HT16K33_ADDRESS } from "../sim/devices/ht16k33";
 import { cString } from "../export/codeText";
 import { oledScreen } from "../sim/oledScreens";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH, BH1750_COUNTS_PER_LUX, BH1750_OP } from "../sim/devices/bh1750Math";
@@ -18,7 +19,7 @@ import { STS_BAUD } from "../sim/devices/sts3215";
 import { VL53L0X_NO_TARGET } from "../sim/devices/vl53l0xMath";
 import {
   BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, LCD_ADDRESS, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
-  climateMathsCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, readRegistersCpp, servoDriverCpp,
+  alphaCpp, alphaSetupCpp, climateMathsCpp, digits8Cpp, digits8SetupCpp, epaperCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, readRegistersCpp, servoDriverCpp, tm1637Cpp,
 } from "../sim/sketchText";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
 import { BEEP_HZ, MOTOR_MS, MOTOR_PERCENT, PIXEL_LEVEL, SERVO_PATH, STEP_COUNT, STEP_HALF_MS, jobsOf, movesThings, namer, onceEach, pieces, plain } from "./words";
@@ -109,7 +110,7 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
   };
 
   // ---- the I²C bus
-  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "servoDriver"].includes(j.kind))) {
+  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver"].includes(j.kind))) {
     includes.add("<Wire.h>");
     if (esp) starts.push(`Wire.begin(${pin(plan.bus.sda)}, ${pin(plan.bus.scl)});`);
     else starts.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)), "Wire.begin();", note(t.i2cTimeout), "Wire.setWireTimeout(25000, true);");
@@ -652,6 +653,53 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       starts.push(...matrixSetupCpp(n));
       fn(`${f}()`, [], [`for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, (row + turn) % 2 ? 0xAA : 0x55);`]);
       loop.push(`${f}();`);
+    },
+    digits8(j) {
+      mode(j.din, "OUTPUT", "LOW");
+      mode(j.clk, "OUTPUT", "LOW");
+      mode(j.cs, "OUTPUT", "HIGH");
+      const n = named("digits");
+      const f = named("showDigits");
+      helpers.push(digits8Cpp(n, { din: pin(j.din), cs: pin(j.cs), clk: pin(j.clk) }, { send: plain(t.matrix), codeB: plain(t.digitsCodeB) }));
+      starts.push(...digits8SetupCpp(n));
+      fn(`${f}()`, [], [`${n}_show(String(turn));`]);
+      loop.push(`${f}();`);
+    },
+    tm1637(j) {
+      mode(j.clk, "OUTPUT", "HIGH");
+      mode(j.dio, "OUTPUT", "HIGH");
+      const n = named("tm1637");
+      const f = named("showTm1637");
+      helpers.push(tm1637Cpp(n, { clk: pin(j.clk), dio: pin(j.dio) }, { bits: plain(t.tmBits), font: plain(t.tmFont) }));
+      starts.push(`${n}_show("");`);
+      fn(`${f}()`, [], [`${n}_show(String(turn % 10000));`]);
+      loop.push(`${f}();`);
+    },
+    alpha(_j, label) {
+      needAnswers();
+      const n = named("alpha");
+      const f = named("showAlpha");
+      helpers.push(alphaCpp(n, { font: plain(t.alphaFont), ram: plain(t.alphaRam) }));
+      starts.push(...alphaSetupCpp(n));
+      fn(`${f}()`, [t.alpha], [
+        `if (!answers(${hex(HT16K33_ADDRESS)})) {`,
+        ...indent(say(label, t.noAnswer)),
+        "  return;",
+        "}",
+        `${n}_show(String("VIZ") + String(turn % 10));`,
+      ]);
+      loop.push(`${f}();`);
+    },
+    epaper(j) {
+      for (const p of [j.din, j.clk, j.cs, j.dc, j.rst]) mode(p, "OUTPUT");
+      mode(j.cs, "OUTPUT", "HIGH");
+      mode(j.rst, "OUTPUT", "HIGH");
+      mode(j.busy, "INPUT");
+      const n = named("epaper");
+      const f = named("showEpaper");
+      helpers.push(epaperCpp(n, { din: pin(j.din), clk: pin(j.clk), cs: pin(j.cs), dc: pin(j.dc), rst: pin(j.rst), busy: pin(j.busy) }, { spi: plain(t.epaperSpi), init: plain(t.epaperInit), wait: plain(t.epaperWait) }));
+      fn(`${f}()`, [t.epaperOnce], [`${n}_show(2);`]);
+      tries.push(`${f}();`);
     },
   };
 

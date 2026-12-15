@@ -56,6 +56,12 @@ const DTS61 = "https://raw.github.com/watterott/StarterKit-Arduino/master/datash
 // Omron's SS subminiature basic switch catalog: the case drawing's 19.8, 10.2 and 6.4 mm.
 // Handson Technology's guides: the I2C 1602 module ("Board Size: 80x36 mm") and the MAX7219 8x8 module
 // ("Module size: 5 x 3.2 x 1.5cm (L x W x H)").
+// The new displays (R199): each document is one of the part's own sources.
+const SEEED_4DIGIT = "https://wiki.seeedstudio.com/Grove-4-Digit_Display/";
+const AZ_8DIGIT =
+  "https://cdn.shopify.com/s/files/1/1509/1638/files/8-Bit_7-Segment_LED_Display_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf";
+const ADA_1911 = "https://www.adafruit.com/products/1911";
+const WAVESHARE_213 = "https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT_Manual";
 const LCD1602_GUIDE = "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf";
 const MAX7219_GUIDE = "https://www.handsontec.com/dataspecs/display/MAX7219-8x8.pdf";
 // Xiamen Ocular's GDM1602K: "Module dimension 80.0x36.0", "Viewing area 64.5x16.4".
@@ -522,6 +528,61 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // The input header (VCC, GND, DIN, CS, CLK) at one end and the output header at the other: places estimated.
       { kind: "header", source: MAX7219_GUIDE, estimate: true, x: 2.5, y: 10.9, z: 1.6, pins: 5, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
       { kind: "header", source: MAX7219_GUIDE, estimate: true, x: 47.5, y: 10.9, z: 1.6, pins: 5, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "tm1637-display": {
+    // "Dimensions: 42x24x14 mm" (Seeed): the board and its height with the digits on it.
+    size: { source: SEEED_4DIGIT, w: 42, d: 24, h: 14 },
+    features: [
+      // Outline: Seeed's dimensions. Thickness and colour: estimates.
+      { kind: "pcb", source: SEEED_4DIGIT, estimate: true, x: 0, y: 0, w: 42, d: 24, t: 1.6, finish: "pcb-black" },
+      // The four digits' block: no document gives its size or place; drawn to fill the board, up to the 14 mm height.
+      { kind: "box", source: SEEED_4DIGIT, estimate: true, x: 2, y: 2, z: 1.6, w: 38, d: 20, h: 12.4, finish: "black" },
+      { kind: "screen", source: SEEED_4DIGIT, estimate: true, x: 4, y: 4, z: 14, w: 34, d: 16 },
+      // The four-pin Grove socket (GND, VCC, DIO, CLK) on the board's back: place and look estimated.
+      { kind: "header", source: SEEED_4DIGIT, estimate: true, x: 18, y: 1.1, z: 1.6, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-down" },
+    ],
+  },
+  "max7219-digits": {
+    // "Dimensions 84mm x 16mm" (AZ-Delivery); no height is given.
+    size: { source: AZ_8DIGIT, estimate: true, w: 84, d: 16, h: 9.6 },
+    features: [
+      // Outline: AZ-Delivery. Thickness and colour: estimates.
+      { kind: "pcb", source: AZ_8DIGIT, estimate: true, x: 0, y: 0, w: 84, d: 16, t: 1.6, finish: "pcb-blue" },
+      // The eight digits as one block: no document gives its size or place; height a look.
+      { kind: "box", source: AZ_8DIGIT, estimate: true, x: 12, y: 1.5, z: 1.6, w: 70, d: 13, h: 8, finish: "black" },
+      { kind: "screen", source: AZ_8DIGIT, estimate: true, x: 13, y: 2.5, z: 9.6, w: 68, d: 11 },
+      // The input header (VCC, GND, DIN, CS, CLK) at the left end: place estimated.
+      { kind: "header", source: AZ_8DIGIT, estimate: true, x: 2.5, y: 3.4, z: 1.6, pins: 5, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "ht16k33-alphanumeric": {
+    // "Backpack: 28mm x 51mm x 4mm" and "Alphanumeric display: 21mm x 25mm x 7mm" (Adafruit's product page).
+    size: { source: ADA_1911, w: 51, d: 28, h: 4 + 7 },
+    features: [
+      // Outline: the page (its 4 mm is the board with its parts; the board's own thickness is 1.6, an estimate).
+      { kind: "pcb", source: ADA_1911, estimate: true, x: 0, y: 0, w: 51, d: 28, t: 1.6, finish: "pcb-black" },
+      // The two dual-digit displays, each 25 x 21 x 7; their places across the board are estimates.
+      { kind: "box", source: ADA_1911, estimate: true, x: 0.5, y: 3.5, z: 1.6, w: 25, d: 21, h: 7, finish: "black" },
+      { kind: "box", source: ADA_1911, estimate: true, x: 25.5, y: 3.5, z: 1.6, w: 25, d: 21, h: 7, finish: "black" },
+      { kind: "screen", source: ADA_1911, estimate: true, x: 1.5, y: 5, z: 8.6, w: 23, d: 18 },
+      { kind: "screen", source: ADA_1911, estimate: true, x: 26.5, y: 5, z: 8.6, w: 23, d: 18 },
+      // The HT16K33 on the back is not drawn. The header (VCC, GND, SCL, SDA): place estimated; the page names no order along it.
+      { kind: "header", source: ADA_1911, estimate: true, x: 18, y: 1.2, z: 1.6, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+  "epaper-2in13-v4": {
+    // "Driver board dimensions: 65mm x 30.2mm" and "Outline dimensions (screen only): 59.2mm x 29.2mm x 1.05mm" and
+    // "Display dimensions: 48.55mm x 23.71mm" (Waveshare).
+    size: { source: WAVESHARE_213, estimate: true, w: 65, d: 30.2, h: 10.1 },
+    features: [
+      { kind: "pcb", source: WAVESHARE_213, estimate: true, x: 0, y: 0, w: 65, d: 30.2, t: 1.6, finish: "pcb-green" },
+      // The panel: the document's outline; its place on the board (flush to one end) is an estimate.
+      { kind: "box", source: WAVESHARE_213, estimate: true, x: 5.8, y: 0.5, z: 1.6, w: 59.2, d: 29.2, h: 1.05, finish: "white" },
+      // The picture area: the document's size; its place in the panel is an estimate.
+      { kind: "screen", source: WAVESHARE_213, estimate: true, x: 10.5, y: 3.25, z: 2.65, w: 48.55, d: 23.71 },
+      // The 8-pin interface (VCC, GND, DIN, CLK, CS, DC, RST, BUSY): place and look estimated.
+      { kind: "header", source: WAVESHARE_213, estimate: true, x: 2.5, y: 4.5, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
     ],
   },
   drv8825: {

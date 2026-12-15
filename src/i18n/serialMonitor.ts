@@ -30,6 +30,10 @@ export interface SerialMonitorMessages {
   hintPin: string;
   hintBusServo: string;
   hintMatrix: string;
+  hintTm1637: string;
+  hintDigits8: string;
+  hintAlpha: string;
+  hintEpaper: string;
   hintClock: string;
   hintLed: string;
   hintBuzzer: string;
@@ -88,6 +92,9 @@ export interface SerialMonitorMessages {
   relayOn(name: string): string;
   relayOff(name: string): string;
   oledShown(name: string): string;
+  epaperRefreshing(name: string): string;
+  epaperBusy(name: string): string;
+  epaperReady(name: string): string;
   ledOn(name: string): string;
   ledOff(name: string): string;
   ledDim(name: string, pct: string): string;
@@ -171,6 +178,14 @@ export interface SerialMonitorMessages {
     matrixSend: string;
     matrixBegin: string;
     matrixRows: string;
+    tmFont: string;
+    tmBits: string;
+    digitsCodeB: string;
+    alphaFont: string;
+    alphaRam: string;
+    epaperSpi: string;
+    epaperInit: string;
+    epaperWait: string;
     busServo: string;
     busServoSlow: string;
     btReceive: string;
@@ -220,6 +235,10 @@ const en: SerialMonitorMessages = {
   hintPin: "give 0 or 1",
   hintBusServo: "give an ID and a position from 0 to 4095, or only an ID to read where it is",
   hintMatrix: "say on or off, or give 16 hex digits: two for each row, top row first",
+  hintTm1637: "give up to 4 characters to show: digits, letters, - and a space; a . after one lights its point",
+  hintDigits8: "give up to 8 characters to show: digits, - E H L P and a space; a . after one lights its point",
+  hintAlpha: "give up to 4 characters to show: letters, digits and symbols; a . after one lights its point",
+  hintEpaper: "say white, black, stripes or box",
   hintClock: "give a date and time as YYYY-MM-DD HH:MM:SS between 2000 and 2099, for example 2026-11-23 14:05:09",
   hintLed: "say on, off, or a brightness from 0 to 100",
   hintBuzzer: "give a frequency from 31 to 20000 Hz, or say off",
@@ -268,6 +287,9 @@ const en: SerialMonitorMessages = {
   relayOn: (name) => `${name}: on`,
   relayOff: (name) => `${name}: off`,
   oledShown: (name) => `${name}: shown`,
+  epaperRefreshing: (name) => `${name}: refreshing, BUSY stays high for about 2 s`,
+  epaperBusy: (name) => `${name}: BUSY is high, the panel is refreshing`,
+  epaperReady: (name) => `${name}: BUSY is low, ready`,
   ledOn: (name) => `${name}: on`,
   ledOff: (name) => `${name}: off`,
   ledDim: (name, pct) => `${name}: ${pct}%`,
@@ -330,6 +352,14 @@ const en: SerialMonitorMessages = {
     matrixSend: "MAX7219: 16 bits, the register first and then its value, taken when CS goes high",
     matrixBegin: "MAX7219 start-up: display test off, no decoding, all 8 rows, low brightness, clear, then leave shutdown",
     matrixRows: "Registers 1 to 8 are the rows, top first; two hex digits a row",
+    tmFont: "Segments of ASCII 32 to 95 (bit 0 is segment a, bit 6 g, bit 7 the point), from Adafruit's LED Backpack library's seven-segment font",
+    tmBits: "TM1637: not I2C. A frame starts when DIO falls while CLK is high and ends when DIO rises while CLK is high; each byte goes low bit first, then a ninth clock for the chip's ACK",
+    digitsCodeB: "Code B decoding for all 8 digits: the low four bits pick 0-9, -, E, H, L, P or blank, bit 7 is the point; digit 1 is the rightmost",
+    alphaFont: "Segments of ASCII 32 to 95 as 14-segment words (bit 14 is the point), from Adafruit's LED Backpack library's alphanumeric font",
+    alphaRam: "HT16K33 at 0x70: 0x21 oscillator on, 0x81 display on, 0xEF full brightness; RAM address 0 takes four 16-bit words, low byte first",
+    epaperSpi: "SSD1680 over software SPI, mode 0 (CLK idles low, most significant bit first); DC low sends a command, DC high sends data",
+    epaperInit: "Hardware reset, SW reset, 250 gate lines, data entry mode 3, the RAM window, the picture into the BW RAM (0 is black), then display update 0xF7 and master activation",
+    epaperWait: "BUSY is high while the chip works: do not send anything until it is low",
     busServo: "SCServo by Feetech: install it from the Library Manager. WritePosEx(id, position, speed, acceleration); 4096 steps are one turn",
     busServoSlow: "SoftwareSerial cannot reach 1000000 baud: use a board with a spare hardware serial port",
     btReceive: "lines the phone sends arrive here, one per line",
@@ -371,6 +401,10 @@ const zh: SerialMonitorMessages = {
   hintPin: "请给出 0 或 1",
   hintBusServo: "请给出 ID 和 0 到 4095 的位置，或只给 ID 来读取当前位置",
   hintMatrix: "请输入 on 或 off；或给出 16 个十六进制数字：每行两个，从最上面一行开始",
+  hintTm1637: "请给出最多 4 个要显示的字符：数字、字母、- 和空格；字符后面的 . 会点亮它的小数点",
+  hintDigits8: "请给出最多 8 个要显示的字符：数字、- E H L P 和空格；字符后面的 . 会点亮它的小数点",
+  hintAlpha: "请给出最多 4 个要显示的字符：字母、数字和符号；字符后面的 . 会点亮它的小数点",
+  hintEpaper: "请输入 white、black、stripes 或 box",
   hintClock: "请按 YYYY-MM-DD HH:MM:SS 给出 2000 到 2099 年之间的日期和时间，例如 2026-11-23 14:05:09",
   hintLed: "请输入 on、off，或 0 到 100 的亮度",
   hintBuzzer: "请给出 31 到 20000 Hz 的频率，或输入 off",
@@ -419,6 +453,9 @@ const zh: SerialMonitorMessages = {
   relayOn: (name) => `${name}: 吸合`,
   relayOff: (name) => `${name}: 未吸合`,
   oledShown: (name) => `${name}: 已显示`,
+  epaperRefreshing: (name) => `${name}: 正在刷新，BUSY 会保持高电平约 2 秒`,
+  epaperBusy: (name) => `${name}: BUSY 为高电平，屏幕正在刷新`,
+  epaperReady: (name) => `${name}: BUSY 为低电平，已就绪`,
   ledOn: (name) => `${name}: 亮`,
   ledOff: (name) => `${name}: 灭`,
   ledDim: (name, pct) => `${name}: 亮度 ${pct}%`,
@@ -481,6 +518,14 @@ const zh: SerialMonitorMessages = {
     matrixSend: "MAX7219：共 16 位，先发寄存器地址再发数值，在 CS 变高时生效",
     matrixBegin: "MAX7219 的上电初始化：关闭显示测试，不译码，扫描全部 8 行，低亮度，清屏，然后退出关断模式",
     matrixRows: "寄存器 1 到 8 对应各行，从最上面一行开始；每行两个十六进制数字",
+    tmFont: "ASCII 32 到 95 的段码（第 0 位是 a 段，第 6 位是 g 段，第 7 位是小数点），取自 Adafruit LED Backpack 库的七段字库",
+    tmBits: "TM1637：不是 I2C。CLK 为高时 DIO 变低表示一帧开始，CLK 为高时 DIO 变高表示一帧结束；每个字节先发低位，之后再来第 9 个时钟，用于芯片的 ACK",
+    digitsCodeB: "8 位全部用 Code B 译码：低 4 位选 0-9、-、E、H、L、P 或空白，第 7 位是小数点；第 1 位是最右边那位",
+    alphaFont: "ASCII 32 到 95 的 14 段字码（第 14 位是小数点），取自 Adafruit LED Backpack 库的字母数字字库",
+    alphaRam: "HT16K33，地址 0x70：0x21 打开振荡器，0x81 打开显示，0xEF 最大亮度；RAM 地址 0 起写入四个 16 位字，低字节在前",
+    epaperSpi: "SSD1680，软件 SPI，模式 0（CLK 空闲为低，先发最高位）；DC 为低发命令，DC 为高发数据",
+    epaperInit: "硬件复位、软件复位、250 行栅极、数据输入模式 3、RAM 窗口，把画面写入 BW RAM（0 为黑），再设显示更新 0xF7 并执行主激活",
+    epaperWait: "芯片工作时 BUSY 为高电平：在它变低之前不要发送任何东西",
     busServo: "SCServo（作者 Feetech）：请在库管理器中安装。WritePosEx(id, position, speed, acceleration)；4096 步为一圈",
     busServoSlow: "SoftwareSerial 跑不到 1000000 波特率：请用有空闲硬件串口的主板",
     btReceive: "手机发来的内容会到这里，每行一条",

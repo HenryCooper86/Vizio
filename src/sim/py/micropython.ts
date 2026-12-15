@@ -5,12 +5,14 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BH1750, BME280, BNO085, DS3231, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
+  BH1750, BME280, BNO085, DS3231, HCSR04, HT16K33, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
 } from "./common";
 import { oledScreen } from "../oledScreens";
 import { dhtDecode } from "../devices/dht22Math";
 import { lcdPython, matrixPython } from "../devices/displayPython";
-import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
+import { lcdTextNative, matrixRowsNative, oledTextNative, segmentTextNative } from "./displayHelpers";
+import { alphaPython } from "../devices/displayPython";
+import { addPinDisplays } from "./pinDisplays";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
 import { orientationPython } from "../devices/bno085Math";
@@ -509,6 +511,28 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "",
     );
   }
+
+  const alpha = wiredOfType(board, HT16K33)[0];
+  if (alpha && setupPinOf(alpha, "sda") && setupPinOf(alpha, "scl")) {
+    natives.alpha_text = segmentTextNative("alpha_text", alpha);
+    src.push(
+      "def alpha_text(text):",
+      "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70): up to 4 characters, a . lights the point of the one before it; no library needed",
+      ...alphaPython("machine", "    "),
+      "",
+    );
+  }
+
+  const before = src.length;
+  addPinDisplays(board, natives, src, {
+    open: (pins) => ({
+      head: pins.map((p) => `    ${p.role} = Pin(${p.pin.name}, Pin.${p.input ? "IN" : "OUT"})`),
+      indent: "    ",
+      write: (pin, level) => `${pin}.value(${level})`,
+      read: (role) => `${role}.value()`,
+    }),
+  });
+  if (src.length > before) imports.add("import time");
 
   const lidar = wiredOfType(board, LD19)[0];
   const tx = lidar && setupPinOf(lidar, "tx");

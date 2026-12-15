@@ -5,6 +5,9 @@
 // own *Math.ts files, which cite their data sheets.
 
 import { serialPortOf, serialPortPin } from "../parts/serialPorts";
+import { HT16K33_ADDRESS } from "./devices/ht16k33";
+import { FOURTEEN_SEG, SEVEN_SEG } from "./devices/segmentFonts";
+import { EPAPER_HEIGHT, EPAPER_WIDTH } from "./devices/epaper";
 import { PCA9685_ADDRESS, REG, MODE1_RUN, MODE1_SETUP, SERVO_PRESCALE, SERVO_US } from "./devices/pca9685Math";
 
 export const SERVO_MIN_US = 1000;
@@ -182,4 +185,180 @@ export const matrixSetupCpp = (n: string): string[] => [
   `${n}_send(0x0A, ${MATRIX_INTENSITY});`,
   `for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, 0);`,
   `${n}_send(0x0C, 1);`,
+];
+
+// ---- The segment displays and the e-paper (R199) ---------------------------
+
+const hexes = (values: readonly number[], width: number, per: number): string[] => {
+  const rows: string[] = [];
+  for (let i = 0; i < values.length; i += per) rows.push("  " + values.slice(i, i + per).map((v) => "0x" + v.toString(16).padStart(width, "0").toUpperCase()).join(", ") + ",");
+  return rows;
+};
+/** What the shells and the sketches take for a segment display's text: upper case, and a space for what the fonts' first 64 characters (ASCII 32 to 95) lack. */
+export const segmentText = (text: string): string =>
+  [...text].map((ch) => (ch >= "a" && ch <= "z" ? ch.toUpperCase() : ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) <= 95 ? ch : " ")).join("");
+
+/**
+ * The TM1637 over two pins, with no library: `<n>_show(text)` sends the data
+ * command, the address command with four digits' segments and the display
+ * control command, each in its own frame (start, bytes with an ACK clock, stop).
+ */
+export const tm1637Cpp = (n: string, pins: { clk: string; dio: string }, notes: { bits: string; font: string }): string[] => [
+  `// ${notes.font}`,
+  `static const uint8_t ${n}_font[] PROGMEM = {`,
+  ...hexes(SEVEN_SEG.slice(0, 64), 2, 12),
+  `};`,
+  `// ${notes.bits}`,
+  `void ${n}_start() {`,
+  `  digitalWrite(${pins.dio}, HIGH); digitalWrite(${pins.clk}, HIGH); delayMicroseconds(5);`,
+  `  digitalWrite(${pins.dio}, LOW); delayMicroseconds(5); digitalWrite(${pins.clk}, LOW);`,
+  `}`,
+  `void ${n}_stop() {`,
+  `  digitalWrite(${pins.clk}, LOW); digitalWrite(${pins.dio}, LOW); delayMicroseconds(5);`,
+  `  digitalWrite(${pins.clk}, HIGH); delayMicroseconds(5); digitalWrite(${pins.dio}, HIGH);`,
+  `}`,
+  `void ${n}_write(uint8_t value) {`,
+  `  for (uint8_t bit = 0; bit < 8; bit++) {`,
+  `    digitalWrite(${pins.clk}, LOW);`,
+  `    digitalWrite(${pins.dio}, (value >> bit) & 1);`,
+  `    delayMicroseconds(5);`,
+  `    digitalWrite(${pins.clk}, HIGH);`,
+  `    delayMicroseconds(5);`,
+  `  }`,
+  `  digitalWrite(${pins.clk}, LOW); digitalWrite(${pins.dio}, HIGH); delayMicroseconds(5);`,
+  `  digitalWrite(${pins.clk}, HIGH); delayMicroseconds(5); digitalWrite(${pins.clk}, LOW);`,
+  `}`,
+  `void ${n}_show(const String& text) {`,
+  `  uint8_t cells[4] = {0, 0, 0, 0};`,
+  `  int count = 0;`,
+  `  for (unsigned int i = 0; i < text.length(); i++) {`,
+  `    char ch = toupper(text.charAt(i));`,
+  `    if (ch == '.' && count > 0 && !(cells[count - 1] & 0x80)) { cells[count - 1] |= 0x80; continue; }`,
+  `    if (count >= 4) break;`,
+  `    if (ch < 32 || ch > 95) ch = ' ';`,
+  `    cells[count++] = pgm_read_byte(&${n}_font[ch - 32]);`,
+  `  }`,
+  `  ${n}_start(); ${n}_write(0x40); ${n}_stop();`,
+  `  ${n}_start(); ${n}_write(0xC0);`,
+  `  for (uint8_t i = 0; i < 4; i++) ${n}_write(cells[i]);`,
+  `  ${n}_stop();`,
+  `  ${n}_start(); ${n}_write(0x8F); ${n}_stop();`,
+  `}`,
+];
+
+/** The MAX7219 8-digit module: `<n>_send` as the matrix has it, and `<n>_show(text)` in Code B (digit 0 is the rightmost). */
+export const digits8Cpp = (n: string, pins: { din: string; cs: string; clk: string }, notes: { send: string; codeB: string }): string[] => [
+  ...matrixCpp(n, pins, notes.send),
+  `// ${notes.codeB}`,
+  `uint8_t ${n}_code(char ch) {`,
+  `  if (ch >= '0' && ch <= '9') return ch - '0';`,
+  `  if (ch == '-') return 10;`,
+  `  if (ch == 'E') return 11;`,
+  `  if (ch == 'H') return 12;`,
+  `  if (ch == 'L') return 13;`,
+  `  if (ch == 'P') return 14;`,
+  `  return 15;`,
+  `}`,
+  `void ${n}_show(const String& text) {`,
+  `  uint8_t codes[8];`,
+  `  int count = 0;`,
+  `  for (unsigned int i = 0; i < text.length(); i++) {`,
+  `    char ch = toupper(text.charAt(i));`,
+  `    if (ch == '.' && count > 0 && !(codes[count - 1] & 0x80)) { codes[count - 1] |= 0x80; continue; }`,
+  `    if (count >= 8) break;`,
+  `    codes[count++] = ${n}_code(ch);`,
+  `  }`,
+  `  for (uint8_t digit = 0; digit < 8; digit++) ${n}_send(digit + 1, digit < count ? codes[count - 1 - digit] : 0x0F);`,
+  `}`,
+];
+/** Its start-up: display test off, Code B decoding for all 8 digits, all 8 scanned, low brightness, blank, leave shutdown. */
+export const digits8SetupCpp = (n: string): string[] => [
+  `${n}_send(0x0F, 0);`,
+  `${n}_send(0x09, 0xFF);`,
+  `${n}_send(0x0B, 7);`,
+  `${n}_send(0x0A, ${MATRIX_INTENSITY});`,
+  `${n}_show("");`,
+  `${n}_send(0x0C, 1);`,
+];
+
+/** The HT16K33 quad alphanumeric backpack over Wire: `<n>_cmd(byte)` and `<n>_show(text)` (four 14-segment digits, 16 bits each, low byte first). */
+export const alphaCpp = (n: string, notes: { font: string; ram: string }): string[] => [
+  `// ${notes.font}`,
+  `static const uint16_t ${n}_font[] PROGMEM = {`,
+  ...hexes(FOURTEEN_SEG.slice(32, 96), 4, 8),
+  `};`,
+  `// ${notes.ram}`,
+  `void ${n}_cmd(uint8_t command) {`,
+  `  Wire.beginTransmission(0x${HT16K33_ADDRESS.toString(16)});`,
+  `  Wire.write(command);`,
+  `  Wire.endTransmission();`,
+  `}`,
+  `void ${n}_show(const String& text) {`,
+  `  uint16_t cells[4] = {0, 0, 0, 0};`,
+  `  int count = 0;`,
+  `  for (unsigned int i = 0; i < text.length(); i++) {`,
+  `    char ch = toupper(text.charAt(i));`,
+  `    if (ch == '.' && count > 0 && !(cells[count - 1] & 0x4000)) { cells[count - 1] |= 0x4000; continue; }`,
+  `    if (count >= 4) break;`,
+  `    if (ch < 32 || ch > 95) ch = ' ';`,
+  `    cells[count++] = pgm_read_word(&${n}_font[ch - 32]);`,
+  `  }`,
+  `  Wire.beginTransmission(0x${HT16K33_ADDRESS.toString(16)});`,
+  `  Wire.write((uint8_t)0x00);`,
+  `  for (uint8_t i = 0; i < 4; i++) { Wire.write(cells[i] & 0xFF); Wire.write(cells[i] >> 8); }`,
+  `  Wire.endTransmission();`,
+  `}`,
+];
+/** Its start-up: oscillator on, display on without blinking, full brightness, blank. */
+export const alphaSetupCpp = (n: string): string[] => [`${n}_cmd(0x21);`, `${n}_cmd(0x81);`, `${n}_cmd(0xEF);`, `${n}_show("");`];
+
+/**
+ * The e-paper over its five lines and a software SPI (shiftOut, mode 0, most
+ * significant bit first): `<n>_show(mode)` resets the chip, sets the panel up
+ * for 250 x 122 pixels, writes a whole picture into the BW RAM (mode 0 white,
+ * 1 black, 2 stripes, 3 a box) and starts a refresh, waiting on BUSY.
+ */
+export const epaperCpp = (n: string, pins: { din: string; clk: string; cs: string; dc: string; rst: string; busy: string }, notes: { spi: string; init: string; wait: string }): string[] => [
+  `// ${notes.spi}`,
+  `void ${n}_byte(uint8_t value, bool isData) {`,
+  `  digitalWrite(${pins.dc}, isData ? HIGH : LOW);`,
+  `  digitalWrite(${pins.cs}, LOW);`,
+  `  shiftOut(${pins.din}, ${pins.clk}, MSBFIRST, value);`,
+  `  digitalWrite(${pins.cs}, HIGH);`,
+  `}`,
+  `// ${notes.wait}`,
+  `void ${n}_wait() {`,
+  `  while (digitalRead(${pins.busy}) == HIGH) delay(10);`,
+  `}`,
+  `bool ${n}_black(uint8_t mode, int x, int y) {`,
+  `  if (x >= ${EPAPER_WIDTH}) return false;`,
+  `  if (mode == 1) return true;`,
+  `  if (mode == 2) return (y / 10) % 2 == 0;`,
+  `  if (mode == 3) return x < 4 || y < 4 || x >= ${EPAPER_WIDTH - 4} || y >= ${EPAPER_HEIGHT - 4};`,
+  `  return false;`,
+  `}`,
+  `// ${notes.init}`,
+  `void ${n}_show(uint8_t mode) {`,
+  `  digitalWrite(${pins.rst}, LOW); delay(10);`,
+  `  digitalWrite(${pins.rst}, HIGH); delay(10);`,
+  `  ${n}_wait();`,
+  `  ${n}_byte(0x12, false); ${n}_wait();`,
+  `  ${n}_byte(0x01, false); ${n}_byte(${EPAPER_HEIGHT - 1}, true); ${n}_byte(0x00, true); ${n}_byte(0x00, true);`,
+  `  ${n}_byte(0x11, false); ${n}_byte(0x03, true);`,
+  `  ${n}_byte(0x44, false); ${n}_byte(0x00, true); ${n}_byte(0x0F, true);`,
+  `  ${n}_byte(0x45, false); ${n}_byte(0x00, true); ${n}_byte(0x00, true); ${n}_byte(${EPAPER_HEIGHT - 1}, true); ${n}_byte(0x00, true);`,
+  `  ${n}_byte(0x4E, false); ${n}_byte(0x00, true);`,
+  `  ${n}_byte(0x4F, false); ${n}_byte(0x00, true); ${n}_byte(0x00, true);`,
+  `  ${n}_byte(0x24, false);`,
+  `  for (int y = 0; y < ${EPAPER_HEIGHT}; y++) {`,
+  `    for (int xb = 0; xb < 16; xb++) {`,
+  `      uint8_t value = 0xFF;`,
+  `      for (uint8_t bit = 0; bit < 8; bit++) if (${n}_black(mode, xb * 8 + bit, y)) value &= ~(0x80 >> bit);`,
+  `      ${n}_byte(value, true);`,
+  `    }`,
+  `  }`,
+  `  ${n}_byte(0x22, false); ${n}_byte(0xF7, true);`,
+  `  ${n}_byte(0x20, false);`,
+  `  ${n}_wait();`,
+  `}`,
 ];

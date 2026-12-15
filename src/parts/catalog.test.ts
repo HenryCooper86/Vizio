@@ -260,6 +260,10 @@ describe("part catalog", () => {
         "lcd-1602-i2c",
         "ds3231",
         "max7219-matrix",
+        "max7219-digits",
+        "tm1637-display",
+        "ht16k33-alphanumeric",
+        "epaper-2in13-v4",
         "hc05-bluetooth",
         "nrf24l01",
         "relay-module-5v-1ch",
@@ -4155,6 +4159,18 @@ describe("pinned figures", () => {
       "lcd-1602-i2c [] vcc.drawMa": "164e",
       "lcd-1602-i2c [] vcc.maxInVolts": "5.5e",
       "lcd-1602-i2c [] vcc.minInVolts": "4.5e",
+      "epaper-2in13-v4 [] vcc.drawMa": "8e",
+      "epaper-2in13-v4 [] vcc.maxInVolts": "5",
+      "epaper-2in13-v4 [] vcc.minInVolts": "3.3",
+      "ht16k33-alphanumeric [] vcc.drawMa": "80e",
+      "ht16k33-alphanumeric [] vcc.maxInVolts": "5",
+      "ht16k33-alphanumeric [] vcc.minInVolts": "3",
+      "max7219-digits [] vcc.drawMa": "330",
+      "max7219-digits [] vcc.maxInVolts": "5.5",
+      "max7219-digits [] vcc.minInVolts": "3.3",
+      "tm1637-display [] vcc.drawMa": "80",
+      "tm1637-display [] vcc.maxInVolts": "5.5",
+      "tm1637-display [] vcc.minInVolts": "3.3",
       "max7219-matrix [] vcc.drawMa": "330",
       "max7219-matrix [] vcc.maxInVolts": "5.5",
       "max7219-matrix [] vcc.minInVolts": "4",
@@ -5116,7 +5132,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max7219-matrix", "neopixel-ring-16", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max7219-digits", "max7219-matrix", "neopixel-ring-16", "nrf24l01", "tb6612fng", "tm1637-display", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 
@@ -5247,7 +5263,7 @@ describe("SPI pins", () => {
             expect(part.category, `${part.id} ${p.id}`).toBe("Boards");
             expect(p.kind, `${part.id} ${p.id}`).toBe("io");
           }
-          if ((p.needs ?? []).some((c) => SPI.has(c))) expect(part.id).toBe("nrf24l01");
+          if ((p.needs ?? []).some((c) => SPI.has(c))) expect(["nrf24l01", "epaper-2in13-v4"]).toContain(part.id);
         }
   });
 

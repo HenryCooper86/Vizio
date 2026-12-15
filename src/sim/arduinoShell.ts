@@ -15,6 +15,9 @@ import { LUX_ADDRESSES, luxReading } from "./devices/bh1750Math";
 import { ORIENTATION_ADDRESSES, orientationReading } from "./devices/bno085Math";
 import { DS3231_ADDRESS, readClock, setBytesFor, setClock } from "./devices/ds3231Math";
 import { dhtDecode } from "./devices/dht22Math";
+import { EPAPER_PATTERNS } from "./devices/epaper";
+import { HT16K33_ADDRESS } from "./devices/ht16k33";
+import { segmentText } from "./sketchText";
 import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, rangeMm } from "./devices/vl53l0xMath";
 import { INSTR, packet } from "./devices/sts3215";
 import { MODE1_RUN, MODE1_SETUP, PCA9685_ADDRESS, REG, SERVO_PRESCALE, SERVO_US, countsFor, ledReg } from "./devices/pca9685Math";
@@ -66,6 +69,8 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   const chipOf = (partId: string | undefined) => board.devices.find((x) => x.part.id === partId)?.device;
   for (const d of devices) {
     if (d.kind === "lcd") board.i2cDevice(LCD_ADDRESS)?.showText?.([]);
+    if (d.kind === "digits8" || d.kind === "tm1637") chipOf(d.partId)?.showText?.([""]);
+    if (d.kind === "alpha") board.i2cDevice(HT16K33_ADDRESS)?.showText?.([""]);
     if (d.kind === "matrix") for (const [reg, value] of [[0x0f, 0], [0x09, 0], [0x0b, 7], [0x0a, MATRIX_INTENSITY], [0x0c, 1]]) chipOf(d.partId)?.setRegister?.(reg, value);
   }
   const wake = board.i2cDevice(IMU_ADDRESS);
@@ -386,6 +391,26 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         // As the sketch: the text in rows of 16 characters, at most 2 rows.
         board.i2cDevice(LCD_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${LCD_COLUMNS}}`, "g")) ?? [arg]).slice(0, LCD_ROWS));
         return [t.oledShown(n)];
+      }
+      case "digits8":
+      case "tm1637": {
+        if (!arg.length) return bad(d.kind === "tm1637" ? t.hintTm1637 : t.hintDigits8);
+        // As the sketch: upper case, what the font lacks a space, a . lights the point of the character before it.
+        chipOf(d.partId)?.showText?.([segmentText(arg)]);
+        return [t.oledShown(n)];
+      }
+      case "alpha": {
+        if (!arg.length) return bad(t.hintAlpha);
+        board.i2cDevice(HT16K33_ADDRESS)?.showText?.([segmentText(arg)]);
+        return [t.oledShown(n)];
+      }
+      case "epaper": {
+        // Without a word, the sketch says what BUSY reads.
+        if (!arg.length) return [board.read(d.busy.boardPin, null) === 1 ? t.epaperBusy(n) : t.epaperReady(n)];
+        if (!Object.hasOwn(EPAPER_PATTERNS, arg)) return bad(t.hintEpaper);
+        // The sketch resets the chip, writes the picture into the RAM and starts a refresh, then waits on BUSY.
+        chipOf(d.partId)?.drawPattern?.(arg);
+        return [t.epaperRefreshing(n)];
       }
       case "matrix": {
         const all = arg === "on" || arg === "off";

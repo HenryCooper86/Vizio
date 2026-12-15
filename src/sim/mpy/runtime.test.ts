@@ -7,6 +7,10 @@ import { pinSetup } from "../../export/pinSetup";
 import { simModel } from "../model";
 import { lcd1602 } from "../devices/lcd1602";
 import { max7219 } from "../devices/max7219";
+import { tm1637 } from "../devices/tm1637";
+import { ht16k33 } from "../devices/ht16k33";
+import { epaper, EPAPER_REFRESH_MS } from "../devices/epaper";
+import { cellsText } from "../devices/digitsMath";
 import type { DeviceContext, SimBoard } from "../types";
 import { createRuntime, type Runtime } from "./runtime";
 import { picoDesign, simWarnings, WASM_URL } from "./testing";
@@ -123,6 +127,58 @@ describe("real MicroPython over the simulated Pico 2", () => {
     }
     expect(lcd.visual(0)).toEqual({ kind: "oled", lines: ["Hello", "Pico"] });
     expect(matrix.visual(0)).toEqual({ kind: "matrix", rows: [0x81, 0x42, 0, 0, 0, 0, 0, 0] });
+  });
+
+  it("tm1637_text, alpha_text and epaper_show (R199) are real code: their pin changes and bytes drive the models", async () => {
+    const header = [
+      "from vizio import tm1637_text, alpha_text, epaper_show",
+      "class Bus:",
+      "    def writeto(self, addr, data):",
+      "        print('i2c', addr, ' '.join(str(b) for b in data))",
+      "class Wire:",
+      "    OUT = 1",
+      "    IN = 0",
+      "    def __init__(self, name):",
+      "        self.name = name",
+      "    def init(self, mode):",
+      "        pass",
+      "    def value(self, v=None):",
+      "        if v is None:",
+      "            return 0",
+      "        print('pin', self.name, v)",
+    ];
+    const ctx = { partId: "x", fixedLevel: () => null } as unknown as DeviceContext;
+    const play = async (lines: string[], onLine: (kind: string, a: string, rest: string[]) => void) => {
+      out.length = 0;
+      await rt.runProgram([...header, ...lines, ""].join("\n"));
+      for (const line of out) {
+        const [kind, a, ...rest] = line.split(" ");
+        onLine(kind, a, rest);
+      }
+    };
+    const level = (v: string) => ({ kind: "level", level: Number(v) as 0 | 1 }) as const;
+
+    const tm = tm1637(ctx);
+    await play(["tm1637_text(Wire('clk'), Wire('dio'), '12.34')"], (k, a, rest) => k === "pin" && tm.write(a, level(rest[0]), 0));
+    const v = tm.visual(0);
+    expect(v.kind === "digits" ? cellsText(v.cells, v.segments) : "").toBe("12.34");
+
+    const alpha = ht16k33(ctx);
+    await play(["alpha_text(Bus(), 'HI')"], (k, a, rest) => k === "i2c" && alpha.i2c!.write(rest.map(Number), 0));
+    const w = alpha.visual(0);
+    expect(w.kind === "digits" ? cellsText(w.cells, w.segments).trim() : "").toBe("HI");
+
+    const paper = epaper(ctx);
+    let t = 0;
+    await play(["epaper_show(Wire('din'), Wire('clk'), Wire('cs'), Wire('dc'), Wire('rst'), Wire('busy'), 'black')"], (k, a, rest) => {
+      // A Wire's BUSY always reads low, so give each transfer its own 20 ms where the program would have waited.
+      if (k === "pin" && a === "cs" && rest[0] === "0") t += 20;
+      if (k === "pin") paper.write(a, level(rest[0]), t);
+    });
+    // The program only waits on BUSY, so the refresh has started when the last byte went.
+    expect(paper.visual(t)).toMatchObject({ kind: "epaper", busy: true });
+    t += EPAPER_REFRESH_MS + 50; // the refresh runs out
+    expect(paper.visual(t)).toMatchObject({ kind: "epaper", busy: false, refreshes: 1 });
   });
 
   it("a program prints as it runs, and time.sleep advances the board's clock", async () => {

@@ -11,8 +11,10 @@ import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
-import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BH1750, BNO085, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled } from "./common";
+import { lcdTextNative, matrixRowsNative, oledTextNative, segmentTextNative } from "./displayHelpers";
+import { alphaPython } from "../devices/displayPython";
+import { addPinDisplays } from "./pinDisplays";
+import { BH1750, BNO085, BME280, DHT22, DS3231, HCSR04, HT16K33, LCD1602, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled } from "./common";
 import { oledScreen } from "../oledScreens";
 import { dhtDecode } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
@@ -698,6 +700,41 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       "",
     );
   }
+
+  const alpha = wiredOfType(board, HT16K33)[0];
+  if (alpha && onBus1(alpha)) {
+    imports.add("from smbus2 import SMBus");
+    natives.alpha_text = segmentTextNative("alpha_text", alpha);
+    src.push(
+      "def alpha_text(text):",
+      "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70) on I2C bus 1: up to 4 characters, a . lights the point of the one before it; no library beyond smbus2",
+      "    with SMBus(1) as bus:",
+      ...alphaPython("smbus", "        "),
+      "",
+    );
+  }
+
+  // The TM1637, the 8-digit MAX7219 and the e-paper: the pins the setup code made devices, else ones the helper opens for the call.
+  const beforeDisplays = src.length;
+  addPinDisplays(board, natives, src, {
+    open: (pins) => {
+      const own = (p: (typeof pins)[number]) => objectFor(p.pin.boardPin, [p.input ? "input" : "output"]);
+      const opened = pins.filter((p) => !own(p));
+      const obj = (role: string) => {
+        const p = pins.find((x) => x.role === role)!;
+        return own(p) ?? role;
+      };
+      if (opened.some((p) => p.input)) imports.add("from gpiozero import DigitalInputDevice");
+      if (opened.some((p) => !p.input)) imports.add("from gpiozero import OutputDevice");
+      return {
+        head: opened.length ? [`    with ${opened.map((p) => `${p.input ? "DigitalInputDevice" : "OutputDevice"}(${p.pin.name}) as ${p.role}`).join(", ")}:`] : [],
+        indent: opened.length ? "        " : "    ",
+        write: (pin, level) => `${obj(pin)}.value = ${level}`,
+        read: (role) => `${obj(role)}.value`,
+      };
+    },
+  });
+  if (src.length > beforeDisplays) imports.add("import time");
 
   // A WS2812B strip: the Pi 5 can only clock it out of the SPI MOSI pin, GPIO10.
   addPixelsHelper(board, natives, src, { mosi: "10", where: "the SPI0 MOSI pin (GPIO10)", busLine: "SPI_BUS = 0  # SPI0: enable it with dtparam=spi=on in /boot/firmware/config.txt" });

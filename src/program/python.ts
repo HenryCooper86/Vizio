@@ -9,7 +9,7 @@ import type { CodeLanguage } from "../export/pinSetupModel";
 import { luxPython } from "../sim/devices/bh1750Math";
 import { orientationPython } from "../sim/devices/bno085Math";
 import { CALIB_HIGH, CALIB_HIGH_LENGTH, CALIB_LOW, CALIB_LOW_LENGTH, CLIMATE_ADDRESSES, FORCED_CTRL_HUM, FORCED_CTRL_MEAS } from "../sim/devices/bme280Math";
-import { lcdPython, matrixPython } from "../sim/devices/displayPython";
+import { alphaPython, digits8Python, epaperPython, lcdPython, matrixPython, tm1637Python } from "../sim/devices/displayPython";
 import { DS3231_ADDRESS, DS3231_STATUS, rtcTimePython } from "../sim/devices/ds3231Math";
 import { GPS_BAUD } from "../sim/devices/nmeaMath";
 import { servoDriverPython } from "../sim/devices/pca9685Math";
@@ -134,7 +134,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
   const orSilent = (body: string[], label: string, message = t.noAnswer, error = "OSError"): string[] => ["try:", ...indent(body), `except ${error}:`, ...indent([say(label, message)])];
 
   // ---- the buses
-  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "servoDriver"].includes(j.kind));
+  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver"].includes(j.kind));
   const api = micro ? "machine" : "smbus";
   if (plan.bus && onBus) {
     if (micro) {
@@ -144,7 +144,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       extras.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)));
       const controller = plan.bus.controller ?? "";
       extras.push(`I2C_BUS = ${plan.bus.bus ?? Number(/\d+$/.exec(controller)?.[0] ?? 0)}${hobot ? `  ${note(t.i2cBusLook(controller))}` : ""}`);
-      if (plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "clock", "lcd", "servoDriver"].includes(j.kind))) {
+      if (plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "clock", "lcd", "alpha", "servoDriver"].includes(j.kind))) {
         imports.add("from smbus2 import SMBus");
         needPip("smbus2");
         starts.push("try:", "    bus = SMBus(I2C_BUS)", "except OSError:", `    raise SystemExit(${pyString(t.i2cClosed)})`);
@@ -728,6 +728,43 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       functions.push([`def ${g}(rows):`, ...indent([note(t.matrix), ...bare(matrixPython("", (p, l) => set(of[p], l)))])]);
       fn(`${f}()`, [], [`${g}([0xAA if (row + turn) % 2 else 0x55 for row in range(8)])`]);
       loop.push(`${f}()`);
+    },
+    digits8(j) {
+      for (const p of [j.din, j.clk]) output(p);
+      output(j.cs, true);
+      const g = named("digits_text");
+      const f = named("show_digits");
+      const of = { din: j.din, cs: j.cs, clk: j.clk } as Record<string, Pin>;
+      functions.push([`def ${g}(text):`, ...indent([note(t.digitsCodeB), ...bare(digits8Python("", (p, l) => set(of[p], l)))])]);
+      fn(`${f}()`, [], [`${g}(str(turn))`]);
+      loop.push(`${f}()`);
+    },
+    tm1637(j) {
+      for (const p of [j.clk, j.dio]) output(p, true);
+      const g = named("tm1637_text");
+      const f = named("show_tm1637");
+      const of = { clk: j.clk, dio: j.dio } as Record<string, Pin>;
+      functions.push([`def ${g}(text):`, ...indent([note(t.tmBits), ...bare(tm1637Python("", (p, l) => set(of[p], l)))])]);
+      fn(`${f}()`, [], [`${g}(str(turn % 10000))`]);
+      loop.push(`${f}()`);
+    },
+    alpha(_j, label) {
+      const g = named("alpha_text");
+      const f = named("show_alpha");
+      functions.push([`def ${g}(text):`, ...indent([note(t.alpha), ...bare(alphaPython(api, ""))])]);
+      fn(`${f}()`, [], orSilent([`${g}("VIZ" + str(turn % 10))`], label));
+      loop.push(`${f}()`);
+    },
+    epaper(j) {
+      for (const p of [j.din, j.clk, j.cs, j.dc, j.rst]) output(p);
+      input(j.busy);
+      imports.add("import time");
+      const g = named("epaper_draw");
+      const f = named("show_epaper");
+      const of = { din: j.din, clk: j.clk, cs: j.cs, dc: j.dc, rst: j.rst } as Record<string, Pin>;
+      functions.push([`def ${g}(pattern):`, ...indent([note(t.epaperSpi), ...bare(epaperPython("", (p, l) => set(of[p], l), level(j.busy)))])]);
+      fn(`${f}()`, [t.epaperOnce], [`${g}("stripes")`]);
+      tries.push(`${f}()`);
     },
   };
 
