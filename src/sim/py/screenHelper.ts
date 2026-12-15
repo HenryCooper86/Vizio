@@ -7,7 +7,7 @@
 import type { SimBoard } from "../types";
 import { SCREEN_NOTES } from "../../i18n/screens";
 import { SCREEN_SPECS } from "../devices/screenMath";
-import { SCREEN_SPI_HZ, linuxChipSelect, screenPython } from "../devices/screenCode";
+import { linuxChipSelect, screenPython, screenSpiHz } from "../devices/screenCode";
 import type { PyValue } from "./eval";
 import { setupPinOf } from "./common";
 import { screenNatives, wiredScreen } from "./displayHelpers";
@@ -41,12 +41,15 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
   const head: string[] = [];
   let set: (p: "cs" | "dc" | "rst", level: string) => string | null;
   let write: (d: string) => string;
-  const rest = (id: string) => (id === "cs" || id === "rst" ? 1 : 0);
+  // CS rests high and RST high; the Sharp screen's CS is active HIGH, so it rests low.
+  const sharp = spec.protocol === "sharp";
+  const rest = (id: string) => (id === "rst" || (id === "cs" && !sharp) ? 1 : 0);
+  const hz = screenSpiHz(type);
   if (flavour.kind === "machine") {
     imports.add("from machine import Pin, SPI");
     head.push(
       `# ${chip} colour screen on SPI0, SCK and MOSI on its default pins; colours are RGB565`,
-      `screen_spi = SPI(0, baudrate=${SCREEN_SPI_HZ}, sck=Pin(${sck.name}), mosi=Pin(${mosi.name}))`,
+      `screen_spi = SPI(0, baudrate=${hz}, sck=Pin(${sck.name}), mosi=Pin(${mosi.name}))`,
       ...ctl.map((c) => `screen_${c.id} = Pin(${c.p.name}, Pin.OUT, value=${rest(c.id)})`),
       ...(bl ? [`screen_light = Pin(${bl.name}, Pin.OUT, value=1)`] : []),
     );
@@ -56,7 +59,8 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
     imports.add("import spidev");
     // A CS on CE0 or CE1 is the SPI driver's: the port is opened on it and the code leaves it alone.
     const cs = ctl.find((c) => c.id === "cs")!;
-    const ce = linuxChipSelect(board.board.type, cs.p.number);
+    // The Sharp screen's CS is active HIGH, which the SPI driver's chip selects are not: it is a plain pin.
+    const ce = sharp ? null : linuxChipSelect(board.board.type, cs.p.number);
     const mine = ce === null ? ctl : ctl.filter((c) => c.id !== "cs");
     const objs = new Map(mine.map((c) => [c.id, flavour.own(c.p.boardPin)]));
     if ([...objs.values()].some((o) => !o) || (bl && !flavour.own(bl.boardPin))) imports.add("from gpiozero import OutputDevice");
@@ -64,7 +68,7 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
       `# ${chip} colour screen on SPI0 (/dev/spidev0.${ce ?? 0}: turn SPI on in raspi-config); colours are RGB565`,
       "screen_spi = spidev.SpiDev()",
       `screen_spi.open(0, ${ce ?? 0})`,
-      `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
+      `screen_spi.max_speed_hz = ${hz}`,
       ...mine.filter((c) => !objs.get(c.id)).map((c) => `screen_${c.id} = OutputDevice(${c.p.name}, initial_value=${rest(c.id) ? "True" : "False"})`),
       ...(bl ? [flavour.own(bl.boardPin) ? `${flavour.own(bl.boardPin)}.on()` : `screen_light = OutputDevice(${bl.name}, initial_value=True)`] : []),
     );
@@ -79,7 +83,7 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
       "SCREEN_SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it",
       "screen_spi = spidev.SpiDev()",
       "screen_spi.open(SCREEN_SPI_BUS, 0)",
-      `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
+      `screen_spi.max_speed_hz = ${hz}`,
       ...ctl.filter((c) => !ready(c.p.boardPin)).map((c) => `GPIO.setup(${c.p.name}, GPIO.OUT, initial=${rest(c.id) ? "GPIO.HIGH" : "GPIO.LOW"})`),
       ...(bl ? [ready(bl.boardPin) ? `GPIO.output(${bl.name}, GPIO.HIGH)` : `GPIO.setup(${bl.name}, GPIO.OUT, initial=GPIO.HIGH)`] : []),
     );

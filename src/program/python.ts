@@ -20,9 +20,9 @@ import { VL53L0X_NO_TARGET } from "../sim/devices/vl53l0xMath";
 import { climateMaths } from "../sim/py/common";
 import { oledScreen } from "../sim/oledScreens";
 import { BT_BAUD, ECHO_TIMEOUT_US, OLED_ADDRESS, SERVO_MAX_US, SERVO_MIN_US } from "../sim/sketchText";
-import { SCREEN_BACKGROUND, SCREEN_INK, TEXT_SIZE } from "../sim/devices/screenMath";
+import { SCREEN_BACKGROUND, SCREEN_INK, SCREEN_SPECS, TEXT_SIZE } from "../sim/devices/screenMath";
 import { ARDUCAM_SPI_HZ, arducamPython } from "../sim/devices/arducamCode";
-import { SCREEN_SPI_HZ, linuxChipSelect, screenPython } from "../sim/devices/screenCode";
+import { linuxChipSelect, screenPython, screenSpiHz } from "../sim/devices/screenCode";
 import type { Library, Written } from "./cpp";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
 import { BEEP_HZ, MOTOR_MS, MOTOR_PERCENT, PIXEL_LEVEL, SERVO_PATH, STEP_COUNT, STEP_HALF_MS, jobsOf, movesThings, namer, onceEach, pieces, plain } from "./words";
@@ -813,14 +813,15 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       imports.add("import binascii");
       // A CS on CE0 or CE1 is the Linux SPI driver's: the port is opened on it and the program leaves the pin alone.
       const ce = zero ? linuxChipSelect(plan.board.type, j.cs.sp.number) : null;
-      if (ce === null) output(j.cs, true);
-      output(j.dc);
+      const sharp = SCREEN_SPECS[j.type].protocol === "sharp"; // its CS is active HIGH, so it rests low; and it has no DC
+      if (ce === null) output(j.cs, !sharp);
+      if (j.dc) output(j.dc);
       if (j.rst) output(j.rst, true);
       if (j.backlight) output(j.backlight, true);
       const spi = `${n}_spi`;
       if (micro) {
         fromModule.add("Pin").add("SPI");
-        starts.push(`${spi} = SPI(0, baudrate=${SCREEN_SPI_HZ}, sck=Pin(${pin(j.sck)}), mosi=Pin(${pin(j.mosi)}))`);
+        starts.push(`${spi} = SPI(0, baudrate=${screenSpiHz(j.type)}, sck=Pin(${pin(j.sck)}), mosi=Pin(${pin(j.mosi)}))`);
       } else {
         imports.add("import spidev");
         needPip("spidev");
@@ -833,14 +834,14 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       const pins = { cs: j.cs, dc: j.dc, rst: j.rst };
       const io = {
         write: (data: string) => (micro ? `${spi}.write(${data})` : `${spi}.writebytes2(${data})`),
-        set: (p: "cs" | "dc" | "rst", lvl: string) => (p === "cs" && ce !== null ? null : set(pins[p]!, lvl)),
+        set: (p: "cs" | "dc" | "rst", lvl: string) => (p === "cs" && ce !== null ? null : pins[p] ? set(pins[p]!, lvl) : null),
         rst: !!j.rst,
       };
       helpers.push(screenPython(j.type, n, io, t.screenNotes));
       const bg = hex4(SCREEN_BACKGROUND);
       const ink = hex4(SCREEN_INK);
       const draw = [`${n}_start()`, `${n}_fill(${bg})`, `${n}_text("Hello!", 0, 0, ${ink}, ${bg})`];
-      const opened = micro ? draw : [...(ce !== null ? [note(t.screenCe(ce))] : []), `${spi}.open(SPI_BUS, ${ce ?? 0})`, `${spi}.max_speed_hz = ${SCREEN_SPI_HZ}`, ...draw];
+      const opened = micro ? draw : [...(ce !== null ? [note(t.screenCe(ce))] : []), `${spi}.open(SPI_BUS, ${ce ?? 0})`, `${spi}.max_speed_hz = ${screenSpiHz(j.type)}`, ...draw];
       fn(`${first}()`, [], micro ? opened : orSilent(opened, label, t.spiClosed));
       tries.push(`${first}()`);
       const each = [`${n}_text(str(turn), 0, ${8 * TEXT_SIZE * 2}, ${ink}, ${bg})`];

@@ -78,7 +78,7 @@ export type ConsoleDevice = (
   | { kind: "alpha"; name: string }
   | { kind: "epaper"; name: string; din: ConsolePin; clk: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin; busy: ConsolePin }
   // A colour screen on the board's SPI port (R198): CS, DC and RST, and the backlight pin where it has one, are plain outputs.
-  | { kind: "screen"; name: string; type: ScreenType; sck: ConsolePin; mosi: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin | null; backlight: ConsolePin | null }
+  | { kind: "screen"; name: string; type: ScreenType; sck: ConsolePin; mosi: ConsolePin; cs: ConsolePin; dc: ConsolePin | null; rst: ConsolePin | null; backlight: ConsolePin | null }
   // The Arducam Mini 2MP Plus (R203): SPI for the ArduChip and the picture, I²C for the sensor; CS is a plain output.
   | { kind: "spicam"; name: string; sck: ConsolePin; mosi: ConsolePin; miso: ConsolePin; cs: ConsolePin }
   | { kind: "led"; name: string; pin: ConsolePin }
@@ -126,6 +126,10 @@ export function analogCount(boardType: string, volts: number): number {
 }
 
 const MOTOR_LETTERS = "abcdefgh";
+
+/** The boards whose RAM is too small for the Sharp Memory LCD's picture: the ATmega328P's 2 KB (R204). */
+export const SHARP_NEEDS_RAM: ReadonlySet<string> = new Set(["arduino-uno-r3", "arduino-nano"]);
+const boardTypeOf = (design: Design, boardId: string): string => design.parts.find((p) => p.id === boardId)?.type ?? "";
 
 type Role = Record<string, string>; // device pin id -> board pin id (first)
 
@@ -298,8 +302,13 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
       case "st7789-tft-240x240":
       case "gc9a01-tft-round":
       case "ili9341-tft-touch":
-      case "ssd1351-oled-128x128": {
-        if (!has(id, "sck") || !has(id, "mosi") || !has(id, "cs") || !has(id, "dc")) break;
+      case "ssd1351-oled-128x128":
+      case "ssd1331-oled-96x64":
+      case "sharp-memory-lcd-144x168": {
+        const sharp = part.type === "sharp-memory-lcd-144x168";
+        if (!has(id, "sck") || !has(id, "mosi") || !has(id, "cs") || (!sharp && !has(id, "dc"))) break;
+        // The Sharp screen is write-only: the program keeps its 3,024-byte picture, which an ATmega328P's 2 KB cannot hold (the maker's page: "you cannot use this with an ATmega328").
+        if (sharp && SHARP_NEEDS_RAM.has(boardTypeOf(design, boardId))) break;
         const backlight = SCREEN_SPECS[part.type].backlight;
         take(id, "miso");
         devices.push({
@@ -309,7 +318,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
           sck: take(id, "sck")!,
           mosi: take(id, "mosi")!,
           cs: take(id, "cs")!,
-          dc: take(id, "dc")!,
+          dc: sharp ? null : take(id, "dc")!,
           rst: take(id, "rst"),
           backlight: backlight ? take(id, backlight.pin) : null,
         });
@@ -1497,11 +1506,11 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       case "screen": {
         addInclude("<SPI.h>");
         ensureMode(d.cs, "OUTPUT");
-        ensureMode(d.dc, "OUTPUT");
+        if (d.dc) ensureMode(d.dc, "OUTPUT");
         if (d.rst) ensureMode(d.rst, "OUTPUT");
         if (d.backlight) ensureMode(d.backlight, "OUTPUT");
         const { width, height } = SCREEN_SPECS[d.type];
-        funcs.push(...screenCpp(d.type, n, { cs: d.cs.constName, dc: d.dc.constName, rst: d.rst?.constName ?? null }, SCREEN_NOTES[lang]), "");
+        funcs.push(...screenCpp(d.type, n, { cs: d.cs.constName, dc: d.dc?.constName ?? "", rst: d.rst?.constName ?? null }, SCREEN_NOTES[lang]), "");
         if (!funcs.includes(SCREEN_COLOUR_FUNC))
           funcs.push(
             `// ${oneLine(c.screenColour)}`,
@@ -1525,7 +1534,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         const begin = `// ${oneLine(c.screenSpi)}`;
         if (!setup.includes(begin) && !setup.some((x) => x.startsWith("SPI.begin("))) setup.push(begin, spiBeginCpp(boardType, d.sck.constName, d.mosi.constName));
         setup.push(
-          `digitalWrite(${d.cs.constName}, HIGH);`,
+          `digitalWrite(${d.cs.constName}, ${SCREEN_SPECS[d.type].protocol === "sharp" ? "LOW" : "HIGH"});`, // the Sharp screen's CS is active HIGH
           ...(d.backlight ? [`digitalWrite(${d.backlight.constName}, HIGH);`] : []),
           `${n}_start();`,
           `${n}_fill(0x0000);`,

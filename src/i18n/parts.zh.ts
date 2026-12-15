@@ -339,6 +339,14 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "Adafruit 的 1.5 英寸 128x128 16 位彩色 OLED（SSD1351），带 microSD 卡座，通过 SPI 连接，共十一个引脚：MOSI、SCK、DC、RESET、OLEDCS、SDCS、MISO、CD、3Vo、Vin、GND。SCK 和 MOSI 接主板的 SPI 引脚；OLEDCS、DC 和 RESET 接任意能输出信号的引脚。Vin 供电 3–5 V：板上有 3.3 V 稳压器（3Vo）、给屏幕升压的升压电路和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。OLED 没有背光；它的电流约 30 mA，点亮的像素越多电流越大。MISO、SDCS 和 CD 只用于 microSD 卡，Vizio 用不到，请留空。",
   },
+  "ssd1331-oled-96x64": {
+    description:
+      "Adafruit 的 0.96 英寸 96x64 16 位彩色 OLED（SSD1331），带 microSD 卡座，通过 SPI 连接，共十个引脚：CD、MISO、MOSI、SCK、D/C、RST、OCS、SDCS、VCC、GND。SCK 和 MOSI 接主板的 SPI 引脚；OCS、D/C 和 RST 接任意能输出信号的引脚。VCC 供电 3.3–5 V：板上有 3.3 V 稳压器、给屏幕升压的升压电路和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。RST 在板上没有上拉，所以必须接线。OLED 没有背光；它的电流最大约 25 mA，点亮的像素越多电流越大。MISO、SDCS 和 CD 只用于 microSD 卡，Vizio 用不到，请留空。",
+  },
+  "sharp-memory-lcd-144x168": {
+    description:
+      "Adafruit 的 1.3 英寸夏普 Memory LCD 模块（LS013B7DH05，144 x 168 像素，黑白）：反射式屏幕，阳光下清晰可读，没有背光，耗电只有微安级（厂家页面给出：仅屏幕、以 1 Hz 刷新时为 12 µW，3.3 V 下 4 µA）。共九个引脚：Vin、3V3、GND、CLK、DI、CS、EMD、DISP、EIN。只有 CLK、DI 和 CS 传送图像：CLK 和 DI 接主板的 SPI 引脚，CS 是普通输出引脚，并且是高电平有效（与大多数 SPI 器件相反）。Vin 供电 3.3–5 V：板上有 3.3 V 稳压器（3V3）和电平转换器，所以 3.3 V 和 5 V 主板都能驱动它。屏幕只能写入、不能读回，所以程序要把整幅图像（3,024 字节）保存在内存里：Arduino Uno 和 Arduino Nano 的内存不够。DISP 在板上被上拉到 3.3 V（屏幕点亮；拉低则显示空白），EMD 和 EIN 被下拉；每次写入中的 VCOM 位会翻转液晶的极性，只有要接外部 60 Hz 的 EXTCOMIN 信号时才需要接 EMD 和 EIN。",
+  },
   a4988: {
     description:
       "Pololu 风格的 A4988 步进电机驱动板及其常见仿制品（16 针），适用于 8–35 V 的电机和 3–5.5 V 的逻辑电平。请在 VMOT 和 GND 之间并联一个至少 47 µF 的电容，并在连接电机之前用电位器设定电流限值：不加散热片时每相约 1 A。1A/1B 是一个线圈，2A/2B 是另一个线圈。驱动板通电时，切勿插拔电机。RST 是悬空的，所以要把它接到 SLP。3.3 V 主板请把 VDD 接 3.3 V：输入脚需要 0.7 × VDD 才能读为高电平。",

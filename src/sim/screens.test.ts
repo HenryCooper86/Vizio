@@ -14,6 +14,7 @@ import { serialMonitor } from "./arduinoShell";
 import { consoleSketch } from "./arduinoSketch";
 import { SCREEN_TYPES, fillSteps, rectSteps, startSteps, textSteps, type ScreenType } from "./devices/screenMath";
 import { spiScreen } from "./devices/spiScreen";
+import { SHARP_BLACK, sharpScreen } from "./devices/sharpScreen";
 import { simModel } from "./model";
 import { pythonRepl } from "./pyRepl";
 import { autoplay } from "./autoplay";
@@ -51,14 +52,17 @@ function unoRig(type: ScreenType = "st7789-tft-240x240"): Rig {
   const b = builder();
   const uno = b.add("arduino-uno-r3");
   const s = b.add(type);
-  const power = type === "st7735r-tft-128x160" || type === "gc9a01-tft-round" ? "vcc" : "vin";
+  const power = type === "st7735r-tft-128x160" || type === "gc9a01-tft-round" || type === "ssd1331-oled-96x64" ? "vcc" : "vin";
   b.wire([s, power], [uno, "5v"]);
   b.wire([s, "gnd"], [uno, "gnd1"]);
   b.wire([s, "sck"], [uno, "d13"]);
   b.wire([s, "mosi"], [uno, "d11"]);
   b.wire([s, "cs"], [uno, "d10"]);
-  b.wire([s, "dc"], [uno, "d9"]);
-  b.wire([s, "rst"], [uno, "d8"]);
+  // The Sharp Memory LCD has neither a DC nor a reset line.
+  if (type !== "sharp-memory-lcd-144x168") {
+    b.wire([s, "dc"], [uno, "d9"]);
+    b.wire([s, "rst"], [uno, "d8"]);
+  }
   if (type === "st7735r-tft-128x160") b.wire([s, "lite"], [uno, "d7"]);
   // The ILI9341 breakout ships in its 8-bit mode: IM1-IM3 to its own 3Vo for SPI (R202).
   if (type === "ili9341-tft-touch") for (const im of ["im1", "im2", "im3"]) b.wire([s, im], [s, "3v3"]);
@@ -319,6 +323,132 @@ describe("Connect it for me and the ILI9341's IM1-IM3 (R202)", () => {
       const im = plan.wires.filter((w) => /^im/.test(w.from.pin)).map((w) => [w.from.pin, w.to.part === s ? w.to.pin : "board"]);
       expect(im, type).toEqual([["im3", "3v3"], ["im2", "3v3"], ["im1", "3v3"]]);
       expect(plan.complete, type).toBe(true);
+    }
+  });
+});
+
+describe("the SSD1331 and the Sharp Memory LCD in the consoles (R204)", () => {
+  it("the SSD1331 on an Uno: the screen command, and a sketch that sends every byte with D/C low and no write command", () => {
+    const r = unoRig("ssd1331-oled-96x64");
+    const board = boardOf(r.design, r.board);
+    const shell = serialMonitor(board, r.design, "en")!;
+    expect(shell.run("screen blue")).toEqual(["screen: shown"]);
+    expect(screenOf(board, r.screen).pixels.every((p) => p === 0x001f)).toBe(true);
+    expect(shell.run("screen text Hi")).toEqual(["screen: shown"]);
+    const type = "ssd1331-oled-96x64";
+    const want = expected(type, [...startSteps(type, false), ...fillSteps(type, 0), ...fillSteps(type, 0x001f), ...textSteps(type, "Hi", 0, 0, 0xffff, 0)]);
+    expect(screenOf(board, r.screen).pixels).toEqual(want);
+    const { code } = consoleSketch(r.design, r.board, "en")!;
+    expect(code).toContain("screen_send(0x15, cols, 2);");
+    expect(code).toContain("screen_send(0x75, rows, 2);");
+    expect(code).not.toMatch(/SPI\.transfer\(0x5C\)/i);
+    expect(code).not.toMatch(/Adafruit_/);
+    // The sketch's own bytes, run on a bare device, give what the shell drew.
+    expect(code).toContain("screen_start();");
+  });
+
+  it("the Sharp screen is left out of an Uno's sketch (its 3,024-byte picture does not fit), and the shell says no screen is driven", () => {
+    const r = unoRig("sharp-memory-lcd-144x168");
+    const { code } = consoleSketch(r.design, r.board, "en")!;
+    expect(code).not.toContain("screen_start");
+  });
+
+  function megaRig() {
+    const b = builder();
+    const mega = b.add("arduino-mega-2560-r3");
+    const s = b.add("sharp-memory-lcd-144x168");
+    b.wire([s, "vin"], [mega, "5v"]);
+    b.wire([s, "gnd"], [mega, "gnd1"]);
+    b.wire([s, "sck"], [mega, "d52"]);
+    b.wire([s, "mosi"], [mega, "d51"]);
+    b.wire([s, "cs"], [mega, "d10"]);
+    return { design: b.design, board: mega, screen: s };
+  }
+  const sharpWant = (build: (key: object) => ReturnType<typeof startSteps>) => {
+    const type = "sharp-memory-lcd-144x168";
+    const ctx = { partId: "x", part: { id: "x", type, name: "", x: 0, y: 0, settings: {} }, def: { id: type }, random: () => 0, fixedLevel: () => null, neighbour: () => null };
+    const d = sharpScreen(ctx as unknown as DeviceContext);
+    for (const st of build({})) if ("cmd" in st) d.screenCommand!(st.cmd, st.data);
+    return (d.visual(0) as Extract<SimVisual, { kind: "screen" }>).pixels.slice();
+  };
+
+  it("the Sharp screen on a Mega: clean, the Serial Monitor's screen command draws in black and white, CS rests LOW", () => {
+    const r = megaRig();
+    expect(runChecks(r.design).map((w) => w.what)).toEqual([]);
+    const board = boardOf(r.design, r.board);
+    const shell = serialMonitor(board, r.design, "en")!;
+    expect(shell.run("screen text Hi")).toEqual(["screen: shown"]);
+    const type = "sharp-memory-lcd-144x168";
+    expect(screenOf(board, r.screen).pixels).toEqual(sharpWant((k) => [...startSteps(type, false, k), ...fillSteps(type, 0, k), ...textSteps(type, "Hi", 0, 0, 0xffff, 0, undefined, k)]));
+    expect(shell.run("screen rect 10 20 30 40 FFFF")).toEqual(["screen: shown"]);
+    expect(screenOf(board, r.screen).pixels[25 * 144 + 12]).not.toBe(screenOf(board, r.screen).pixels[100 * 144 + 100]);
+    const { code } = consoleSketch(r.design, r.board, "en")!;
+    expect(code).toContain("SPISettings(1000000, MSBFIRST, SPI_MODE0)");
+    expect(code).toContain("digitalWrite(");
+    expect(code).toContain("screen_reverse");
+    expect(code).not.toMatch(/screen_dc|DC/);
+  });
+
+  it("the SSD1331 on a Pico 2 in scripted MicroPython: screen_start/fill/text draw what the steps draw", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const s = b.add("ssd1331-oled-96x64");
+    b.wire([s, "vcc"], [pico, pinOf("pi-pico-2", "3V3(OUT)")]);
+    b.wire([s, "gnd"], [pico, pinOf("pi-pico-2", "GND")]);
+    b.wire([s, "sck"], [pico, pinOf("pi-pico-2", "GP18")]);
+    b.wire([s, "mosi"], [pico, pinOf("pi-pico-2", "GP19")]);
+    b.wire([s, "cs"], [pico, pinOf("pi-pico-2", "GP17")]);
+    b.wire([s, "dc"], [pico, pinOf("pi-pico-2", "GP20")]);
+    b.wire([s, "rst"], [pico, pinOf("pi-pico-2", "GP21")]);
+    expect(runChecks(b.design).map((w) => w.what)).toEqual([]);
+    const board = boardOf(b.design, pico);
+    const shell = pythonRepl(board, b.design, "en")!;
+    expect(shell.run("screen_start()")).toEqual([]);
+    expect(shell.run("screen_fill(0x001F)")).toEqual([]);
+    expect(shell.run('screen_text("Hi", 0, 16)')).toEqual([]);
+    const type = "ssd1331-oled-96x64";
+    expect(screenOf(board, s).pixels).toEqual(expected(type, [...startSteps(type, false), ...fillSteps(type, 0x001f), ...textSteps(type, "Hi", 0, 16, 0xffff, 0)]));
+    expect(shell.code).not.toContain("0x5C");
+  });
+
+  it("the Sharp screen on a Pico 2 and a Pi 5: the helpers draw, and CS is a plain pin that rests low", () => {
+    const type = "sharp-memory-lcd-144x168";
+    {
+      const b = builder();
+      const pico = b.add("pi-pico-2");
+      const s = b.add(type);
+      b.wire([s, "vin"], [pico, pinOf("pi-pico-2", "3V3(OUT)")]);
+      b.wire([s, "gnd"], [pico, pinOf("pi-pico-2", "GND")]);
+      b.wire([s, "sck"], [pico, pinOf("pi-pico-2", "GP18")]);
+      b.wire([s, "mosi"], [pico, pinOf("pi-pico-2", "GP19")]);
+      b.wire([s, "cs"], [pico, pinOf("pi-pico-2", "GP17")]);
+      expect(runChecks(b.design).map((w) => w.what)).toEqual([]);
+      const board = boardOf(b.design, pico);
+      const shell = pythonRepl(board, b.design, "en")!;
+      expect(shell.run("screen_start()")).toEqual([]);
+      expect(shell.run("screen_fill(0x0000)")).toEqual([]);
+      expect(shell.run('screen_text("Hi", 0, 16, 0xFFFF, 0x0000)')).toEqual([]);
+      expect(screenOf(board, s).pixels).toEqual(sharpWant((k) => [...startSteps(type, false, k), ...fillSteps(type, 0, k), ...textSteps(type, "Hi", 0, 16, 0xffff, 0, undefined, k)]));
+      expect(shell.code).toContain("baudrate=1000000");
+      expect(shell.code).toMatch(/screen_cs = Pin\(\w+, Pin\.OUT, value=0\)/);
+    }
+    {
+      const b = builder();
+      const pi = b.add("raspberry-pi-5");
+      const s = b.add(type);
+      b.wire([s, "vin"], [pi, "pin1"]);
+      b.wire([s, "gnd"], [pi, "pin6"]);
+      b.wire([s, "sck"], [pi, "pin23"]);
+      b.wire([s, "mosi"], [pi, "pin19"]);
+      b.wire([s, "cs"], [pi, "pin22"]);
+      const board = boardOf(b.design, pi);
+      const shell = pythonRepl(board, b.design, "en")!;
+      expect(shell.run("screen_start()")).toEqual([]);
+      expect(shell.run("screen_fill(0x0000)")).toEqual([]);
+      const v = screenOf(board, s);
+      expect(v.pixels.every((p) => p === SHARP_BLACK)).toBe(true);
+      expect(shell.code).toContain("max_speed_hz = 1000000");
+      expect(shell.code).toContain("SCREEN_REVERSE");
     }
   });
 });

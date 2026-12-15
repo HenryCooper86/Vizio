@@ -21,7 +21,7 @@ import {
   BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, LCD_ADDRESS, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
   alphaCpp, alphaSetupCpp, climateMathsCpp, digits8Cpp, digits8SetupCpp, epaperCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, readRegistersCpp, servoDriverCpp, tm1637Cpp,
 } from "../sim/sketchText";
-import { SCREEN_BACKGROUND, SCREEN_INK, TEXT_SIZE } from "../sim/devices/screenMath";
+import { SCREEN_BACKGROUND, SCREEN_INK, SCREEN_SPECS, TEXT_SIZE } from "../sim/devices/screenMath";
 import { screenCpp, spiBeginCpp } from "../sim/devices/screenCode";
 import { arducamCpp, arducamSpiBeginCpp } from "../sim/devices/arducamCode";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
@@ -733,13 +733,14 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
     },
     screen(j) {
       includes.add("<SPI.h>");
-      mode(j.cs, "OUTPUT", "HIGH");
-      mode(j.dc, "OUTPUT", "LOW");
+      const sharp = SCREEN_SPECS[j.type].protocol === "sharp"; // its CS is active HIGH and it has no DC
+      mode(j.cs, "OUTPUT", sharp ? "LOW" : "HIGH");
+      if (j.dc) mode(j.dc, "OUTPUT", "LOW");
       if (j.rst) mode(j.rst, "OUTPUT", "HIGH");
       if (j.backlight) mode(j.backlight, "OUTPUT", "HIGH");
       const n = named("screen");
       const f = named("showScreen");
-      const lines = screenCpp(j.type, n, { cs: pin(j.cs), dc: pin(j.dc), rst: j.rst ? pin(j.rst) : null }, t.screenNotes);
+      const lines = screenCpp(j.type, n, { cs: pin(j.cs), dc: j.dc ? pin(j.dc) : "", rst: j.rst ? pin(j.rst) : null }, t.screenNotes);
       const blocks: string[][] = [[]];
       for (const l of lines) if (l === "") blocks.push([]);
       else blocks[blocks.length - 1].push(l);

@@ -42,6 +42,8 @@ export interface StarterMessages {
     pixelsPin(pin: string): string;
     spiPins: string;
     cameraSpi: string;
+    sharpRam: string;
+    sharpCs: string;
     tofLibrary: string;
     i2cPins: string;
     secondBus: string;
@@ -225,6 +227,8 @@ const en: StarterMessages = {
     pixelsPin: (pin) => `this board can only send the LEDs' data from its SPI MOSI pin (${pin})`,
     spiPins: "the program sends the screen's bytes from the board's SPI port: wire SCK and MOSI to the board's SPI pins",
     cameraSpi: "the program talks to the camera over the board's SPI port: wire SCK, MOSI and MISO to the board's SPI pins",
+    sharpRam: "the screen is write-only, so the program keeps its whole picture, 3,024 bytes, which is more RAM than this board has",
+    sharpCs: "this screen's chip select is active HIGH, and the board's SPI driver holds GPIO8 and GPIO7 as active-LOW chip selects: wire CS to another pin",
     tofLibrary: "it needs a long start-up only its own library does, and we know of no library for this board",
     i2cPins: "its SDA and SCL aren't on a pair of I2C pins this program can open",
     secondBus: "it is on a second I2C bus, and this program opens only one",
@@ -416,6 +420,8 @@ const zh: StarterMessages = {
     pixelsPin: (pin) => `这块主板只能从 SPI MOSI 引脚（${pin}）发送灯带的数据`,
     spiPins: "程序从开发板的 SPI 端口发送屏幕的数据：请把 SCK 和 MOSI 接到开发板的 SPI 引脚上",
     cameraSpi: "程序通过开发板的 SPI 端口与摄像头通信：请把 SCK、MOSI 和 MISO 接到开发板的 SPI 引脚上",
+    sharpRam: "这块屏幕只能写入、不能读回，所以程序要把整幅图像（3,024 字节）存在内存里，比这块主板的内存还大",
+    sharpCs: "这块屏幕的片选是高电平有效，而主板的 SPI 驱动把 GPIO8 和 GPIO7 当作低电平有效的片选：请把 CS 接到别的引脚",
     tofLibrary: "它需要一长串只有专用库才会做的初始化，而我们还没有找到适用于这块主板的库",
     i2cPins: "它的 SDA 和 SCL 没有接在这个程序能打开的一对 I2C 引脚上",
     secondBus: "它在第二条 I2C 总线上，而这个程序只打开一条",

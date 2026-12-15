@@ -33,6 +33,8 @@ const BY_PART: Readonly<Record<string, GlowHue>> = {
   "gc9a01-tft-round": "ice",
   "ili9341-tft-touch": "ice",
   "ssd1351-oled-128x128": "ice",
+  "ssd1331-oled-96x64": "ice",
+  "sharp-memory-lcd-144x168": "ice",
   "max7219-matrix": "amber",
   "neopixel-ring-16": "amber",
   "max7219-digits": "amber",

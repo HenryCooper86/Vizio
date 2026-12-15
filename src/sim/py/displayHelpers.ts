@@ -59,7 +59,7 @@ export const epaperShowNative = (epaper: SimDevice): PyValue =>
 export function wiredScreen(board: SimBoard): { sd: SimDevice; type: ScreenType } | null {
   for (const sd of board.devices) {
     if (!isScreenType(sd.part.type)) continue;
-    if ((["sck", "mosi", "cs", "dc"] as const).every((p) => setupPinOf(sd, p))) return { sd, type: sd.part.type };
+    if ((sd.part.type === "sharp-memory-lcd-144x168" ? (["sck", "mosi", "cs"] as const) : (["sck", "mosi", "cs", "dc"] as const)).every((p) => setupPinOf(sd, p))) return { sd, type: sd.part.type };
   }
   return null;
 }
@@ -83,24 +83,24 @@ export function screenNatives(board: SimBoard, sd: SimDevice, type: ScreenType):
         board.write(rst.boardPin, { kind: "level", level: 0 });
         board.write(rst.boardPin, { kind: "level", level: 1 });
       }
-      send(startSteps(type, !rst));
+      send(startSteps(type, !rst, sd.device ?? undefined));
       return NONE;
     }),
     screen_fill: fn("screen_fill", (a, k) => {
       const [c] = parseArgs("screen_fill", a, k, ["colour"], 1);
-      send(fillSteps(type, asInt(c, "colour") & 0xffff));
+      send(fillSteps(type, asInt(c, "colour") & 0xffff, sd.device ?? undefined));
       return NONE;
     }),
     screen_rect: fn("screen_rect", (a, k) => {
       const [x, y, w, h, c] = parseArgs("screen_rect", a, k, ["x", "y", "w", "h", "colour"], 5);
-      send(rectSteps(type, asInt(x, "x"), asInt(y, "y"), asInt(w, "w"), asInt(h, "h"), asInt(c, "colour") & 0xffff));
+      send(rectSteps(type, asInt(x, "x"), asInt(y, "y"), asInt(w, "w"), asInt(h, "h"), asInt(c, "colour") & 0xffff, sd.device ?? undefined));
       return NONE;
     }),
     screen_text: fn("screen_text", (a, k) => {
       const [t, x, y, c, bg] = parseArgs("screen_text", a, k, ["text", "x", "y", "colour", "background"], 1);
       const ink = c ? asInt(c, "colour") & 0xffff : 0xffff;
       const paper = bg ? asInt(bg, "background") & 0xffff : 0;
-      send(textSteps(type, toText(t ?? str("")), x ? asInt(x, "x") : 0, y ? asInt(y, "y") : 0, ink, paper));
+      send(textSteps(type, toText(t ?? str("")), x ? asInt(x, "x") : 0, y ? asInt(y, "y") : 0, ink, paper, undefined, sd.device ?? undefined));
       return NONE;
     }),
   };

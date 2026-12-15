@@ -69,6 +69,10 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-tft-touch": [rect(4, 2, 16, 20, 1.5), rect(6.5, 4.5, 11, 13, 0.5), circle(14, 13, 1.5), p("M10 20h4")],
   // SSD1351 1.5": a square OLED glass in a dark frame, its header down one side.
   "part-oled-colour": [rect(3, 3, 18, 18, 2), rect(5.5, 5.5, 11, 11, 1), p("M19 7h.01M19 10h.01M19 13h.01M19 16h.01M7 19h7")],
+  // The 0.96" colour OLED: a small wide panel with a ribbon of header pins along its foot.
+  "part-oled-wide": [rect(2, 4, 20, 13, 1.5), rect(4.5, 6.5, 15, 8, 0.5), p("M6 20h.01M9 20h.01M12 20h.01M15 20h.01M18 20h.01")],
+  // The Sharp Memory LCD: a reflective screen, a glint across the glass and a board tab below.
+  "part-memory-lcd": [rect(4, 2, 16, 15, 1), p("M7 14 14 5M11 14l4-4"), p("M9 21h6M12 17v4")],
   // Relay module: the relay's block on its board, screw terminals at one end.
   // NRF24L01: a small board with its zig-zag antenna trace at one end and the header dots at the other.
   "part-radio": [rect(4, 3, 16, 18, 2), p("M7 11V6h2.5v3H12V6h2.5v3H17V6"), p("M9 15h.01M12 15h.01M15 15h.01M9 18h.01M12 18h.01M15 18h.01")],
