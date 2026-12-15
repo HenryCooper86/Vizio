@@ -12,6 +12,17 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
   };
 }
 
+// The console runs the design's starter program by itself (R192). A test that
+// isn't about that gets the quiet console it was written for; the player's own
+// tests remove the key.
+beforeEach(() => {
+  try {
+    localStorage.setItem("vizio-maker-v1:console-autoplay", "0");
+  } catch {
+    /* no storage in this environment */
+  }
+});
+
 // The bottom panel remembers its tab; a test must not inherit the previous one's.
 afterEach(() => {
   try {

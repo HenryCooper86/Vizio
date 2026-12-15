@@ -40,7 +40,7 @@ afterEach(() => {
   rt = null;
 });
 
-async function play(d: Design, board: string, watch: (b: SimBoard) => void = () => {}, live: Design | null = null) {
+async function play(d: Design, board: string, watch: (b: SimBoard) => void = () => {}, live: Design | null = null, drivers = DRIVERS) {
   const p = starterProgram(d, board, "en")!;
   // A driver with its second channel free has a to-finish note, which would keep it out of the simulation; the program doesn't mind it.
   const sim = live ? simModel(live, [], board) : simModel(d, runChecks(d).filter((w) => w.severity === "problem"), board);
@@ -56,7 +56,7 @@ async function play(d: Design, board: string, watch: (b: SimBoard) => void = () 
   };
   rt = await createRuntime(sim, { wasmUrl: WASM_URL, onStdout: (l) => out.push(l), onStderr: (l) => err.push(l), wait: () => {} });
   expect(p.code).toMatch(/^while True:$|Nothing to repeat/m);
-  await rt.runProgram(DRIVERS + p.code.replace(/^while True:$/m, "for _ in range(2):"));
+  await rt.runProgram(drivers + p.code.replace(/^while True:$/m, "for _ in range(2):"));
   return { out: out.join("\n"), err: err.join("\n"), sim, last };
 }
 
@@ -74,6 +74,23 @@ describe("the Pico starter programs on real MicroPython", () => {
     expect(out).not.toMatch(/Traceback|no answer|failed|no echo/);
     expect(out).toContain("starter program");
     if (e.id === "pico-weather-station") expect(out).toMatch(/BME280 weather sensor: -?\d+\.\d C, humidity \d+\.\d %, pressure \d+\.\d hPa[\s\S]*OLED \['Hello!', '2'\]/);
+  }, 60_000);
+
+  it("the console's own ssd1306 and vl53l0x (R192): the program runs as written, the display shows its text, the ranger reads", async () => {
+    const e = EXAMPLES.find((x) => x.id === "pico-weather-station")!;
+    const d = e.build("en");
+    const board = d.parts.find((p) => p.type.startsWith("pi-pico"))!;
+    const { out, err, sim } = await play(d, board.id, () => {}, null, "");
+    expect(err).toBe("");
+    expect(out).not.toMatch(/Traceback|no answer/);
+    const oled = [...sim.visuals().values()].find((v) => v.kind === "oled");
+    expect(oled && oled.kind === "oled" && oled.lines).toEqual(["Hello!", "2"]); // the second turn
+    // A VL53L0X on the bench: ping() reads it in millimetres.
+    const b = BENCHES.picoLcd();
+    const lcd = await play(b.design, b.board, () => {}, powered(b).design, "");
+    expect(lcd.err).toBe("");
+    expect(lcd.out).not.toMatch(/Traceback|no answer/);
+    expect(lcd.out).toMatch(/VL53L0X[^\n]*: \d+ mm/);
   }, 60_000);
 
   it.each(["pico", "picoMoves", "picoLcd"])("the %s bench, thirty kinds of part between them, runs to its end", async (n) => {

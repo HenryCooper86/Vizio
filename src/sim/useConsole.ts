@@ -28,6 +28,9 @@ import { connectLab, labSupported, type LabHandle } from "./lab/client";
 import { labFamilyOf, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { exampleProgram } from "./mpy/example";
 import type { SceneKnob, SceneValue, Shell, SimBoard, SimVisual } from "./types";
+import { AUTOPLAY } from "../i18n/autoplay";
+import { starterProgram } from "../program/starterProgram";
+import { autoplay, playSteps, type PlayStep } from "./autoplay";
 
 export type ConsoleLine = { kind: "in" | "out" | "err" | "note"; text: string };
 export type ConsoleMode = "real" | "scripted" | "lab";
@@ -38,6 +41,10 @@ const LOG_CAP = 400;
 const REAL_DEBOUNCE_MS = 250;
 export const REAL_PREF_KEY = "vizio-maker-v1:console-real";
 export const LAB_PREF_KEY = "vizio-maker-v1:console-lab";
+/** Whether the starter program runs by itself when the console starts (R192): on unless the maker stopped it. */
+export const AUTOPLAY_PREF_KEY = "vizio-maker-v1:console-autoplay";
+/** At most this many steps run at once (lines with no wait between them). */
+const AUTOPLAY_BATCH = 64;
 /** How long to wait before looking for the companion again. */
 export const LAB_RETRY_MS = 5000;
 /** The terminal's size until it reports its own. */
@@ -60,6 +67,30 @@ function writeLabPref(on: boolean) {
     /* not remembered: private mode or storage blocked */
   }
 }
+
+function readAutoplayPref(): boolean {
+  try {
+    return localStorage.getItem(AUTOPLAY_PREF_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+function writeAutoplayPref(on: boolean) {
+  try {
+    localStorage.setItem(AUTOPLAY_PREF_KEY, on ? "1" : "0");
+  } catch {
+    /* not remembered: private mode or storage blocked */
+  }
+}
+
+/** The starter program player's state, for the panel's control. */
+export type AutoplayState = {
+  /** There is a starter program to run here, and nothing keeps it off (a challenge, Vizio Lab). */
+  available: boolean;
+  playing: boolean;
+  start(): void;
+  stop(): void;
+};
 
 export type LabState = {
   /** The Lab is the maker's choice for this board (the Lab / Scripted switch). */
@@ -141,10 +172,29 @@ export type ConsoleState = {
   labCapable: boolean;
   setLabEnabled(on: boolean): void;
   lab: LabState;
+
+  // ---- the starter program, played by itself (R192)
+  autoplay: AutoplayState;
 };
 
-export function useConsole(design: Design, warnings: Warning[], lang: Lang, open: boolean, preferredBoard: string | null, onVisuals: (v: ReadonlyMap<string, SimVisual> | null) => void): ConsoleState {
+export type ConsoleOptions = {
+  /** A challenge hides the warnings: the starter program never runs (its notes would name what is wrong). */
+  hidden?: boolean;
+  /** A shared, read-only design: the starter program runs only when the viewer starts it. */
+  readOnly?: boolean;
+};
+
+export function useConsole(
+  design: Design,
+  warnings: Warning[],
+  lang: Lang,
+  open: boolean,
+  preferredBoard: string | null,
+  onVisuals: (v: ReadonlyMap<string, SimVisual> | null) => void,
+  { hidden = false, readOnly = false }: ConsoleOptions = {},
+): ConsoleState {
   const m = CONSOLE[lang];
+  const ap = AUTOPLAY[lang];
   const boards = useMemo(() => boardsIn(design), [design]);
   const [chosen, setChosen] = useState<string | null>(null);
   const boardId = useMemo(() => {
@@ -451,6 +501,144 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     setLabEnabledState(on);
   }, []);
 
+  // ---- the starter program, played by itself (R192)
+  // When the console starts on a design (the panel opens, another design or
+  // board), the starter program runs unless the maker stopped it last time: in
+  // the scripted shells as the player's lines (./autoplay.ts), each typed into
+  // the shell; on the real MicroPython as the program itself. A line of the
+  // maker's own, Stop, Restart or an edit that builds the board again stops
+  // it; only a fresh start or the Run button starts it again. A challenge
+  // keeps it off, and a shared design waits for the viewer to press Run.
+  const [autoPref, setAutoPref] = useState(readAutoplayPref);
+  const autoPrefRef = useRef(autoPref);
+  autoPrefRef.current = autoPref;
+  const [playing, setPlaying] = useState(false);
+  type Player = { shell: Shell; steps: Generator<PlayStep>; timer: number | undefined; rest: string[] };
+  const playerRef = useRef<Player | null>(null);
+  const shellRef = useRef(shell);
+  shellRef.current = shell;
+  const pushVisualsRef = useRef(pushVisuals);
+  pushVisualsRef.current = pushVisuals;
+  // `design` is what `shell` was built from: `shell` stands for it.
+  const timeline = useMemo(() => (shell && boardId && mode === "scripted" && !hidden ? autoplay(design, boardId, shell.code, lang) : null), [shell, boardId, mode, hidden, lang]);
+  const realStarter = useMemo(() => (board && boardId && mode === "real" && !hidden ? starterProgram(design, boardId, lang) : null), [board, boardId, mode, hidden, lang]);
+
+  /** The player's lines into the shell, echoed as typed; nothing goes into the input's history. */
+  const feed = (sh: Shell, text: string[]): ConsoleLine[] =>
+    text.flatMap((l) => [{ kind: "in" as const, text: sh.prompt + l }, ...sh.run(l).map((t) => ({ kind: "out" as const, text: t }))]);
+
+  const stopPlayer = useCallback(
+    (why: "button" | "typed" | "rebuilt" | "hidden" | "gone") => {
+      const p = playerRef.current;
+      if (!p) return;
+      window.clearTimeout(p.timer);
+      playerRef.current = null;
+      setPlaying(false);
+      if (why === "gone") return;
+      // What is still moving is put back at rest, typed like the rest (not on a board that is gone).
+      const out = why !== "rebuilt" && p.shell === shellRef.current ? feed(p.shell, p.rest) : [];
+      out.push({ kind: "note", text: why === "typed" ? ap.tookOver : why === "rebuilt" ? ap.rebuilt : ap.stopped });
+      append(out);
+      if (why !== "rebuilt") pushVisualsRef.current();
+    },
+    [append, ap],
+  );
+  const stopPlayerRef = useRef(stopPlayer);
+  stopPlayerRef.current = stopPlayer;
+
+  const startPlayer = useCallback(
+    (sh: Shell, tl: NonNullable<typeof timeline>) => {
+      window.clearTimeout(playerRef.current?.timer);
+      const p: Player = { shell: sh, steps: playSteps(tl), timer: undefined, rest: [] };
+      playerRef.current = p;
+      setPlaying(true);
+      const next = () => {
+        if (playerRef.current !== p) return;
+        const out: ConsoleLine[] = [];
+        let wait = 0;
+        // Steps with no wait between them run together, as fast typing would.
+        for (let i = 0; i < AUTOPLAY_BATCH; i++) {
+          const r = p.steps.next();
+          if (r.done) {
+            playerRef.current = null;
+            setPlaying(false);
+            break;
+          }
+          const s = r.value;
+          if ("note" in s) out.push({ kind: "note", text: s.note });
+          else {
+            out.push(...feed(sh, [s.line]));
+            p.rest = s.rest ?? [];
+          }
+          wait = s.waitMs;
+          if (wait > 0) break;
+        }
+        append(out);
+        pushVisualsRef.current();
+        if (playerRef.current === p) p.timer = window.setTimeout(next, wait);
+      };
+      p.timer = window.setTimeout(next, 0);
+    },
+    [append],
+  );
+
+  // A fresh start runs it: the first board built for a design and board since the panel opened.
+  const startedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = shell && boardId && mode === "scripted" ? `${design.id}:${boardId}` : null;
+    const fresh = key !== null && startedFor.current !== key;
+    const p = playerRef.current;
+    // Another design or board says nothing of the last one's player; the same one built again does.
+    if (p && (p.shell !== shell || mode !== "scripted")) stopPlayerRef.current(fresh || key === null ? "gone" : "rebuilt");
+    if (mode !== "scripted") return;
+    startedFor.current = key;
+    if (!shell || !boardId) return;
+    if (fresh && autoPrefRef.current && !readOnly && timeline) startPlayer(shell, timeline);
+    // `design.id` and `readOnly` are read at the moment the shell arrives.
+  }, [shell, timeline, mode, boardId, startPlayer]);
+  useEffect(() => {
+    if (hidden && playerRef.current) stopPlayerRef.current("hidden");
+  }, [hidden]);
+  useEffect(
+    () => () => {
+      // Unmounted (or React's development check of it): the next mount is a fresh start.
+      window.clearTimeout(playerRef.current?.timer);
+      playerRef.current = null;
+      startedFor.current = null;
+      realStartedFor.current = null;
+    },
+    [],
+  );
+
+  // The real MicroPython runs the starter program itself, once its worker is ready on a fresh start.
+  const realStartedFor = useRef<string | null>(null);
+  const realPlaying = useRef(false);
+  const runRealStarter = useCallback(() => {
+    if (!real || !realStarter) return;
+    append([{ kind: "note", text: ap.introReal(realStarter.filename) }]);
+    realPlaying.current = true;
+    setPlaying(true);
+    setBusyCount((n) => n + 1);
+    real.run(realStarter.code);
+  }, [real, realStarter, append, ap]);
+  useEffect(() => {
+    if (mode !== "real" || !board || !boardId) {
+      realStartedFor.current = null;
+      return;
+    }
+    if (!realReady || !real) return;
+    const key = `${design.id}:${boardId}`;
+    const fresh = realStartedFor.current !== key;
+    realStartedFor.current = key;
+    if (fresh && autoPrefRef.current && !readOnly && realStarter && busyCount === 0) runRealStarter();
+  }, [mode, board, boardId, realReady, real, realStarter, runRealStarter]);
+  useEffect(() => {
+    if (busyCount === 0 && realPlaying.current) {
+      realPlaying.current = false;
+      setPlaying(false);
+    }
+  }, [busyCount]);
+
   const remember = (text: string) => {
     if (!text.trim()) return;
     history.current.push(text);
@@ -462,6 +650,8 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   const run = useCallback(
     (line: string) => {
       if (!shell) return;
+      // A line of the maker's own: they take over from the starter program.
+      if (playerRef.current) stopPlayerRef.current("typed");
       const text = line.replace(/\r?\n/g, " ");
       if (mode === "real") {
         if (!real || !realReady || busyCount > 0) return;
@@ -544,6 +734,30 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     append([{ kind: "note", text: m.stopped }]);
   }, [mode, real, append, m]);
 
+  // A challenge that starts while the real MicroPython runs the starter program stops it too.
+  useEffect(() => {
+    if (hidden && realPlaying.current) stopProgram();
+  }, [hidden, stopProgram]);
+
+  const autoplayState: AutoplayState = {
+    available: !hidden && (mode === "scripted" ? timeline !== null : mode === "real" ? realStarter !== null : false),
+    playing: mode === "real" ? playing && busy : playing,
+    start() {
+      // The choice is remembered for the maker's own designs; a shared one's viewer only runs it this time.
+      if (!readOnly) writeAutoplayPref(true);
+      setAutoPref(true);
+      if (mode === "scripted" && shell && timeline) startPlayer(shell, timeline);
+      else if (mode === "real" && realReady && !busy) runRealStarter();
+    },
+    stop() {
+      if (!readOnly) writeAutoplayPref(false);
+      setAutoPref(false);
+      if (mode === "real") {
+        if (realPlaying.current) stopProgram();
+      } else stopPlayer("button");
+    },
+  };
+
   return {
     boards,
     boardId,
@@ -571,6 +785,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     stopProgram,
     labCapable,
     setLabEnabled,
+    autoplay: autoplayState,
     lab: {
       enabled: labEnabled,
       family: labFamily,
