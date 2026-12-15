@@ -1,5 +1,8 @@
 // One connection to a real board over the browser's Web Serial API: open the
 // port, read what the board says as text, write what the maker types, close.
+// For a while the bytes can go elsewhere instead (`divert`), unchanged, so the
+// raw REPL that writes a program onto a Pico sees its control characters,
+// which the log would drop.
 // The port is taken as an interface, so the reading and closing are tested
 // with a made-up port. Nothing here touches the design or the simulator, and
 // nothing leaves the browser: the bytes go between this page and the USB port
@@ -31,9 +34,28 @@ export const DEFAULT_BAUD = 115200;
 export const LINE_ENDINGS = { none: "", lf: "\n", cr: "\r", crlf: "\r\n" } as const;
 export type LineEnding = keyof typeof LINE_ENDINGS;
 
+/**
+ * Where the board's bytes go while something other than the log talks to it
+ * (the raw REPL that puts a program on a Pico, src/serial/rawRepl.ts).
+ */
+export type ByteTap = {
+  /** Bytes from the board, unchanged. */
+  bytes(bytes: Uint8Array): void;
+  /** The connection ended (a pulled cable, or `close()`); nothing more will come. */
+  end(): void;
+};
+
 export type Session = {
   /** Sends text to the board. */
   write(text: string): Promise<void>;
+  /** Sends bytes to the board as they are (control characters included). */
+  writeBytes(bytes: Uint8Array): Promise<void>;
+  /**
+   * Hands the board's bytes to `tap` instead of `onText` until the returned
+   * function is called. If the session has already ended, `tap.end()` is
+   * called at once.
+   */
+  divert(tap: ByteTap): () => void;
   /** Stops reading and closes the port. Safe to call twice. */
   close(): Promise<void>;
 };
@@ -59,13 +81,22 @@ export async function openSession(port: PortLike, baud: number, handlers: Handle
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let closed = false;
+  let tap = null as ByteTap | null;
+  // The tap hears that the connection ended before anyone else does, once.
+  const endTap = () => {
+    const t = tap;
+    tap = null;
+    t?.end();
+  };
 
   const reading = (async () => {
     try {
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        if (value?.length) {
+        if (value?.length && tap) {
+          if (!closed) tap.bytes(value);
+        } else if (value?.length) {
           const text = decoder.decode(value, { stream: true });
           if (text && !closed) handlers.onText(text);
         }
@@ -75,6 +106,7 @@ export async function openSession(port: PortLike, baud: number, handlers: Handle
     }
     if (!closed) {
       closed = true;
+      endTap();
       await release();
       handlers.onLost();
     }
@@ -99,9 +131,27 @@ export async function openSession(port: PortLike, baud: number, handlers: Handle
       if (closed) throw new Error("the port is closed");
       await writer.write(encoder.encode(text));
     },
+    async writeBytes(bytes) {
+      if (closed) throw new Error("the port is closed");
+      await writer.write(bytes);
+    },
+    divert(next) {
+      if (closed) {
+        next.end();
+        return () => {};
+      }
+      // A character half-read before the tap took over is shown, not lost.
+      const rest = decoder.decode();
+      if (rest) handlers.onText(rest);
+      tap = next;
+      return () => {
+        if (tap === next) tap = null;
+      };
+    },
     async close() {
       if (closed) return;
       closed = true;
+      endTap();
       await reader.cancel().catch(() => {});
       await reading;
       await release();

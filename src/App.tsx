@@ -19,6 +19,7 @@ import { PARTS_FILE_MAX_CHARS, PARTS_FILE_NAME, partsFileText, readPartsFile } f
 import { COMMUNITY } from "./i18n/community";
 import { PART_CARD } from "./i18n/partCard";
 import { downloadBlob } from "./ui/ExportMenu";
+import { browserSerial } from "./serial/session";
 import { customPartSpec, libraryCustomParts, setLibraryCustomParts } from "./parts/customRegistry";
 import { CUSTOM_PARTS_KEY } from "./storage/customParts";
 import { defaultSettings } from "./parts/types";
@@ -262,6 +263,8 @@ export default function App({
   const [consoleLoaded, setConsoleLoaded] = useState(false);
   const [consoleBeside, setConsoleBeside] = useState(false);
   const [consoleFocus, setConsoleFocus] = useState(0);
+  // The pin setup dialog asked for the real-board monitor on this board (a Pico's starter program can go on it from there).
+  const [realBoardRequest, setRealBoardRequest] = useState<{ boardId: string; n: number } | null>(null);
   const [simVisuals, setSimVisuals] = useState<ReadonlyMap<string, SimVisual> | null>(null);
   // The 3D tab follows the console's visuals, so the console runs while either tab shows.
   const [sim3dActive, setSim3dActive] = useState(false);
@@ -886,6 +889,12 @@ export default function App({
           setConsoleLoaded(true);
           setConsoleRequest((n) => n + 1);
         }}
+        onRealBoard={!hasBoard || !browserSerial() ? undefined : (boardId) => {
+          cancelPending();
+          setConsoleLoaded(true);
+          setConsoleRequest((n) => n + 1);
+          setRealBoardRequest((r) => ({ boardId, n: (r?.n ?? 0) + 1 }));
+        }}
         consoleOpen={consoleOpen}
         designsRef={designsBtn}
         compactViewControls={viewControls}
@@ -1059,6 +1068,7 @@ export default function App({
                     open={consoleOpen}
                     compact={consoleBeside}
                     focusRequest={consoleFocus}
+                    realBoardRequest={realBoardRequest}
                     live={consoleOpen || sim3dActive}
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}

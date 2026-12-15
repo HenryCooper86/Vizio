@@ -45,9 +45,11 @@ type Props = {
   onOpen?(): void;
   /** Show only the icon; the button keeps its name "Export" for screen readers. */
   iconOnly?: boolean;
+  /** Opens the Console tab's real-board monitor on a board (the pin setup dialog offers it for a Pico's starter program). */
+  onRealBoard?(boardId: string): void;
 };
 
-export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, iconOnly }: Props) {
+export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, iconOnly, onRealBoard }: Props) {
   const [open, setOpen] = useState(false);
   // The pin setup dialog: its code loads on demand, like the other exports.
   const [setup, setSetup] = useState<{ make: typeof PinSetupFn; starter: typeof StarterFn } | null>(null);
@@ -269,6 +271,13 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
             setSetup(null);
             button.current?.focus();
           }}
+          onRealBoard={
+            onRealBoard &&
+            ((boardId) => {
+              setSetup(null);
+              onRealBoard(boardId);
+            })
+          }
         />
       )}
     </div>

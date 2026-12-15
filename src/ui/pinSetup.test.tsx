@@ -7,6 +7,7 @@ import { newDesign } from "../design/schema";
 import { LangProvider } from "../i18n/LangProvider";
 import { strayEnglish } from "../i18n/testing";
 import { obstacleCar } from "../examples/obstacleCar";
+import { EXAMPLES } from "../examples";
 import { encodeShare } from "../share/share";
 import App from "../App";
 import { ExportMenu } from "./ExportMenu";
@@ -227,5 +228,46 @@ describe("the starter program in the pin setup dialog", () => {
     expect(comments.length).toBeGreaterThan(8);
     expect(strayEnglish([...comments, ...said].join("\n"), ["Arduino", "IDE", "Echo", "Trig", "HIGH", "LOW", "percent"])).toEqual([]);
     expect(dlg).toHaveTextContent("逐个试一试每个已接线的元件");
+  });
+});
+
+describe("the way from a Pico's starter program to the board", () => {
+  const pico = () => EXAMPLES.find((e) => e.id === "pico-weather-station")!.build("en");
+  const openWith = async (design: ReturnType<typeof pico>, onRealBoard?: (id: string) => void) => {
+    render(
+      <LangProvider initial="en">
+        <ExportMenu design={design} currency="usd" onNotice={() => {}} onRealBoard={onRealBoard} />
+      </LangProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Pin setup code…" }));
+    const dlg = await screen.findByRole("dialog");
+    await userEvent.click(screen.getByRole("radio", { name: "Starter program" }));
+    return dlg;
+  };
+
+  it("opens the real board monitor on the Pico, and closes the dialog", async () => {
+    const onRealBoard = vi.fn();
+    const d = pico();
+    await openWith(d, onRealBoard);
+    await userEvent.click(screen.getByRole("button", { name: "Put it on a Pico over USB…" }));
+    expect(onRealBoard).toHaveBeenCalledWith(d.parts.find((p) => p.type === "pi-pico-2")!.id);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is not offered for another board", async () => {
+    await openWith(obstacleCar("en"), vi.fn());
+    expect(screen.queryByRole("button", { name: "Put it on a Pico over USB…" })).toBeNull();
+  });
+
+  it("is not offered with the pin setup showing", async () => {
+    await openWith(pico(), vi.fn());
+    await userEvent.click(screen.getByRole("radio", { name: "Pin setup" }));
+    expect(screen.queryByRole("button", { name: "Put it on a Pico over USB…" })).toBeNull();
+  });
+
+  it("is not offered where the browser has no Web Serial (App then passes no way)", async () => {
+    await openWith(pico());
+    expect(screen.queryByRole("button", { name: "Put it on a Pico over USB…" })).toBeNull();
   });
 });

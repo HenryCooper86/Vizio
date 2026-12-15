@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { boardLanguage } from "../export/pinSetupModel";
+import { isPicoBoard } from "../serial/rawRepl";
 import type { pinSetup } from "../export/pinSetup";
 import type { starterProgram } from "../program/starterProgram";
 import type { Design } from "../design/types";
@@ -19,6 +20,8 @@ type Props = {
   starter?: typeof starterProgram;
   onDownload(blob: Blob, filename: string): void;
   onClose(): void;
+  /** Opens the Console tab's real-board monitor on this board, which can put a Pico's starter program on it; absent where the browser has no Web Serial. */
+  onRealBoard?(boardId: string): void;
 };
 
 export function PinSetupDialog(p: Props) {
@@ -101,6 +104,14 @@ export function PinSetupDialog(p: Props) {
               <pre className="pin-setup-code" tabIndex={0} aria-label={starting ? t.starterLabel : t.codeLabel}>
                 {result.code}
               </pre>
+              {starting && p.onRealBoard && isPicoBoard(board.type) && (
+                <p className="pin-setup-hint">
+                  <button type="button" className="icon-btn" onClick={() => p.onRealBoard?.(board.id)}>
+                    {t.toBoard}
+                  </button>{" "}
+                  {t.toBoardHint}
+                </p>
+              )}
             </>
           ) : (
             make && <p>{starting ? t.noStarter : t.noCode}</p>

@@ -1410,6 +1410,16 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 }
 .serial-back { margin-left: auto; }
 .serial-status { margin: 0; padding: 2px 10px 8px; }
+/* Putting the starter program on a Pico: its button, then what it is doing or what went wrong. */
+.serial-upload { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: 6px; max-height: 45%; overflow-y: auto; flex: none; }
+.serial-upload-status { font-size: 0.88rem; }
+.serial-upload-line { margin: 0; padding: 2px 10px; }
+.serial-upload-steps { margin: 4px 0; padding: 0 10px 0 32px; }
+.serial-upload-error {
+  margin: 4px 10px; padding: 6px 8px; max-height: 8em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+  background: var(--danger-soft); color: var(--text); border-radius: var(--r-control);
+}
 @media (max-width: 759px) {
   .serial-row select, .serial-monitor .console-input select, .serial-row .icon-btn { min-height: 44px; }
 }
