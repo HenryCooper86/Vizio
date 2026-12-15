@@ -62,6 +62,9 @@ export interface BenchMessages {
   /** The canvas's name for a screen reader, with its keys. */
   canvas: string;
   moved(n: number): string;
+  /** The jumper wires (R194): the toolbar's switch, and what the drawing does and doesn't claim. */
+  wires: string;
+  wiresNote(plates: boolean): string;
 }
 
 const en: BenchMessages = {
@@ -73,8 +76,8 @@ const en: BenchMessages = {
   resetView: "Reset view",
   hint: "Drag a part to move it; double-click it to zoom in. Drag the desk to turn the view; scroll to zoom.",
   standIns: "Catalog parts appear in diagram order. The size table identifies estimated dimensions. Custom parts use a stand-in block.",
-  idle: "Open the Console to run the code: the LEDs, servos and motors here follow it.",
-  live: "The LEDs, servos and motors follow the simulated code.",
+  idle: "Open the Console to run the code: the wires, LEDs, servos and motors here follow it.",
+  live: "The wires, LEDs, servos and motors follow the simulated code: a wire glows with what it carries, and a pulse runs along it where its direction is known.",
   caseTitle: "Printable case",
   board: "Board",
   showCase: "Show the case",
@@ -116,6 +119,9 @@ const en: BenchMessages = {
   tidy: "Tidy up",
   canvas: "The bench. Arrow keys turn the view, plus and minus zoom. With a part picked: Shift and an arrow key moves it, R turns it, F zooms to it, Escape lets it go.",
   moved: (n) => (n === 1 ? "You moved 1 part. Tidy up puts it back." : `You moved ${n} parts. Tidy up puts them back.`),
+  wires: "Wires",
+  wiresNote: (plates) =>
+    `A wire ends on a pin's real place only where the part's drawing gives it.${plates ? " The others end on the dashed “Pin list” card in front of the part, by the pin's printed label: the card is not on the part." : ""}`,
   artCredit: (works) => `Board artwork (traces, pads and silkscreen) from the makers' own layout files: ${works.map((w) => `${w.work} by ${w.by}, ${w.licence}`).join("; ")}. Only the top side is drawn.`,
 };
 
@@ -128,8 +134,8 @@ const zh: BenchMessages = {
   resetView: "复位视角",
   hint: "拖动元件可以移动它；双击元件可以放大查看。拖动桌面旋转视角，滚轮缩放。",
   standIns: "元件按接线图中的顺序摆放。尺寸表会标出含估算值的元件，自定义元件以示意方块表示。",
-  idle: "打开控制台运行代码后，这里的 LED、舵机和电机会跟着动。",
-  live: "LED、舵机和电机跟随模拟的代码。",
+  idle: "打开控制台运行代码后，这里的导线、LED、舵机和电机会跟着动。",
+  live: "导线、LED、舵机和电机跟随模拟的代码：导线按它传送的信号发光，方向已知的导线上还有脉冲沿着它移动。",
   caseTitle: "可打印外壳",
   board: "主板",
   showCase: "显示外壳",
@@ -174,6 +180,9 @@ const zh: BenchMessages = {
   tidy: "整理",
   canvas: "工作台。方向键旋转视角，加号和减号缩放。选中元件后：按住 Shift 加方向键移动它，按 R 旋转它，按 F 放大到它，按 Escape 取消选中。",
   moved: (n) => `你移动了 ${n} 个元件。点“整理”可以放回原位。`,
+  wires: "导线",
+  wiresNote: (plates) =>
+    `只有元件图纸给出引脚位置时，导线才接在引脚的实际位置上。${plates ? "其余导线接在元件前方虚线框的“引脚列表”卡片上，按引脚上印的标签排列；这张卡片不在元件上。" : ""}`,
   artCredit: (works) => `电路板图样（走线、焊盘和丝印）来自厂家自己的布局文件：${works.map((w) => `${w.by} 的 ${w.work}（${w.licence}）`).join("；")}。只绘制了正面。`,
 };
 

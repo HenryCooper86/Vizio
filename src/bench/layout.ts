@@ -11,6 +11,7 @@ import { getPart } from "../parts/catalog";
 import { shapeOf } from "../parts/shapeData";
 import { shapeBounds } from "../parts/shapes";
 import type { Category } from "../parts/types";
+import { PLATE, plateFor, plateRows, type Plate } from "./plates";
 
 /** How a part is drawn: its body, or a stand-in shape. */
 export type Look = "board" | "block" | "led" | "button" | "servo" | "motor" | "strip" | "screen";
@@ -30,6 +31,8 @@ export type BenchItem = {
   origin: [number, number];
   /** How far its frame is raised so its lowest point rests on the desk (a board on pins soldered from below). */
   lift: number;
+  /** The plate in front of it for the wired pins its shape doesn't place (R194), on the desk like the part, or null. */
+  plate: Plate | null;
 };
 
 /** Stand-in sizes by look, then by category: a look, not a part's size. */
@@ -101,7 +104,11 @@ export function benchLayout(design: Design): BenchItem[] {
     const bounds = shape ? shapeBounds(shape) : null;
     // Its height counts what reaches below its board (pins soldered from below), which it stands on.
     const size: [number, number, number] = bounds ? [bounds[2] - bounds[0], bounds[3] - bounds[1], bounds[4] - bounds[5]] : sizeOf(part, look, body);
-    if (x > 0 && x + size[0] > ROW_MAX) {
+    // Its plate (R194) stands in front of it, so the row is as deep as both and the part as wide as either.
+    const plateSize = plateFor(plateRows(design, part), size[0]);
+    const across = Math.max(size[0], plateSize?.w ?? 0);
+    const deep = size[1] + (plateSize ? PLATE.gap + plateSize.d : 0);
+    if (x > 0 && x + across > ROW_MAX) {
       rowTop -= rowDepth + GAP;
       x = 0;
       rowDepth = 0;
@@ -111,15 +118,16 @@ export function benchLayout(design: Design): BenchItem[] {
     const left = bounds ? -bounds[0] : body ? Math.max(0, ...body.connectors.filter((c) => c.edge === "left").map((c) => c.overhang)) : 0;
     const bottom = bounds ? -bounds[1] : body ? Math.max(0, ...body.connectors.filter((c) => c.edge === "bottom").map((c) => c.overhang)) : 0;
     const y = rowTop - size[1];
-    items.push({ part, look, body, shape, size, x, y, origin: [x + left, y + bottom], lift: bounds ? -bounds[5] : 0 });
-    x += size[0] + GAP;
-    rowDepth = Math.max(rowDepth, size[1]);
+    const plate = plateSize ? { ...plateSize, x, y: y - PLATE.gap - plateSize.d } : null;
+    items.push({ part, look, body, shape, size, x, y, origin: [x + left, y + bottom], lift: bounds ? -bounds[5] : 0, plate });
+    x += across + GAP;
+    rowDepth = Math.max(rowDepth, deep);
   }
   // Centre the desk on the origin.
   if (items.length) {
     const minX = Math.min(...items.map((i) => i.x));
-    const maxX = Math.max(...items.map((i) => i.x + i.size[0]));
-    const minY = Math.min(...items.map((i) => i.y));
+    const maxX = Math.max(...items.map((i) => i.x + Math.max(i.size[0], i.plate?.w ?? 0)));
+    const minY = Math.min(...items.map((i) => i.plate?.y ?? i.y));
     const maxY = Math.max(...items.map((i) => i.y + i.size[1]));
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
@@ -127,6 +135,7 @@ export function benchLayout(design: Design): BenchItem[] {
       i.x -= cx;
       i.y -= cy;
       i.origin = [i.origin[0] - cx, i.origin[1] - cy];
+      if (i.plate) i.plate = { ...i.plate, x: i.plate.x - cx, y: i.plate.y - cy };
     }
   }
   return items;

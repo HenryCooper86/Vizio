@@ -11,6 +11,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  CatmullRomCurve3,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -19,6 +20,9 @@ import {
   GridHelper,
   Group,
   HemisphereLight,
+  Matrix4,
+  Quaternion,
+  RepeatWrapping,
   InstancedMesh,
   NeutralToneMapping,
   LineBasicMaterial,
@@ -41,6 +45,7 @@ import {
   Scene,
   Shape,
   SphereGeometry,
+  TubeGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -58,6 +63,8 @@ import { PCB_ART } from "../parts/shapeData/pcbArt";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { addEdges, buildShape, drawMatrixFace, ShapeMaterials, type ShapeLook } from "./shapeMesh";
 import type { TriMesh } from "./stl";
+import { PLATE } from "./plates";
+import { blocks, CABLE_PLUG, CABLE_R, endOnDesk, PLUG, WIRE_R, wirePath, type BenchWire, type Block, type End, type WireEnd, type WireLook } from "./wires";
 
 /** `ink` draws the labels, with a halo of `desk` so they read on any part's colour. */
 export type BenchViewName = "3d" | "front" | "top" | "side";
@@ -69,8 +76,14 @@ const DESK_PLANE = new Plane(new Vector3(0, 1, 0), 0);
 const DIM = "#5b3df5";
 
 export type BenchColors = { background: string; desk: string; grid: string; ink: string };
-/** A part's colour on the bench (its glow colour), and the label drawn on it. */
-export type ItemStyle = { color: string; label: string };
+/** A part's colour on the bench (its glow colour), the label drawn on it, and its plate's pad labels (R194). */
+export type ItemStyle = { color: string; label: string; pads?: string[] };
+/** The plate's look (R194): a light card with a dashed edge, dark print and gold pads, in either theme (a look). */
+const PLATE_LOOK = { card: "#f3f1ea", ink: "#30343a", edge: "#8b8f96", pad: "#c9a227" } as const;
+/** A jumper's plug: black plastic (a look). */
+const PLUG_COLOR = "#1d1f24";
+/** One bench wire as drawn: its tube, its own material (its live glow) and the moving pattern's texture. */
+type WireDraw = { wire: BenchWire; mesh: Mesh; mat: MeshStandardMaterial; tex: CanvasTexture | null; length: number; look: WireLook | null; offset: number };
 /** Where the case sits: the board it holds, and that board's origin in the case's frame. */
 export type CasePlacement = { partId: string; board: { x: number; y: number; z: number }; floor: number };
 
@@ -124,6 +137,34 @@ function labelTexture(text: string, ink: string, halo: string, boxed = false, w 
   return tex;
 }
 
+/** Text cut to fit `width` pixels, with an ellipsis when cut. */
+function fit(c: CanvasRenderingContext2D, text: string, width: number): string {
+  if (c.measureText(text).width <= width) return text;
+  let s = text;
+  while (s.length > 1 && c.measureText(`${s}…`).width > width) s = s.slice(0, -1);
+  return `${s}…`;
+}
+
+/** A moving pattern's strip (R194): a soft pulse over a faint glow, or sparse dots; white, the wire's emissive colour tints it. */
+function patternTexture(kind: "pulse" | "dots"): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 2;
+  const g = canvas.getContext("2d");
+  if (g) {
+    for (let i = 0; i < 64; i++) {
+      const t = (i + 0.5) / 64 - 0.5;
+      const v = kind === "pulse" ? 0.3 + 0.7 * Math.exp(-(t * t) / 0.012) : Math.exp(-(t * t) / 0.0012);
+      const c = Math.round(255 * Math.min(1, v));
+      g.fillStyle = `rgb(${c},${c},${c})`;
+      g.fillRect(i, 0, 1, 2);
+    }
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = RepeatWrapping;
+  return tex;
+}
+
 function triGeometry(m: TriMesh): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(m.positions instanceof Float32Array ? m.positions : Float32Array.from(m.positions), 3));
@@ -174,6 +215,15 @@ export class BenchStage {
   private grab: { id: string; pointer: number; dx: number; dy: number; moved: boolean } | null = null;
   private hoverFrame = 0;
   private casePlace: Group | null = null;
+  /** The jumper wires (R194): their group on the desk, each wire as drawn, the plugs, and whether they show. */
+  private wireGroup = new Group();
+  private wires: WireDraw[] = [];
+  private plugs: InstancedMesh | null = null;
+  private wiresShown = true;
+  private wireFrame = 0;
+  /** How far a board is raised off its laid-out height (into its case), by part. */
+  private raise = new Map<string, number>();
+  private patterns: { pulse: CanvasTexture; dots: CanvasTexture } | null = null;
   /** Told when a part was moved or turned by hand: its new place. */
   onPlace: ((partId: string, place: BenchPlace) => void) | null = null;
   /** Told when a part is picked (a click on it) or let go (a click on nothing). */
@@ -189,7 +239,7 @@ export class BenchStage {
     this.controls.minDistance = 30;
     this.controls.maxDistance = 1500;
     this.root.rotation.x = -Math.PI / 2;
-    this.root.add(this.parts, this.caseGroup);
+    this.root.add(this.parts, this.caseGroup, this.wireGroup);
     // Hands on the parts (R173): a press on a part and a drag moves it on the desk; a click picks it; a
     // double click zooms in on it. A drag that starts on the desk turns the view, as before.
     const el = this.renderer.domElement;
@@ -234,6 +284,14 @@ export class BenchStage {
       el.style.cursor = "grabbing";
       outer.position.x = at.x + g.dx;
       outer.position.y = at.y + g.dy;
+      // Its wires follow, once a frame at most.
+      if (!this.wireFrame) {
+        const id = g.id;
+        this.wireFrame = requestAnimationFrame(() => {
+          this.wireFrame = 0;
+          this.layWires(id);
+        });
+      }
     });
     const release = (e: PointerEvent) => {
       const d = this.down;
@@ -331,7 +389,7 @@ export class BenchStage {
   }
 
   /** The parts, built anew (the design changed). */
-  build(items: BenchItem[], style: (item: BenchItem) => ItemStyle) {
+  build(items: BenchItem[], style: (item: BenchItem) => ItemStyle, plateHeading = "") {
     this.dims.removeFromParent();
     this.clear(this.dims);
     this.casePlace = null;
@@ -352,6 +410,7 @@ export class BenchStage {
       else if (item.body) this.addBoard(inner, item, item.body, s);
       else this.addStandIn(inner, item, s);
       if (this.look === "cad" && !item.shape) this.cadify(inner);
+      if (item.plate) this.addPlate(inner, item, s.pads ?? [], plateHeading);
       const cx = item.x + item.size[0] / 2;
       const cy = item.y + item.size[1] / 2;
       inner.position.set(-cx, -cy, 0);
@@ -435,6 +494,58 @@ export class BenchStage {
     const plane = new Mesh(new PlaneGeometry(w, w / 4), new MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false }));
     plane.position.set(x + w / 2, y + d / 2, z + 0.05);
     parent.add(plane);
+  }
+
+  /**
+   * A part's plate (R194): a card on the desk in front of it, with a dashed
+   * edge and its heading, one gold pad for each wired pin its shape doesn't
+   * place, and that pin's printed label beside it. Not on the part.
+   */
+  private addPlate(g: Group, item: BenchItem, labels: string[], heading: string) {
+    const p = item.plate;
+    if (!p) return;
+    const plate = new Group();
+    plate.userData.plate = true;
+    plate.position.set(p.x, p.y, 0);
+    plate.visible = this.wiresShown;
+    const cad = this.look === "cad";
+    this.box(plate, p.w, p.d, PLATE.t, 0, 0, 0, cad ? this.mats.finish("white") : this.mat(PLATE_LOOK.card, { roughness: 0.85 }));
+    if (cad) addEdges(plate, this.mats.edges);
+    const px = Math.min(16, 2048 / Math.max(p.w, p.d));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(p.w * px);
+    canvas.height = Math.round(p.d * px);
+    const c = canvas.getContext("2d");
+    if (c) {
+      // The canvas's y runs down from the plate's back edge (its +y).
+      const X = (mm: number) => mm * px, Y = (mm: number) => (p.d - mm) * px;
+      c.fillStyle = cad ? this.colors.desk : PLATE_LOOK.card;
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      c.strokeStyle = cad ? this.colors.ink : PLATE_LOOK.edge;
+      c.lineWidth = 0.35 * px;
+      c.setLineDash([1.2 * px, 0.8 * px]);
+      c.strokeRect(0.6 * px, 0.6 * px, canvas.width - 1.2 * px, canvas.height - 1.2 * px);
+      c.setLineDash([]);
+      const ink = cad ? this.colors.ink : PLATE_LOOK.ink;
+      c.fillStyle = ink;
+      c.textBaseline = "middle";
+      c.font = `600 ${Math.round(2.2 * px)}px system-ui, sans-serif`;
+      c.fillText(fit(c, heading, (p.w - 2 * PLATE.inset) * px), X(PLATE.inset), Y(p.d - PLATE.inset - PLATE.head / 2));
+      c.font = `500 ${Math.round(2.3 * px)}px system-ui, sans-serif`;
+      p.pads.forEach((pad, i) => {
+        c.fillStyle = PLATE_LOOK.pad;
+        c.fillRect(X(pad.x - PLATE.pad / 2), Y(pad.y + PLATE.pad / 2), PLATE.pad * px, PLATE.pad * px);
+        c.fillStyle = ink;
+        c.fillText(fit(c, labels[i] ?? pad.id, (PLATE.col - PLATE.pad * 1.5 - 1.2) * px), X(pad.x + PLATE.pad * 0.5 + 1), Y(pad.y));
+      });
+    }
+    const tex = new CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    const face = new Mesh(new PlaneGeometry(p.w, p.d), new MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    face.position.set(p.w / 2, p.d / 2, PLATE.t + 0.01);
+    face.receiveShadow = true;
+    plate.add(face);
+    g.add(plate);
   }
 
   /** A part with a shape (R169): its features at their real sizes, and what the console moves or lights on it. */
@@ -754,7 +865,12 @@ export class BenchStage {
     this.lidGroup = null;
     this.caseFor = meshes && at ? at.partId : null;
     // Every board sits on the desk unless it is in the case.
-    for (const [id, b] of this.boardGroups) b.group.position.z = id === this.caseFor && at ? at.floor + at.board.z : b.below;
+    this.raise.clear();
+    for (const [id, b] of this.boardGroups) {
+      b.group.position.z = id === this.caseFor && at ? at.floor + at.board.z : b.below;
+      if (b.group.position.z !== b.below) this.raise.set(id, b.group.position.z - b.below);
+    }
+    this.layWires();
     if (!meshes || !at) return;
     const holder = this.boardGroups.get(at.partId);
     if (!holder) return;
@@ -876,6 +992,7 @@ export class BenchStage {
       turn: ((Math.round(outer.rotation.z / (Math.PI / 2)) % 4) + 4) % 4,
     };
     this.places.set(id, at);
+    this.layWires();
     this.fitDesk();
     this.onPlace?.(id, at);
   }
@@ -997,6 +1114,135 @@ export class BenchStage {
     tag(h, [x1 + off + text * 2.4, y0 - off, h / 2]);
   }
 
+  /**
+   * The jumper wires and cables (R194), drawn anew: each its own tube and
+   * material, coloured by `colors` (by wire id), and two plugs each, all in
+   * one instanced mesh. Call after `build`, whose parts they run between.
+   */
+  setWires(wires: BenchWire[], colors: ReadonlyMap<string, string>) {
+    this.clearWires();
+    const real = this.look === "real";
+    for (const wire of wires) {
+      const color = colors.get(wire.id) ?? "#888888";
+      // It glows in its own colour, lightened, so a live wire reads as lit and not only as brighter.
+      const mat = new MeshStandardMaterial({ color, roughness: real ? 0.42 : 1, metalness: 0, emissive: new Color(color).lerp(new Color("#ffffff"), 0.45), emissiveIntensity: 0 });
+      const mesh = new Mesh(new BufferGeometry(), mat);
+      mesh.castShadow = real;
+      mesh.receiveShadow = real;
+      this.wireGroup.add(mesh);
+      this.wires.push({ wire, mesh, mat, tex: null, length: 0, look: null, offset: 0 });
+    }
+    if (wires.length) {
+      this.plugs = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: PLUG_COLOR, roughness: real ? 0.55 : 1 }), wires.length * 2);
+      this.plugs.castShadow = real;
+      this.wireGroup.add(this.plugs);
+    }
+    this.wireGroup.visible = this.wiresShown;
+    this.layWires();
+  }
+
+  /** Show or hide the wires, their plugs and the parts' plates. */
+  setWiresShown(on: boolean) {
+    this.wiresShown = on;
+    this.wireGroup.visible = on;
+    this.parts.traverse((o) => {
+      if (o.userData.plate) o.visible = on;
+    });
+  }
+
+  /** What each wire carries now (by wire id), as the bench shows it; a wire not in the map is still. */
+  setWireLooks(looks: ReadonlyMap<string, WireLook>) {
+    for (const w of this.wires) {
+      const look = looks.get(w.wire.id) ?? null;
+      const was = w.look;
+      w.look = look;
+      w.mat.emissiveIntensity = look ? look.glow : 0;
+      const pattern = look && (look.pattern === "pulse" || look.pattern === "dots") ? look.pattern : null;
+      if (!pattern) {
+        if (w.tex) {
+          w.tex.dispose();
+          w.tex = null;
+          w.mat.emissiveMap = null;
+          w.mat.needsUpdate = true;
+        }
+        continue;
+      }
+      if (!w.tex || was?.pattern !== pattern) {
+        w.tex?.dispose();
+        this.patterns ??= { pulse: patternTexture("pulse"), dots: patternTexture("dots") };
+        // A clone shares the strip's picture: only its offset and repeat are this wire's.
+        w.tex = this.patterns[pattern].clone();
+        w.mat.emissiveMap = w.tex;
+        w.mat.needsUpdate = true;
+      }
+      w.tex.repeat.x = Math.max(1, Math.round(w.length / look!.spacing));
+      w.tex.offset.x = w.offset;
+    }
+  }
+
+  /** Where an end is now: its part where it stands (mid-drag too), and a board raised into its case. */
+  private endNow(e: WireEnd): End | null {
+    const item = this.items.find((i) => i.part.id === e.part);
+    const outer = this.outers.get(e.part);
+    if (!item || !outer) return null;
+    const place = { x: outer.position.x - (item.x + item.size[0] / 2), y: outer.position.y - (item.y + item.size[1] / 2), turn: Math.round(outer.rotation.z / (Math.PI / 2)) };
+    const at = e.onPlate ? e.at : { ...e.at, z: e.at.z + (this.raise.get(e.part) ?? 0) };
+    return endOnDesk(item, place, at);
+  }
+
+  /** Lay the wires again where their parts are now: all of them, or only those of one part (while it is dragged). */
+  private layWires(only?: string) {
+    if (!this.wires.length) return;
+    const now = new Map<string, BenchPlace>();
+    for (const item of this.items) {
+      const outer = this.outers.get(item.part.id);
+      if (outer) now.set(item.part.id, { x: outer.position.x - (item.x + item.size[0] / 2), y: outer.position.y - (item.y + item.size[1] / 2), turn: Math.round(outer.rotation.z / (Math.PI / 2)) });
+    }
+    const under: Block[] = blocks(this.items, now, this.raise);
+    const m = new Matrix4();
+    const q = new Quaternion();
+    const z = new Vector3(0, 0, 1);
+    this.wires.forEach((w, i) => {
+      if (only && w.wire.a.part !== only && w.wire.b.part !== only) return;
+      const a = this.endNow(w.wire.a), b = this.endNow(w.wire.b);
+      if (!a || !b) return;
+      const cable = w.wire.kind === "cable";
+      const plug = cable ? CABLE_PLUG : PLUG;
+      const curve = new CatmullRomCurve3(wirePath(a, b, under, w.wire.spread, plug.length).map((p) => new Vector3(...p)), false, "centripetal");
+      w.length = curve.getLength();
+      const segments = Math.max(12, Math.min(96, Math.round(w.length / 3)));
+      w.mesh.geometry.dispose();
+      w.mesh.geometry = new TubeGeometry(curve, segments, cable ? CABLE_R : WIRE_R, cable ? 8 : 6, false);
+      if (w.tex && w.look) w.tex.repeat.x = Math.max(1, Math.round(w.length / w.look.spacing));
+      [a, b].forEach((e, k) => {
+        const dir = new Vector3(...e.dir);
+        q.setFromUnitVectors(z, dir);
+        m.compose(new Vector3(e.x, e.y, e.z).addScaledVector(dir, plug.length / 2), q, new Vector3(plug.side, cable ? plug.side * 0.6 : plug.side, plug.length));
+        this.plugs?.setMatrixAt(i * 2 + k, m);
+      });
+    });
+    if (this.plugs) {
+      this.plugs.instanceMatrix.needsUpdate = true;
+      this.plugs.computeBoundingSphere();
+    }
+  }
+
+  private clearWires() {
+    for (const w of this.wires) {
+      w.mesh.geometry.dispose();
+      w.mat.dispose();
+      w.tex?.dispose();
+    }
+    this.wires = [];
+    if (this.plugs) {
+      this.plugs.geometry.dispose();
+      (this.plugs.material as Material).dispose();
+      this.plugs.dispose();
+      this.plugs = null;
+    }
+    this.wireGroup.clear();
+  }
+
   setRunning(on: boolean) {
     if (on === this.running) return;
     this.running = on;
@@ -1012,6 +1258,12 @@ export class BenchStage {
       for (const w of this.live.wheels.values()) {
         if (w.angle !== null) w.obj.rotation[w.axis] = w.angle;
         else w.obj.rotation[w.axis] += w.speed * dt * Math.PI * 4;
+      }
+      // The live wires' patterns move along them (R194): a speed in mm/s over the pattern's spacing.
+      for (const w of this.wires) {
+        if (!w.tex || !w.look?.speed) continue;
+        w.offset = (w.offset - (dt * w.look.speed) / w.look.spacing) % 1;
+        w.tex.offset.x = w.offset;
       }
       this.renderer.render(this.scene, this.active);
       this.frame = requestAnimationFrame(loop);
@@ -1045,6 +1297,10 @@ export class BenchStage {
   dispose() {
     this.setRunning(false);
     cancelAnimationFrame(this.hoverFrame);
+    cancelAnimationFrame(this.wireFrame);
+    this.clearWires();
+    this.patterns?.pulse.dispose();
+    this.patterns?.dots.dispose();
     this.controls.dispose();
     this.clear(this.parts);
     this.clear(this.caseGroup);
