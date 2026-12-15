@@ -50,18 +50,18 @@ export type ViewSetup = {
   reach?: number;
 };
 /** The SO-ARM100's: in front of the arm and to its right, looking at its middle. */
-export const SMALL_VIEW: ViewSetup = { home: [0.8, 0.42, 0.45], target: [0, 0.12, 0.1], floor: 1.2, far: 20, reach: 0.3 };
+export const SMALL_VIEW: ViewSetup = { home: [0.8, 0.42, 0.45], target: [0, 0.12, 0.1], floor: 1.2, far: 20, reach: 0.12 };
 /** The Comau's: far enough back to see a 2.5 m arm that reaches 1.85 m forward, from the side away from its crate's stand, so the stand is behind the arm and the crate's fall is in view. */
-export const LARGE_VIEW: ViewSetup = { home: [5.2, 3.3, -3.4], target: [0.7, 1.1, 0.3], floor: 8, far: 120, reach: 0.6 };
+export const LARGE_VIEW: ViewSetup = { home: [5.2, 3.3, -3.4], target: [0.7, 1.1, 0.3], floor: 8, far: 120, reach: 0.25 };
 /** The SO-101's: it reaches along +x from its base, so the camera looks at the middle of its reach. */
-export const SO101_VIEW: ViewSetup = { home: [0.8, 0.42, 0.45], target: [0.16, 0.1, 0], floor: 1.2, far: 20, reach: 0.3 };
+export const SO101_VIEW: ViewSetup = { home: [0.8, 0.42, 0.45], target: [0.16, 0.1, 0], floor: 1.2, far: 20, reach: 0.12 };
 /** The Go2's: a 70 cm long quadruped on a stand, seen from its front right. */
 export const GO2_VIEW: ViewSetup = { home: [1.25, 0.75, 1.05], target: [0, 0.32, 0], floor: 2.4, far: 40 };
 
 /** The SimReady robots' (R168): each from its front right, looking at the middle of its height at home. */
-export const FR3_VIEW: ViewSetup = { home: [1.55, 1.05, 1.35], target: [0.25, 0.45, 0], floor: 3, far: 40, reach: 0.6 };
-export const CRX_VIEW: ViewSetup = { home: [2.1, 1.35, 1.8], target: [0.15, 0.6, 0], floor: 4, far: 50, reach: 0.6 };
-export const S18_VIEW: ViewSetup = { home: [3.2, 2.1, 2.7], target: [0.2, 0.9, 0], floor: 6, far: 80, reach: 0.6 };
+export const FR3_VIEW: ViewSetup = { home: [1.55, 1.05, 1.35], target: [0.25, 0.45, 0], floor: 3, far: 40, reach: 0.25 };
+export const CRX_VIEW: ViewSetup = { home: [2.1, 1.35, 1.8], target: [0.15, 0.6, 0], floor: 4, far: 50, reach: 0.25 };
+export const S18_VIEW: ViewSetup = { home: [3.2, 2.1, 2.7], target: [0.2, 0.9, 0], floor: 6, far: 80, reach: 0.25 };
 /** The Asimov 1's: a 1.2 m humanoid held with its feet just off the floor, seen from its front right. */
 export const ASIMOV_VIEW: ViewSetup = { home: [1.9, 1.1, 1.6], target: [0, 0.65, 0], floor: 3.5, far: 50 };
 
@@ -88,6 +88,8 @@ export type ViewOptions = { wireframe: boolean; axes: boolean; contacts: boolean
 /** A link picked under the pointer: its body, the point in the body's frame, and in the world's (MuJoCo's frames, metres). */
 export type Pick = { body: number; local: [number, number, number]; world: [number, number, number] };
 const MARK = "#7c5cff";
+/** The scene's objects stay in frame only if the camera need stand no more than this much farther back for them (R193). */
+const FIT_WITH_OBJECTS = 1.2;
 
 export class Stage {
   private renderer: WebGLRenderer;
@@ -121,6 +123,9 @@ export class Stage {
   private marked = new Set<number>();
   /** The robot's box once posed, and whether the maker has moved the camera since it was fitted. */
   private bounds: { min: Vec3; max: Vec3 } | null = null;
+  /** The same box for the robot alone, when the scene says which bodies it is (not the objects and stands beside it). */
+  private robotBounds: { min: Vec3; max: Vec3 } | null = null;
+  private robotBodies: Set<number> | null = null;
   private needsFit = false;
   private userMoved = false;
 
@@ -329,6 +334,17 @@ export class Stage {
     }
     this.needsFit = true;
     this.bounds = null;
+    this.robotBounds = null;
+    // The robot is the tree under the world's child that holds its joints; the rest of the scene is objects and stands.
+    this.robotBodies = null;
+    if (shape.parents && shape.jointBodies.length) {
+      const top = (b: number) => {
+        while (shape.parents![b] > 0) b = shape.parents![b];
+        return b;
+      };
+      const tops = new Set(shape.jointBodies.map(top));
+      this.robotBodies = new Set(Array.from({ length: shape.bodies }, (_, b) => b).filter((b) => b > 0 && tops.has(top(b))));
+    }
     if (this.colors) this.setColors(this.colors);
     if (!this.grid && this.colors) this.setGrid(this.colors.grid);
   }
@@ -392,28 +408,44 @@ export class Stage {
     }
   }
 
-  /** The box round everything the robot is made of (not the floor, the axes or the marks), in three's world. */
+  /** The boxes round everything drawn (not the floor, the axes or the marks), and round the robot's own bodies, in three's world. */
   private measure() {
     this.scene.updateMatrixWorld(true);
-    const box = new Box3();
+    const all = new Box3();
+    const robot = new Box3();
     for (const [body, materials] of this.bodyMaterials) {
       const group = this.bodies[body];
       if (!group || materials.length === 0) continue;
       for (const child of group.children) {
         const mesh = child as Mesh;
-        if (mesh.isMesh && !this.dots.includes(mesh) && this.solids.includes(mesh.material as MeshStandardMaterial)) box.expandByObject(mesh);
+        if (!mesh.isMesh || this.dots.includes(mesh) || !this.solids.includes(mesh.material as MeshStandardMaterial)) continue;
+        all.expandByObject(mesh);
+        if (this.robotBodies?.has(body)) robot.expandByObject(mesh);
       }
     }
-    this.bounds = box.isEmpty() ? null : { min: box.min.toArray() as Vec3, max: box.max.toArray() as Vec3 };
+    const of = (b: Box3) => (b.isEmpty() ? null : { min: b.min.toArray() as Vec3, max: b.max.toArray() as Vec3 });
+    this.bounds = of(all);
+    this.robotBounds = of(robot);
   }
 
   /** Puts the camera where the whole robot fits, from the side the view setup prefers. */
   private fit() {
     if (!this.bounds) return;
     const dir: Vec3 = [this.view.home[0] - this.view.target[0], this.view.home[1] - this.view.target[1], this.view.home[2] - this.view.target[2]];
-    const { min, max } = this.bounds;
-    const pad = (this.view.reach ?? 0) * Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
-    const f = fitCamera([min[0] - pad, min[1], min[2] - pad], [max[0] + pad, max[1], max[2] + pad], dir, this.camera.fov, this.camera.aspect);
+    const padded = ({ min, max }: { min: Vec3; max: Vec3 }) => {
+      const pad = (this.view.reach ?? 0) * Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+      return { min: [min[0] - pad, min[1], min[2] - pad] as Vec3, max: [max[0] + pad, max[1], max[2] + pad] as Vec3 };
+    };
+    const camera = (b: { min: Vec3; max: Vec3 }) => {
+      const { min, max } = padded(b);
+      return fitCamera(min, max, dir, this.camera.fov, this.camera.aspect);
+    };
+    // The robot fills the view. An object beside it (the arm's cube) is kept in frame only if that costs the robot little.
+    let f = camera(this.robotBounds ?? this.bounds);
+    if (this.robotBounds) {
+      const withAll = camera(this.bounds);
+      if (withAll.distance <= f.distance * FIT_WITH_OBJECTS) f = withAll;
+    }
     this.camera.position.set(...f.position);
     this.controls.target.set(...f.target);
     this.controls.minDistance = Math.min(this.view.floor / 8, f.distance / 6);

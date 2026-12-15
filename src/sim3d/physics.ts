@@ -407,5 +407,6 @@ export function describe(model: MjModelLike): SceneShape {
   for (let j = 0; j < model.njnt; j++)
     if (AXIS_JOINTS.has(model.jnt_type[j])) axes.push({ body: model.jnt_bodyid[j], pos: triple(model.jnt_pos, j), axis: triple(model.jnt_axis, j) });
   const movable = Array.from({ length: model.nbody }, (_, b) => b > 0 && model.body_weldid[b] !== 0);
-  return { bodies: model.nbody, geoms, meshes, joints, axes, jointBodies: [], movable };
+  const parents = Array.from({ length: model.nbody }, (_, b) => model.body_parentid[b]);
+  return { bodies: model.nbody, geoms, meshes, joints, axes, jointBodies: [], movable, parents };
 }

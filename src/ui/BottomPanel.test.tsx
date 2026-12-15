@@ -224,6 +224,28 @@ describe("the bottom panel", () => {
     expect(section).toHaveStyle({ height: "380px" });
   });
 
+  it("with no height of the maker's own, the 3D tab opens at 55% of the window, leaves it when the tab is left, and a drag makes the height theirs (R193)", async () => {
+    localStorage.removeItem(HEIGHT);
+    render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p> }));
+    const section = screen.getByRole("region", { name: /Pin table/ });
+    expect(section).toHaveStyle({ height: "220px" });
+    await userEvent.click(tab("3D"));
+    expect(section).toHaveStyle({ height: `${Math.round(window.innerHeight * 0.55)}px` });
+    expect(localStorage.getItem(HEIGHT)).toBeNull();
+    await userEvent.click(tab("Power"));
+    expect(section).toHaveStyle({ height: "220px" });
+    await userEvent.click(tab("3D"));
+    // The maker moves the handle: that height is stored, and wins from then on.
+    const handle = screen.getByRole("separator");
+    handle.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    const own = localStorage.getItem(HEIGHT);
+    expect(Number(own)).toBe(Math.round(window.innerHeight * 0.55) - 24);
+    await userEvent.click(tab("Power"));
+    await userEvent.click(tab("3D"));
+    expect(section).toHaveStyle({ height: `${own}px` });
+  });
+
   it("shows the console beside the 3D view, until its button is pressed off, and remembers that (R160)", async () => {
     const seen: [boolean, boolean][] = [];
     render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p>, onConsoleActive: (a, b) => seen.push([a, b]) }));
