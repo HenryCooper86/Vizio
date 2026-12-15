@@ -256,7 +256,7 @@ describe("offering it", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: OFFER }));
     const dlg = await screen.findByRole("dialog", { name: en.share.title });
     const title = within(dlg).getByLabelText(en.share.titleLabel);
-    expect(title).toHaveValue(d.name);
+    await waitFor(() => expect(title).toHaveValue(d.name));
     await userEvent.clear(title);
     // A title is required.
     expect(within(dlg).getByRole("button", { name: en.share.make })).toBeDisabled();

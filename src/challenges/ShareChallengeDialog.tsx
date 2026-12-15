@@ -24,7 +24,8 @@ export default function ShareChallengeDialog(p: Props) {
   const { lang } = useLang();
   const t = challengeText(lang).share;
   const ref = useRef<HTMLDialogElement>(null);
-  const [title, setTitle] = useState("");
+  // Filled from the design at once, so the field is never empty before the dialog's reset runs.
+  const [title, setTitle] = useState(() => p.design.name.slice(0, SHARED_TITLE_MAX));
   const [hint, setHint] = useState("");
   const [state, setState] = useState<{ kind: "idle" } | { kind: "copied" } | { kind: "manual"; link: string } | { kind: "error"; text: string }>({ kind: "idle" });
   const reset = () => {
