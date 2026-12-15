@@ -36,6 +36,7 @@ import { max7219, max7219Digits } from "./max7219";
 import { epaper } from "./epaper";
 import { ht16k33 } from "./ht16k33";
 import { tm1637 } from "./tm1637";
+import { spiScreen } from "./spiScreen";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
 import { rotaryEncoder } from "./rotaryEncoder";
@@ -58,6 +59,11 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "epaper-2in13-v4": epaper,
   // An HDMI display on a cable from the board's HDMI port (R201).
   "micro-oled-hdmi-kit": hdmiDisplay,
+  "st7735r-tft-128x160": spiScreen("st7735r-tft-128x160"),
+  "st7789-tft-240x240": spiScreen("st7789-tft-240x240"),
+  "gc9a01-tft-round": spiScreen("gc9a01-tft-round"),
+  "ili9341-tft-touch": spiScreen("ili9341-tft-touch"),
+  "ssd1351-oled-128x128": spiScreen("ssd1351-oled-128x128"),
   "push-button-6mm": pushButton,
   "limit-switch": limitSwitch,
   tcrt5000,

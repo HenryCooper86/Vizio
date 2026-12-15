@@ -28,6 +28,7 @@ import { connectLab, labSupported, type LabHandle } from "./lab/client";
 import { labFamilyOf, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { exampleProgram } from "./mpy/example";
 import type { SceneKnob, SceneValue, Shell, SimBoard, SimVisual } from "./types";
+import { visualsKey } from "./types";
 import { AUTOPLAY } from "../i18n/autoplay";
 import { starterProgram } from "../program/starterProgram";
 import { autoplay, playSteps, type PlayStep } from "./autoplay";
@@ -256,7 +257,7 @@ export function useConsole(
 
   const sendVisuals = useCallback(
     (v: ReadonlyMap<string, SimVisual> | null) => {
-      const key = v ? JSON.stringify([...v.entries()]) : "";
+      const key = v ? visualsKey(v.entries()) : "";
       if (key === lastVisuals.current) return;
       lastVisuals.current = key;
       latestVisuals.current = v;

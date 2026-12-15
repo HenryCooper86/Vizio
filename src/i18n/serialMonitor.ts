@@ -34,6 +34,7 @@ export interface SerialMonitorMessages {
   hintDigits8: string;
   hintAlpha: string;
   hintEpaper: string;
+  hintScreen: string;
   hintClock: string;
   hintLed: string;
   hintBuzzer: string;
@@ -133,6 +134,7 @@ export interface SerialMonitorMessages {
   helpBuzzer: string;
   helpPixels: string;
   helpClock: string;
+  helpScreen: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -203,6 +205,8 @@ export interface SerialMonitorMessages {
     pixelsShow: string;
     /** How the command line becomes up to four whole numbers. */
     parseNumbers: string;
+    screenColour: string;
+    screenSpi: string;
     /** Above the stand-in strip class used when the NeoPixel library is missing. */
     pixelsMissing: string;
   };
@@ -239,6 +243,7 @@ const en: SerialMonitorMessages = {
   hintDigits8: "give up to 8 characters to show: digits, - E H L P and a space; a . after one lights its point",
   hintAlpha: "give up to 4 characters to show: letters, digits and symbols; a . after one lights its point",
   hintEpaper: "say white, black, stripes or box",
+  hintScreen: "give a colour (black, white, red, green, blue, yellow, cyan, magenta, or 4 hex digits of RGB565), text and the words to show, or rect x y w h and a colour",
   hintClock: "give a date and time as YYYY-MM-DD HH:MM:SS between 2000 and 2099, for example 2026-11-23 14:05:09",
   hintLed: "say on, off, or a brightness from 0 to 100",
   hintBuzzer: "give a frequency from 31 to 20000 Hz, or say off",
@@ -320,6 +325,7 @@ const en: SerialMonitorMessages = {
   helpBuzzer: "  buzzer1 2000      sound a buzzer at a frequency in Hz (buzzer1 off silences it)",
   helpPixels: "  pixels1 255 0 0   colour every LED of a strip; pixels1 3 0 0 255 does LED 3 only; pixels1 off clears it",
   helpClock: "  setclock 2026-11-23 14:05:09   set the DS3231 clock (24-hour time); read clock shows it",
+  helpScreen: "  screen blue   fill a colour screen; screen text Hello writes a line at the top; screen rect 10 10 50 30 red draws a box",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -371,6 +377,8 @@ const en: SerialMonitorMessages = {
     pixelsShow: "LED numbers start at 0; nothing lights until show() sends the colours to the strip",
     pixelsMissing: "Adafruit NeoPixel is not installed: this stand-in lets the sketch compile, and the strip is not driven. Install the library from the Library Manager",
     parseNumbers: "split the words on spaces; -1 when one is not a whole number or there are more than max",
+    screenColour: "A colour word as RGB565: one of the names, or four hex digits; -1 for anything else",
+    screenSpi: "Start the board's SPI port for the colour screen: SCK and MOSI carry its bytes",
   },
 };
 
@@ -405,6 +413,7 @@ const zh: SerialMonitorMessages = {
   hintDigits8: "请给出最多 8 个要显示的字符：数字、- E H L P 和空格；字符后面的 . 会点亮它的小数点",
   hintAlpha: "请给出最多 4 个要显示的字符：字母、数字和符号；字符后面的 . 会点亮它的小数点",
   hintEpaper: "请输入 white、black、stripes 或 box",
+  hintScreen: "请给出一种颜色（black、white、red、green、blue、yellow、cyan、magenta，或 4 位十六进制的 RGB565 值）；或 text 加要显示的文字；或 rect x y w h 加一种颜色",
   hintClock: "请按 YYYY-MM-DD HH:MM:SS 给出 2000 到 2099 年之间的日期和时间，例如 2026-11-23 14:05:09",
   hintLed: "请输入 on、off，或 0 到 100 的亮度",
   hintBuzzer: "请给出 31 到 20000 Hz 的频率，或输入 off",
@@ -486,6 +495,7 @@ const zh: SerialMonitorMessages = {
   helpBuzzer: "  buzzer1 2000      让蜂鸣器按某个频率（Hz）发声（buzzer1 off 让它静音）",
   helpPixels: "  pixels1 255 0 0   让灯带上所有灯珠同色；pixels1 3 0 0 255 只设置 3 号灯珠；pixels1 off 全部熄灭",
   helpClock: "  setclock 2026-11-23 14:05:09   设置 DS3231 的时钟（24 小时制）；read clock 显示当前时间",
+  helpScreen: "  screen blue   把彩色屏幕涂成一种颜色；screen text Hello 在最上面写一行字；screen rect 10 10 50 30 red 画一个方块",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",
@@ -537,6 +547,8 @@ const zh: SerialMonitorMessages = {
     pixelsShow: "灯珠编号从 0 开始；调用 show() 把颜色发给灯带之后才会亮",
     pixelsMissing: "没有安装 Adafruit NeoPixel 库：这个替身类只让草图能编译，灯带不会被驱动。请在库管理器中安装该库",
     parseNumbers: "按空格拆开各个词；有一个词不是整数，或者多于 max 个时返回 -1",
+    screenColour: "把颜色词换成 RGB565 值：可以是颜色名，也可以是 4 位十六进制数；其他内容返回 -1",
+    screenSpi: "启动开发板的 SPI 端口给彩色屏幕用：字节经 SCK 和 MOSI 送出",
   },
 };
 

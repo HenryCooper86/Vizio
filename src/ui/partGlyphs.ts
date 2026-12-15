@@ -58,6 +58,17 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   // An e-paper display: a board with a thin white panel and its ribbon, a line of text on the panel.
   "part-epaper": [rect(2, 4, 20, 16, 1.5), rect(5, 6.5, 14, 11, 0.5), p("M7.5 10h9M7.5 13h6M7.5 15.5h8")],
   "part-oled": [rect(3, 6, 18, 14, 2), rect(6, 10, 12, 7, 0.5), p("M8 6V3.5M10.7 6V3.5M13.3 6V3.5M16 6V3.5")],
+  // The colour screens (R198), each from above as its board lies.
+  // ST7735R 1.8": a landscape board, its glass to one side and the header's pins down the other.
+  "part-tft-st7735": [rect(2, 5, 20, 14, 1.5), rect(4.5, 7.5, 12, 9, 0.5), p("M19.5 8h.01M19.5 10.7h.01M19.5 13.3h.01M19.5 16h.01")],
+  // ST7789 1.54": a square glass on a square board, the header along the top.
+  "part-tft-st7789": [rect(3, 3, 18, 18, 2), rect(6, 7.5, 12, 11, 0.5), p("M7 5h.01M10 5h.01M13 5h.01M16 5h.01")],
+  // GC9A01: the round glass on its round board.
+  "part-tft-round": [circle(12, 12, 9.5), circle(12, 12, 6.5), p("M12 2.5v-1")],
+  // ILI9341 2.8": a tall glass with a finger's touch on it.
+  "part-tft-touch": [rect(4, 2, 16, 20, 1.5), rect(6.5, 4.5, 11, 13, 0.5), circle(14, 13, 1.5), p("M10 20h4")],
+  // SSD1351 1.5": a square OLED glass in a dark frame, its header down one side.
+  "part-oled-colour": [rect(3, 3, 18, 18, 2), rect(5.5, 5.5, 11, 11, 1), p("M19 7h.01M19 10h.01M19 13h.01M19 16h.01M7 19h7")],
   // Relay module: the relay's block on its board, screw terminals at one end.
   // NRF24L01: a small board with its zig-zag antenna trace at one end and the header dots at the other.
   "part-radio": [rect(4, 3, 16, 18, 2), p("M7 11V6h2.5v3H12V6h2.5v3H17V6"), p("M9 15h.01M12 15h.01M15 15h.01M9 18h.01M12 18h.01M15 18h.01")],

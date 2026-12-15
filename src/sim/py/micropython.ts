@@ -13,6 +13,7 @@ import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative, segmentTextNative } from "./displayHelpers";
 import { alphaPython } from "../devices/displayPython";
 import { addPinDisplays } from "./pinDisplays";
+import { addScreenHelper } from "./screenHelper";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
 import { orientationPython } from "../devices/bno085Math";
@@ -533,6 +534,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
     }),
   });
   if (src.length > before) imports.add("import time");
+  addScreenHelper(board, natives, src, imports, { kind: "machine" });
 
   const lidar = wiredOfType(board, LD19)[0];
   const tx = lidar && setupPinOf(lidar, "tx");

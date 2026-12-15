@@ -31,6 +31,10 @@ export type SimVisual =
   | { kind: "matrix"; rows: number[] } // an 8x8 LED matrix: a byte a row, top first, bit 7 at the left
   | { kind: "digits"; cells: number[]; segments: 7 | 14; level: number } // a segment display, leftmost digit first: 7 segments (bit 0 a .. bit 6 g, bit 7 the point; TM1637, MAX7219) or 14 (HT16K33, bits 0-13 a..n, bit 14 the point); level 0..1 is its brightness, 0 off
   | { kind: "epaper"; busy: boolean; cols: number; ink: number[]; refreshes: number } // a 250 x 122 e-paper turned on its side, as `cols` x (ink.length / cols) cells of 0..1 black; the picture only changes when a refresh ends
+  // A colour screen (R198): its glass as RGB565, row by row from the top left; `light` 0 (dark: asleep, off, or its
+  // backlight off) .. 1; `version` counts the changes, so a drawer redraws only when it moves. The array is the
+  // device's own: read it, never keep or change it.
+  | { kind: "screen"; width: number; height: number; round: boolean; light: number; pixels: Uint16Array; version: number }
   | { kind: "lidar"; sweeping: boolean; angle: number } // the sweep's current angle, degrees
   | { kind: "sonar"; pinging: boolean; distanceCm: number | null }
   | { kind: "button"; pressed: boolean }
@@ -224,6 +228,21 @@ export interface Device {
    */
   drawPattern?(pattern: string): void;
   /**
+   * Bytes clocked into a colour screen's SPI (R198): the board's SPI port
+   * writing them while the screen's CS is low, each a command or data by the
+   * level its DC pin has then. A shell's or real MicroPython's `spi.write`
+   * reaches the screen this way; bit-banged SCK and MOSI edges reach it
+   * through `write`.
+   */
+  spiWrite?(bytes: ArrayLike<number>, t: number): void;
+  /**
+   * One command and its data bytes to a colour screen, as a driver sends them
+   * (DC low for the command, high for the data): the scripted shells send
+   * what their printed code sends without driving CS and DC for each byte,
+   * as the MAX7219 takes `setRegister`.
+   */
+  screenCommand?(command: number, data: ArrayLike<number>): void;
+  /**
    * The shells' path to an addressable LED strip (the WS2812B). Its one-wire
    * bit stream is not a pin `Drive`, so, as the OLED takes `showText`, the
    * strip takes the colours the code set: one [r, g, b] per LED, LED 0 first.
@@ -301,6 +320,8 @@ export interface SimBoard {
   serialInto(boardPin: string): Device | null;
   /** The two-way serial device receiving what this board pin (the board's TX) sends, if any. */
   serialFrom(boardPin: string): Device | null;
+  /** The SPI devices (the colour screens, R198) whose SCK is on board pin `sck` and MOSI on `mosi`: what the board's SPI port writes there reaches each, and each listens while its own CS is low. */
+  spiOn(sck: string, mosi: string): Device[];
   /** The device whose pin a board pin reaches, if simulated. */
   deviceOn(boardPin: string): { device: Device; pin: string } | null;
   visuals(): Map<string, SimVisual>; // by part id, every simulated device
@@ -318,4 +339,13 @@ export interface Shell {
   run(line: string): string[];
   /** Advance time; returns lines a running `watch` printed. */
   tick(dtMs: number): string[];
+}
+
+/**
+ * A key that changes when any visual does, for skipping a repost or a redraw:
+ * a screen's pixels stand in by their `version`, so a whole glass is never
+ * turned into text.
+ */
+export function visualsKey(entries: Iterable<[string, SimVisual]>): string {
+  return JSON.stringify([...entries], (_k, v) => (ArrayBuffer.isView(v) ? undefined : v));
 }

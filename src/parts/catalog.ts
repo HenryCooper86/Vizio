@@ -54,6 +54,11 @@ import { tm1637Display } from "./defs/tm1637-display";
 import { ht16k33Alphanumeric } from "./defs/ht16k33-alphanumeric";
 import { epaper2in13V4 } from "./defs/epaper-2in13-v4";
 import { microOledHdmiKit } from "./defs/micro-oled-hdmi-kit";
+import { st7735rTft128x160 } from "./defs/st7735r-tft-128x160";
+import { st7789Tft240x240 } from "./defs/st7789-tft-240x240";
+import { gc9a01TftRound } from "./defs/gc9a01-tft-round";
+import { ili9341TftTouch } from "./defs/ili9341-tft-touch";
+import { ssd1351Oled128x128 } from "./defs/ssd1351-oled-128x128";
 import { pushButton6mm } from "./defs/push-button-6mm";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { realsenseD457 } from "./defs/realsense-d457";
@@ -147,14 +152,19 @@ export const CATALOG: PartDef[] = [
   ssd1306Oled128x32I2c,
   sh1106OledI2c,
   waveshareOled049I2c,
+  st7735rTft128x160,
+  st7789Tft240x240,
+  gc9a01TftRound,
+  ili9341TftTouch,
+  ssd1351Oled128x128,
+  microOledHdmiKit,
   lcd1602I2c,
+  epaper2in13V4,
+  tm1637Display,
+  max7219Digits,
+  ht16k33Alphanumeric,
   max7219Matrix,
   neopixelRing16,
-  max7219Digits,
-  tm1637Display,
-  ht16k33Alphanumeric,
-  epaper2in13V4,
-  microOledHdmiKit,
   aaPack4,
   aaPack6,
   battery9v,

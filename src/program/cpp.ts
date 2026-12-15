@@ -21,11 +21,14 @@ import {
   BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, LCD_ADDRESS, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
   alphaCpp, alphaSetupCpp, climateMathsCpp, digits8Cpp, digits8SetupCpp, epaperCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, readRegistersCpp, servoDriverCpp, tm1637Cpp,
 } from "../sim/sketchText";
+import { SCREEN_BACKGROUND, SCREEN_INK, TEXT_SIZE } from "../sim/devices/screenMath";
+import { screenCpp, spiBeginCpp } from "../sim/devices/screenCode";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
 import { BEEP_HZ, MOTOR_MS, MOTOR_PERCENT, PIXEL_LEVEL, SERVO_PATH, STEP_COUNT, STEP_HALF_MS, jobsOf, movesThings, namer, onceEach, pieces, plain } from "./words";
 import type { Words } from "./words";
 
 const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`;
+const hex4 = (v: number) => `0x${v.toString(16).toUpperCase().padStart(4, "0")}`;
 const flash = (s: string) => `F(${cString(s)})`;
 const indent = (lines: string[], pad = "  ") => lines.map((l) => (l ? pad + l : l));
 
@@ -701,6 +704,31 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       fn(`${f}()`, [t.epaperOnce], [`${n}_show(2);`]);
       tries.push(`${f}();`);
     },
+    screen(j) {
+      includes.add("<SPI.h>");
+      mode(j.cs, "OUTPUT", "HIGH");
+      mode(j.dc, "OUTPUT", "LOW");
+      if (j.rst) mode(j.rst, "OUTPUT", "HIGH");
+      if (j.backlight) mode(j.backlight, "OUTPUT", "HIGH");
+      const n = named("screen");
+      const f = named("showScreen");
+      const lines = screenCpp(j.type, n, { cs: pin(j.cs), dc: pin(j.dc), rst: j.rst ? pin(j.rst) : null }, t.screenNotes);
+      const blocks: string[][] = [[]];
+      for (const l of lines) if (l === "") blocks.push([]);
+      else blocks[blocks.length - 1].push(l);
+      helpers.push(...blocks);
+      // One SPI.begin() for every screen on the port.
+      const begin = spiBeginCpp(plan.board.type, pin(j.sck), pin(j.mosi));
+      if (!starts.includes(begin)) starts.push(note(t.screenSpi), begin);
+      const bg = hex4(SCREEN_BACKGROUND);
+      starts.push(`${n}_start();`, `${n}_fill(${bg});`, `${n}_text("Hello!", 0, 0, ${hex4(SCREEN_INK)}, ${bg});`);
+      fn(`${f}()`, [t.screen], [
+        "char number[11];",
+        'snprintf(number, sizeof(number), "%lu", turn);',
+        `${n}_text(number, 0, ${8 * TEXT_SIZE * 2}, ${hex4(SCREEN_INK)}, ${bg});`,
+      ]);
+      loop.push(`${f}();`);
+    },
   };
 
   for (const j of plan.jobs) {
@@ -746,5 +774,5 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
 
 // A library that needs another one included first comes after it.
 const INCLUDE_ORDER = [
-  "<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>", "<U8g2lib.h>", "<Adafruit_NeoPixel.h>", "<SCServo.h>", "<VL53L0X.h>",
+  "<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SPI.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>", "<U8g2lib.h>", "<Adafruit_NeoPixel.h>", "<SCServo.h>", "<VL53L0X.h>",
 ];

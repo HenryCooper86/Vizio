@@ -47,6 +47,7 @@ import {
 } from "./arduinoSketch";
 import { oledScreen } from "./oledScreens";
 import type { ConsoleDevice } from "./arduinoSketch";
+import { SCREEN_SPECS, colourOf, fillSteps, rectSteps, startSteps, textSteps, type ScreenStep } from "./devices/screenMath";
 
 const isNumber = (s: string) => /^[+-]?\d+$/.test(s);
 const toInt = (s: string) => parseInt(s, 10);
@@ -72,6 +73,21 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     if (d.kind === "digits8" || d.kind === "tm1637") chipOf(d.partId)?.showText?.([""]);
     if (d.kind === "alpha") board.i2cDevice(HT16K33_ADDRESS)?.showText?.([""]);
     if (d.kind === "matrix") for (const [reg, value] of [[0x0f, 0], [0x09, 0], [0x0b, 7], [0x0a, MATRIX_INTENSITY], [0x0c, 1]]) chipOf(d.partId)?.setRegister?.(reg, value);
+  }
+  // The colour screens' start-up, as setup() runs it: CS high, the backlight on, RST pulsed (or the chip's soft reset), the start-up table, then cleared to black.
+  const screen = (d: ConsoleDevice & { kind: "screen" }, steps: ScreenStep[]) => {
+    const chip = chipOf(d.partId);
+    for (const st of steps) if ("cmd" in st) chip?.screenCommand?.(st.cmd, st.data);
+  };
+  for (const d of devices) {
+    if (d.kind !== "screen") continue;
+    board.write(d.cs.boardPin, level(1));
+    if (d.backlight) board.write(d.backlight.boardPin, level(1));
+    if (d.rst) {
+      board.write(d.rst.boardPin, level(0));
+      board.write(d.rst.boardPin, level(1));
+    }
+    screen(d, [...startSteps(d.type, !d.rst), ...fillSteps(d.type, 0)]);
   }
   const wake = board.i2cDevice(IMU_ADDRESS);
   if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
@@ -411,6 +427,29 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         // The sketch resets the chip, writes the picture into the RAM and starts a refresh, then waits on BUSY.
         chipOf(d.partId)?.drawPattern?.(arg);
         return [t.epaperRefreshing(n)];
+      }
+      case "screen": {
+        // As the sketch: "text <words>" at the top left in white on black, "rect x y w h <colour>", or a colour that fills the glass.
+        const { width, height } = SCREEN_SPECS[d.type];
+        if (arg === "text" || arg.startsWith("text ")) {
+          const words = arg.slice(4).trim();
+          if (!words) return bad(t.hintScreen);
+          screen(d, textSteps(d.type, words, 0, 0, 0xffff, 0));
+        } else if (arg === "rect" || arg.startsWith("rect ")) {
+          const words = arg.slice(4).trim();
+          const gap = words.lastIndexOf(" ");
+          const colour = gap < 0 ? null : colourOf(words.slice(gap + 1));
+          const nums = gap < 0 ? [] : words.slice(0, gap).trim().split(/ +/).filter((w) => w);
+          if (colour === null || nums.length !== 4 || !nums.every(isNumber)) return bad(t.hintScreen);
+          const [x, y, w, h] = nums.map(toInt);
+          if (x < 0 || x >= width || y < 0 || y >= height || w < 1 || w > width || h < 1 || h > height) return bad(t.hintScreen);
+          screen(d, rectSteps(d.type, x, y, w, h, colour));
+        } else {
+          const colour = colourOf(arg);
+          if (colour === null) return bad(t.hintScreen);
+          screen(d, fillSteps(d.type, colour));
+        }
+        return [t.oledShown(n)];
       }
       case "matrix": {
         const all = arg === "on" || arg === "off";

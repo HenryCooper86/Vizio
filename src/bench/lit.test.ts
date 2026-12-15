@@ -49,3 +49,28 @@ describe("an LED matrix on the bench (R177)", () => {
     expect(lit()).toEqual([]);
   });
 });
+
+describe("a colour screen on the bench (R198)", () => {
+  it("is lit while its backlight is on and the chip awake: from setup() on, on an Uno", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const s = b.add("st7735r-tft-128x160");
+    b.wire([s, "vcc"], [uno, "5v"]);
+    b.wire([s, "gnd"], [uno, "gnd1"]);
+    for (const [pin, at] of [["sck", "d13"], ["mosi", "d11"], ["cs", "d10"], ["dc", "d9"], ["rst", "d8"], ["lite", "d7"]]) b.wire([s, pin], [uno, at]);
+    const board = simModel(b.design, runChecks(b.design), uno);
+    const items = benchLayout(b.design);
+    const lit = () => litNow(items, board.visuals()).filter((id) => !id.startsWith(uno));
+    expect(lit()).toEqual([]);
+    serialMonitor(board, b.design, "en")!;
+    expect(lit()).toEqual([s]);
+  });
+
+  it("every screen's shape has one glass with its pixels, and none is taken for a matrix's square face", () => {
+    for (const type of ["st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"]) {
+      const glass = shapeOf(type)!.features.filter((x) => x.kind === "screen");
+      expect(glass, type).toHaveLength(1);
+      expect((glass[0] as { pixels?: unknown }).pixels, type).toBeTruthy();
+    }
+  });
+});

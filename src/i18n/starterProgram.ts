@@ -6,6 +6,8 @@
 
 import type { Lang } from "./lang";
 import { cn } from "./checks/shared";
+import { SCREEN_NOTES } from "./screens";
+import type { ScreenNotes } from "../sim/devices/screenCode";
 
 export interface StarterMessages {
   // ---- header
@@ -36,6 +38,7 @@ export interface StarterMessages {
     servoPwm: string;
     servoPwmPin: string;
     pixelsPin(pin: string): string;
+    spiPins: string;
     tofLibrary: string;
     i2cPins: string;
     secondBus: string;
@@ -135,6 +138,12 @@ export interface StarterMessages {
   epaperSpi: string;
   epaperInit: string;
   epaperWait: string;
+  /** The colour screen's own comments, shared with the console (src/i18n/screens.ts). */
+  screenNotes: ScreenNotes;
+  screen: string;
+  screenSpi: string;
+  /** The screen's CS is on a chip select the Linux SPI driver holds (CE0, CE1). */
+  screenCe(ce: number): string;
   quadrature: string;
   pollEncoder: string;
   pressSwitch: string;
@@ -206,6 +215,7 @@ const en: StarterMessages = {
     servoPwm: "a servo needs a 50 Hz signal, and this board's PWM starts at 48 kHz",
     servoPwmPin: "a servo needs a hardware PWM pin: header pin 32 or 33 on this board",
     pixelsPin: (pin) => `this board can only send the LEDs' data from its SPI MOSI pin (${pin})`,
+    spiPins: "the program sends the screen's bytes from the board's SPI port: wire SCK and MOSI to the board's SPI pins",
     tofLibrary: "it needs a long start-up only its own library does, and we know of no library for this board",
     i2cPins: "its SDA and SCL aren't on a pair of I2C pins this program can open",
     secondBus: "it is on a second I2C bus, and this program opens only one",
@@ -308,6 +318,10 @@ const en: StarterMessages = {
   epaperSpi: "SSD1680 over software SPI, mode 0 (CLK idles low, most significant bit first); DC low sends a command, DC high sends data",
   epaperInit: "Hardware reset, SW reset, 250 gate lines, data entry mode 3, the RAM window, the picture into the BW RAM (0 is black), then display update 0xF7 and master activation",
   epaperWait: "BUSY is high while the chip works: do not send anything until it is low",
+  screenNotes: SCREEN_NOTES.en,
+  screen: "The screen was filled and said Hello! at the start; each turn writes its number under that",
+  screenSpi: "Start the board's SPI port: SCK and MOSI carry the screen's bytes",
+  screenCe: (ce) => `CS is on CE${ce}, which the SPI driver holds and sets for each transfer itself`,
   quadrature: "The encoder's two pins change in turn; this table says which way for each change. Four changes are one click",
   pollEncoder: "Look at the encoder's pins and count",
   pressSwitch: "Pressing the knob joins SW to GND",
@@ -387,6 +401,7 @@ const zh: StarterMessages = {
     servoPwm: "舵机需要 50 Hz 的信号，而这块主板的 PWM 最低是 48 kHz",
     servoPwmPin: "舵机需要硬件 PWM 引脚：在这块主板上是排针的 32 号或 33 号引脚",
     pixelsPin: (pin) => `这块主板只能从 SPI MOSI 引脚（${pin}）发送灯带的数据`,
+    spiPins: "程序从开发板的 SPI 端口发送屏幕的数据：请把 SCK 和 MOSI 接到开发板的 SPI 引脚上",
     tofLibrary: "它需要一长串只有专用库才会做的初始化，而我们还没有找到适用于这块主板的库",
     i2cPins: "它的 SDA 和 SCL 没有接在这个程序能打开的一对 I2C 引脚上",
     secondBus: "它在第二条 I2C 总线上，而这个程序只打开一条",
@@ -489,6 +504,10 @@ const zh: StarterMessages = {
   epaperSpi: "SSD1680，软件 SPI，模式 0（CLK 空闲为低，先发最高位）；DC 为低发命令，DC 为高发数据",
   epaperInit: "硬件复位、软件复位、250 行栅极、数据输入模式 3、RAM 窗口，把画面写入 BW RAM（0 为黑），再设显示更新 0xF7 并执行主激活",
   epaperWait: "芯片工作时 BUSY 为高电平：在它变低之前不要发送任何东西",
+  screenNotes: SCREEN_NOTES.zh,
+  screen: "开始时屏幕已涂满颜色并显示 Hello!；每一轮在下面写出轮次编号",
+  screenSpi: "启动开发板的 SPI 端口：屏幕的数据经 SCK 和 MOSI 送出",
+  screenCe: (ce) => `CS 接在 CE${ce} 上，这个引脚由 SPI 驱动占用，每次传输时由它自己设置`,
   quadrature: "编码器的两个引脚轮流变化；这个表给出每次变化对应的方向。四次变化是一格",
   pollEncoder: "查看编码器的引脚并计数",
   pressSwitch: "按下旋钮时 SW 会连到 GND",

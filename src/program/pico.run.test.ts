@@ -14,6 +14,9 @@ import { createRuntime, type Runtime } from "../sim/mpy/runtime";
 import { WASM_URL } from "../sim/mpy/testing";
 import type { Drive, SimBoard, SimVisual } from "../sim/types";
 import { starterProgram } from "./starterProgram";
+import { SCREEN_BACKGROUND, SCREEN_INK, SCREEN_TYPES, TEXT_SIZE, fillSteps, startSteps, textSteps } from "../sim/devices/screenMath";
+import { spiScreen } from "../sim/devices/spiScreen";
+import type { DeviceContext } from "../sim/types";
 import { BENCHES, powered } from "./testing";
 
 // The driver libraries a maker installs, as far as the program uses them: the display's calls and the ranger's one.
@@ -147,6 +150,36 @@ describe("the Pico starter programs on real MicroPython", () => {
     expect(out).toMatch(/Push button \(6x6 mm\): not pressed/);
     expect(out).toMatch(/BH1750 light sensor \(GY-302\): \d+\.\d lx/);
     expect(out).toMatch(/DS3231 precision RTC: the clock was never set/);
+  }, 60_000);
+
+  it.each(SCREEN_TYPES)("the %s's program draws through machine.SPI exactly what the console's steps draw (R198)", async (type) => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const screen = b.add(type);
+    const power = type === "st7735r-tft-128x160" || type === "gc9a01-tft-round" ? "vcc" : "vin";
+    b.wire([screen, power], [pico, "pin36"]);
+    b.wire([screen, "gnd"], [pico, "pin38"]);
+    b.wire([screen, "sck"], [pico, "pin24"]); // GP18, SPI0 SCK
+    b.wire([screen, "mosi"], [pico, "pin25"]); // GP19, SPI0 TX
+    b.wire([screen, "cs"], [pico, "pin22"]); // GP17
+    b.wire([screen, "dc"], [pico, "pin26"]); // GP20
+    b.wire([screen, "rst"], [pico, "pin27"]); // GP21
+    if (type === "st7735r-tft-128x160") b.wire([screen, "lite"], [pico, "pin29"]); // GP22
+    expect(runChecks(b.design).map((w) => w.what)).toEqual([]);
+    const { out, err, sim } = await play(b.design, pico);
+    expect(err).toBe("");
+    expect(out).not.toMatch(/Traceback/);
+    const v = seen(sim, screen, "screen")!;
+    expect(v.light).toBe(1);
+    // The same picture from the steps, on a bare model: the start-up, the fill, Hello!, then the two turns' numbers.
+    const bare = spiScreen(type)({ partId: "x", part: { id: "x", type, name: "", x: 0, y: 0, settings: {} }, def: { id: type }, random: () => 0, fixedLevel: () => null, neighbour: () => null } as unknown as DeviceContext);
+    bare.write("rst", { kind: "float" }, 0);
+    const y = 8 * TEXT_SIZE * 2;
+    for (const st of [...startSteps(type, false), ...fillSteps(type, SCREEN_BACKGROUND), ...textSteps(type, "Hello!", 0, 0, SCREEN_INK, SCREEN_BACKGROUND), ...textSteps(type, "1", 0, y, SCREEN_INK, SCREEN_BACKGROUND), ...textSteps(type, "2", 0, y, SCREEN_INK, SCREEN_BACKGROUND)])
+      if ("cmd" in st) bare.screenCommand!(st.cmd, st.data);
+    const want = bare.visual(0);
+    expect(want.kind === "screen" && v.pixels.every((px, i) => px === want.pixels[i])).toBe(true);
+    expect(v.pixels[0]).toBe(SCREEN_BACKGROUND);
   }, 60_000);
 
   it("a bare TT motor behind a TB6612FNG with its own batteries turns forward, then back, and is left stopped and asleep", async () => {

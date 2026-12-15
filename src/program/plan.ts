@@ -29,6 +29,7 @@ import { H_BRIDGES } from "../sim/devices/hBridge";
 import { PCA9685_ADDRESS } from "../sim/devices/pca9685Math";
 import { VL53L0X_ADDRESS } from "../sim/devices/vl53l0xMath";
 import { ledCount } from "../sim/devices/ws2812b";
+import { SCREEN_SPECS, isScreenType, type ScreenType } from "../sim/devices/screenMath";
 import { behindDrivers } from "../sim/servoDrivers";
 import { throughShifters } from "../sim/shifters";
 import { HT16K33_ADDRESS } from "../sim/devices/ht16k33";
@@ -92,6 +93,8 @@ export type Job = Base &
     | { kind: "tm1637"; clk: Pin; dio: Pin }
     | { kind: "alpha" }
     | { kind: "epaper"; din: Pin; clk: Pin; cs: Pin; dc: Pin; rst: Pin; busy: Pin }
+    // A colour screen on the board's SPI port (R198): SCK and MOSI on the port's pins, CS, DC and RST plain outputs, a wired backlight held high.
+    | { kind: "screen"; type: ScreenType; sck: Pin; mosi: Pin; cs: Pin; dc: Pin; rst: Pin | null; backlight: Pin | null }
   );
 export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 
@@ -99,7 +102,7 @@ export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 export type Reason =
   | { why: "problem" }
   | { why: "pins"; pins: string[] } // the part's pins that still need a wire the program could use
-  | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" }
+  | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" | "spiPins" }
   | { why: "i2cPins" | "secondBus" }
   | { why: "sameAddress"; other: string }
   | { why: "sharedPin"; other: string }
@@ -481,6 +484,22 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
     return { kind: "stepper", id, motor: motorOn(id, outs, ["nema17-stepper"]), step, dir, enable, wake, holds };
   };
 
+  // A colour screen: the program's SPI port sends its bytes, so SCK and MOSI must be on the port's own pins (or, on an ESP32, pins it can route the port to).
+  const screenJob = (id: string, type: string): Job | Reason => {
+    if (!isScreenType(type)) return { why: "unknown" };
+    const lacking = (["sck", "mosi", "cs", "dc"] as const).filter((p) => !at(id, p));
+    if (lacking.length) return missing(id, ...lacking);
+    const spi = (p: Pin, cap: "spi-sck" | "spi-mosi") => [...(p.def.caps ?? []), ...(p.def.routable ?? [])].includes(cap) && !p.sp.otherBoard;
+    const sck = at(id, "sck")!;
+    const mosi = at(id, "mosi")!;
+    if (!spi(sck, "spi-sck") || !spi(mosi, "spi-mosi")) return { why: "spiPins" };
+    const cs = out(id, "cs");
+    const dc = out(id, "dc");
+    if (!cs || !dc) return missing(id, ...(cs ? [] : ["cs"]), ...(dc ? [] : ["dc"]));
+    const light = SCREEN_SPECS[type].backlight;
+    return { kind: "screen", id, type, sck: take(sck, true), mosi: take(mosi, true), cs, dc, rst: out(id, "rst"), backlight: light ? out(id, light.pin) : null };
+  };
+
   const jobsFor = (part: PlacedPart): (Job | Reason)[] => {
     const id = part.id;
     const one = (pin: string, make: (p: Pin) => Job): Job | Reason => {
@@ -613,6 +632,12 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         if (din && clk && cs && dc && rst && busy) return [{ kind: "epaper", id, din, clk, cs, dc, rst, busy }];
         return [missing(id, ...(["din", "clk", "cs", "dc", "rst", "busy"] as const).filter((p) => !at(id, p)))];
       }
+      case "st7735r-tft-128x160":
+      case "st7789-tft-240x240":
+      case "gc9a01-tft-round":
+      case "ili9341-tft-touch":
+      case "ssd1351-oled-128x128":
+        return [screenJob(id, part.type)];
       case "gps-neo6m": {
         const rx = at(id, "txd");
         if (!rx) return [missing(id, "txd")];

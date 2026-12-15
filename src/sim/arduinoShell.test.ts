@@ -89,6 +89,7 @@ function fakeBoard(d: Design, boardId: string): Fake {
     uartInto: () => ({ uart: { baud: 230400, txPin: "tx", records: () => f.records } }) as unknown as Device,
     serialInto: () => null,
     serialFrom: () => null,
+    spiOn: () => [],
     deviceOn: () => null,
     visuals: () => new Map(),
   };

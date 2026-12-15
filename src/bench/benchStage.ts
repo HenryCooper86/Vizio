@@ -25,6 +25,7 @@ import {
   RepeatWrapping,
   InstancedMesh,
   NeutralToneMapping,
+  NearestFilter,
   LineBasicMaterial,
   LineSegments,
   PCFSoftShadowMap,
@@ -55,6 +56,7 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BoardBody, LedColour } from "../parts/bodies";
 import type { SimVisual } from "../sim/types";
+import { screenRgba } from "../sim/screenPicture";
 import { boardLedLevel, matrixDots } from "./lit";
 import type { CaseMeshes } from "./caseMesh";
 import type { BenchItem } from "./layout";
@@ -99,7 +101,7 @@ type Live = {
   wheels: Map<string, { obj: Object3D; speed: number; angle: number | null; axis: "x" | "y" | "z" }>;
   caps: Map<string, { obj: Object3D; z0: number }>;
   pixels: Map<string, MeshStandardMaterial[]>;
-  screens: Map<string, { tex: CanvasTexture; canvas: HTMLCanvasElement; last: string }>;
+  screens: Map<string, { tex: CanvasTexture; canvas: HTMLCanvasElement; last: string; glass?: boolean }>;
 };
 
 function freshLive(): Live {
@@ -571,9 +573,10 @@ export class BenchStage {
       }
       if (o.userData.screen && this.look === "real") {
         const canvas = document.createElement("canvas");
-        canvas.width = 256;
-        // A square face (the LED matrix's) gets a square picture, so its LEDs are round.
-        canvas.height = o.userData.screen.square ? 256 : 128;
+        const glass = o.userData.screen.pixels as { w: number; h: number } | null;
+        canvas.width = glass ? glass.w : 256;
+        // A square face (the LED matrix's) gets a square picture, so its LEDs are round; a colour screen's is its own pixels.
+        canvas.height = glass ? glass.h : o.userData.screen.square ? 256 : 128;
         const tex = new CanvasTexture(canvas);
         const m = o.material as MeshStandardMaterial;
         m.map?.dispose(); // the shape's own still face, which this live one replaces
@@ -581,8 +584,14 @@ export class BenchStage {
         m.emissiveMap = tex;
         m.emissive.set("#ffffff");
         m.emissiveIntensity = 0.9;
-        this.live.screens.set(id, { tex, canvas, last: "\u0000" });
-        this.drawScreen(id, []);
+        if (glass) {
+          tex.magFilter = NearestFilter;
+          this.live.screens.set(id, { tex, canvas, last: "\u0000", glass: true });
+          this.drawGlass(id, undefined);
+        } else {
+          this.live.screens.set(id, { tex, canvas, last: "\u0000" });
+          this.drawScreen(id, []);
+        }
       }
       if (o.userData.cylinder) cylinders.push(o);
     });
@@ -778,6 +787,28 @@ export class BenchStage {
     sc.tex.needsUpdate = true;
   }
 
+  /** A colour screen's glass (R198): its picture at the glass's own pixels, drawn again only when the screen's memory or light changes. */
+  private drawGlass(id: string, v: SimVisual | undefined) {
+    const sc = this.live.screens.get(id);
+    if (!sc) return;
+    const shown = v?.kind === "screen" ? v : null;
+    const key = shown ? `p${shown.version}:${shown.light}:${shown.width}x${shown.height}` : "dark";
+    if (key === sc.last) return;
+    sc.last = key;
+    const g = sc.canvas.getContext("2d");
+    if (!g) return;
+    const { width: w, height: h } = sc.canvas;
+    if (!shown) {
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, w, h);
+    } else {
+      // The ST7735R module's glass lies 160 across a memory 128 wide: a quarter turn.
+      const turned = (w > h) !== (shown.width > shown.height);
+      g.putImageData(new ImageData(screenRgba(shown, w, h, turned) as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+    }
+    sc.tex.needsUpdate = true;
+  }
+
   private drawScreen(id: string, lines: string[], columns = 16, rows = 4) {
     const sc = this.live.screens.get(id);
     if (!sc) return;
@@ -848,9 +879,10 @@ export class BenchStage {
         }
       });
     }
-    for (const id of this.live.screens.keys()) {
+    for (const [id, sc] of this.live.screens) {
       const v = visuals?.get(id);
-      if (v?.kind === "matrix") this.drawMatrix(id, matrixDots(v));
+      if (sc.glass) this.drawGlass(id, v);
+      else if (v?.kind === "matrix") this.drawMatrix(id, matrixDots(v));
       // An HDMI display (R201) shows the lines the code sent; its test picture is the diagram's badge only.
       else this.drawScreen(id, v?.kind === "oled" || v?.kind === "hdmi" ? v.lines : [], v?.kind === "oled" ? v.columns : undefined, v?.kind === "oled" ? v.rows : undefined);
     }

@@ -6,6 +6,7 @@
 
 import { addPixelsHelper } from "./pixels";
 import { pyserialModule } from "./serialPort";
+import { addScreenHelper } from "./screenHelper";
 import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
@@ -735,6 +736,7 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
     },
   });
   if (src.length > beforeDisplays) imports.add("import time");
+  addScreenHelper(board, natives, src, imports, { kind: "gpiozero", own: (bp) => objectFor(bp, ["output"]) });
 
   // A WS2812B strip: the Pi 5 can only clock it out of the SPI MOSI pin, GPIO10.
   addPixelsHelper(board, natives, src, { mosi: "10", where: "the SPI0 MOSI pin (GPIO10)", busLine: "SPI_BUS = 0  # SPI0: enable it with dtparam=spi=on in /boot/firmware/config.txt" });

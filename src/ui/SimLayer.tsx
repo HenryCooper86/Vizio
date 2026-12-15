@@ -1,6 +1,6 @@
 // The console's view of the diagram: one small badge above each simulated
 // part, drawn from its SimVisual (a servo horn at its angle, a spinning
-// wheel, a relay contact, OLED text, a LiDAR sweep, sonar rings, a pressed
+// wheel, a relay contact, OLED text, a colour screen's picture, a LiDAR sweep, sonar rings, a pressed
 // button cap, a tilted IMU bar). Screen only: Diagram renders it when the
 // console is open, exports never do. Pointer-events off, aria-hidden: the
 // console panel carries the same state in words.
@@ -10,6 +10,7 @@ import type { Design } from "../design/types";
 import { cellsText } from "../sim/devices/digitsMath";
 import { pixel } from "../sim/scene";
 import type { CameraFrame, SimVisual } from "../sim/types";
+import { BADGE_SAMPLES, screenBadge } from "../sim/screenPicture";
 import { partBox } from "./layout";
 import { LIGHT, type Palette } from "./palette";
 import { BEAT_S, glowColor, spinSeconds } from "./glow";
@@ -205,6 +206,17 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
             level > 0 ? <rect key={i} x={-50 + (i % v.cols) * 2} y={-30 + Math.floor(i / v.cols) * 2} width={2} height={2} fill="#161616" fillOpacity={level} /> : null,
           )}
           <text x={-50} y={29} fontSize={7} fontFamily={MONO} fill="#CFE8FF">{v.busy ? "BUSY" : "ready"}</text>
+        </g>
+      );
+    }
+    case "screen": {
+      // A colour screen's glass as its memory holds it (R198), sampled small and drawn at half size; dark while the backlight is off or the chip asleep.
+      const { url, w, h } = screenBadge(v);
+      const [dw, dh] = [w / 2, h / 2];
+      return (
+        <g data-sim-screen={`${v.width}x${v.height}`} data-sim-light={fmt(v.light * 100)} data-sim-version={v.version}>
+          <rect x={-dw / 2 - 2} y={-dh / 2 - 2} width={dw + 4} height={dh + 4} rx={v.round ? dw / 2 + 2 : 3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          {v.light > 0 && <image href={url} x={-dw / 2} y={-dh / 2} width={dw} height={dh} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />}
         </g>
       );
     }
@@ -536,6 +548,8 @@ const widthOf = (v: SimVisual): number => {
       return 104;
     case "epaper":
       return 112;
+    case "screen": // its picture, BADGE_SAMPLES / 2 on its longest side
+      return BADGE_SAMPLES / 2 + 10;
     case "pixels":
       return Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16);
     case "driver":
@@ -573,7 +587,8 @@ const widthOf = (v: SimVisual): number => {
   }
 };
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
-const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" || v.kind === "hdmi" ? 42 : v.kind === "digits" ? 42 : v.kind === "epaper" ? 74 : H);
+const heightOf = (v: SimVisual) =>
+  v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" || v.kind === "hdmi" ? 42 : v.kind === "digits" ? 42 : v.kind === "epaper" ? 74 : v.kind === "screen" ? BADGE_SAMPLES / 2 + 6 : H;
 
 /** How long a sonar's rings stay after its last ping: one beat, so a sensor read every few tenths ripples steadily instead of flickering. */
 export const PING_HOLD_MS = BEAT_S * 1000;
@@ -622,7 +637,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
             <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} fillOpacity={0.88} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
-            <g transform={v.kind === "oled" || v.kind === "hdmi" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" || v.kind === "digits" || v.kind === "epaper" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+            <g transform={v.kind === "oled" || v.kind === "hdmi" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" || v.kind === "digits" || v.kind === "epaper" || v.kind === "screen" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>
           </g>

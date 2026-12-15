@@ -72,6 +72,7 @@ function fakeBoard(d: Design, boardId: string): Fake {
     },
     serialInto: () => null,
     serialFrom: () => null,
+    spiOn: () => [],
     uartInto: () =>
       ({
         uart: {
