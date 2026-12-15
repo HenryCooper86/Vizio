@@ -305,8 +305,10 @@ describe("the files of a build", () => {
     let bytes = 0;
     for (const [path, body] of files) {
       bytes += Buffer.byteLength(body);
-      // A page a phone on a slow line still opens at once.
-      expect(Buffer.byteLength(body), path).toBeLessThan(80_000);
+      // A page a phone on a slow line still opens at once. An index is one link for each part on each board, so it
+      // grows with the catalog (80 KB in Chinese at R205's 826 pairs); it gets twice the room, and compresses well.
+      const index = path.endsWith("/index.html");
+      expect(Buffer.byteLength(body), path).toBeLessThan(index ? 160_000 : 80_000);
     }
     // The whole set is uploaded with every release: about 41 MB before R196's screens and HUD parts, which add
     // a page per board each. The per-page cap above is what a reader feels; this one only catches a runaway.
