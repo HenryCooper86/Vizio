@@ -8479,6 +8479,7 @@
           "required": true,
           "side": "left",
           "typicalMa": {
+            "estimate": true,
             "source": "https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT_Manual",
             "value": 0.00001
           }
@@ -14409,6 +14410,9 @@
           "id": "yp",
           "kind": "input",
           "label": "Y+",
+          "needs": [
+            "analog"
+          ],
           "side": "bottom"
         },
         {
@@ -14430,6 +14434,9 @@
           "id": "xm",
           "kind": "input",
           "label": "X-",
+          "needs": [
+            "analog"
+          ],
           "side": "bottom"
         },
         {
@@ -14659,6 +14666,9 @@
           "id": "yp",
           "kind": "input",
           "label": "Y+",
+          "needs": [
+            "analog"
+          ],
           "side": "bottom"
         },
         {
@@ -14680,6 +14690,9 @@
           "id": "xm",
           "kind": "input",
           "label": "X-",
+          "needs": [
+            "analog"
+          ],
           "side": "bottom"
         },
         {
@@ -16664,8 +16677,8 @@
             "value": 5.5
           },
           "minInVolts": {
-            "source": "https://cdn.shopify.com/s/files/1/1509/1638/files/8-Bit_7-Segment_LED_Display_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
-            "value": 3.3
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 4
           },
           "required": true,
           "side": "left",
@@ -16692,11 +16705,8 @@
             "followsPin": "vcc"
           },
           "minHigh": {
-            "ofLevel": {
-              "estimate": true,
-              "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
-              "value": 0.7
-            }
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 3.5
           },
           "required": true,
           "side": "left"
@@ -16710,11 +16720,8 @@
             "followsPin": "vcc"
           },
           "minHigh": {
-            "ofLevel": {
-              "estimate": true,
-              "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
-              "value": 0.7
-            }
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 3.5
           },
           "required": true,
           "side": "left"
@@ -16728,11 +16735,8 @@
             "followsPin": "vcc"
           },
           "minHigh": {
-            "ofLevel": {
-              "estimate": true,
-              "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
-              "value": 0.7
-            }
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 3.5
           },
           "required": true,
           "side": "left"
@@ -44542,8 +44546,8 @@
           "label": "3Vo",
           "maxCurrentMa": {
             "estimate": true,
-            "source": "https://www.diodes.com/assets/Datasheets/AP2112.pdf",
-            "value": 600
+            "source": "https://www.diodes.com/assets/Datasheets/AP2127.pdf",
+            "value": 300
           },
           "side": "left",
           "volts": {

@@ -12,8 +12,13 @@ const FAB_PRINT =
 // The rev G schematic: header JP2 pins 1-12, an AP2112 regulator, a 74HC4050 shifter, an APX803 reset.
 const SCHEMATIC =
   "https://cdn-learn.adafruit.com/assets/assets/000/079/157/medium800/adafruit_products_1-54in_IPS_Sch.png?1565202416";
-// Diodes Incorporated's AP2112 datasheet: "Output Current: 600mA (Min.)".
-const AP2112 = "https://www.diodes.com/assets/Datasheets/AP2112.pdf";
+// The board sold since November 2022 is the EYESPI revision ("As of November
+// 2022 - we've updated this TFT breakout with a EYESPI connector", PRODUCT):
+// its schematic in Adafruit's board repository has an AP2127K-3.3 where rev G
+// had the AP2112, and the same 12-pin header order.
+const BOARD_FILES = "https://github.com/adafruit/Adafruit-1.54-inch-240x240-TFT-PCB";
+// Diodes Incorporated's AP2127 datasheet, a 300 mA regulator.
+const AP2127 = "https://www.diodes.com/assets/Datasheets/AP2127.pdf";
 // Sitronix's ST7789VW specification, the controller.
 const DATASHEET = "https://cdn-learn.adafruit.com/assets/assets/000/082/882/original/ST7789VW_SPEC_V1.0.pdf";
 
@@ -21,13 +26,14 @@ const DATASHEET = "https://cdn-learn.adafruit.com/assets/assets/000/082/882/orig
 // 3-5VDC". The tighter, printed figure is used: 3.3 V to 5 V.
 const VIN_MIN: Figure = { value: 3.3, source: FAB_PRINT };
 const VIN_MAX: Figure = { value: 5, source: FAB_PRINT };
-// "3Vo": the AP2112's 3.3 V output (schematic). Estimate: the regulator's
-// "Output Current: 600mA (Min.)" (datasheet) is all it can give in total, and
+// "3Vo": the regulator's 3.3 V output (schematic). Estimate: the EYESPI
+// board's AP2127's 300 mA (datasheet) is all it can give in total (rev G's
+// AP2112 gave 600 mA; the board sold now has the smaller one, R202), and
 // the screen and its backlight take a share that no document gives, so the
 // pin's own limit is not documented. No input current is documented for the
 // board either, so Vin has no drawMa or typicalMa.
 const OUT_3V: Figure = { value: 3.3, source: PINOUTS };
-const OUT_3V_MAX: Figure = { value: 600, source: AP2112, estimate: true };
+const OUT_3V_MAX: Figure = { value: 300, source: AP2127, estimate: true };
 
 // "SCK - this is the SPI clock input pin. Use 3-5V logic level" (guide); the
 // product page: "a 3/5V level shifter". The shifter takes the logic level
@@ -56,7 +62,7 @@ export const st7789Tft240x240: PartDef = {
   priceUsd: 18,
   priceCny: estimatedCny(18, "1.54寸 TFT ST7789 240x240 IPS 彩屏模块"),
   buy: searchBuy("1.54寸 TFT ST7789 240x240 IPS 彩屏模块"),
-  sources: [PRODUCT, PINOUTS, FAB_PRINT, SCHEMATIC, AP2112, DATASHEET],
+  sources: [PRODUCT, PINOUTS, FAB_PRINT, SCHEMATIC, BOARD_FILES, AP2127, DATASHEET],
   // Header order as the rev G schematic's JP2 and the fab print list it:
   // Vin, 3Vo, GND, SCK, MISO, MOSI, TFTCS, RST, DC, SDCS, Lite, TE.
   pins: [

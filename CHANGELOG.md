@@ -31,6 +31,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Corrections from a review of the new parts against their makers' documents: the micro OLED kit takes its power on two leads, not a USB-C socket; the TP4056's input ground is joined to OUT−, and its USB input is optional; the ILI9341 breakout ships in its 8-bit mode, so IM1–IM3 must be wired to 3Vo or their jumpers closed (a new setting); the TM1637's lines are pulled up to its supply; the BNO085's reset takes 5 V; the ST7789's 3.3 V output gives 300 mA on the board sold now; the MAX7219 digits module needs 4 V; a TP4056 charges at 1 A, more than a 1200 mAh cell takes.
+- KiCad export: a board's tied 3V3 pins are no longer drawn as two joined power outputs.
 - Screens have their own library category, Displays: the SSD1306 OLED, the LCD 1602 and the MAX7219 matrix are there now, between Sensors and Power. They look and export as before.
 - The diagram's motion is calmer and only shows what is happening. A stopped motor's wires are drawn Off and a driven motor's current runs out and back; while the console runs, its live wires replace Show flow, and supply and ground stay still. Show flow draws sparse beads instead of dashes. Icons turn only while their motor or LiDAR runs. Everything keeps one tempo, holds still when zoomed far out or busy, and stops with reduced motion.
 

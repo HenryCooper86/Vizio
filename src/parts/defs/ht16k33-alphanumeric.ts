@@ -43,7 +43,7 @@ export const ht16k33Alphanumeric: PartDef = {
   name: "HT16K33 quad alphanumeric display (0.54\")",
   category: "Displays",
   description:
-    "Adafruit's 0.54\" Quad Alphanumeric Display with its I²C backpack (product 1911): four 14-segment red digits driven by an HT16K33, at address 0x70 (the A0, A1 and A2 jumpers add 1, 2 and 4, up to 0x77). Power VCC from 3 V to 5 V; SCL and SDA are level shifted for 3 to 5 V logic and have 10 kΩ pull-ups. It can be dimmed in 16 steps. The board's VHi pin (5 V for the displays alone, on the STEMMA QT version) is left out.",
+    "Adafruit's 0.54\" Quad Alphanumeric Display with its I²C backpack (product 1911): four 14-segment red digits driven by an HT16K33, at address 0x70 (the A0, A1 and A2 jumpers add 1, 2 and 4, up to 0x77). Power VCC from 3 V to 5 V; SCL and SDA are level shifted for 3 to 5 V logic and have 10 kΩ pull-ups. It can be dimmed in 16 steps. The board's VHi pin (5 V for the displays alone, on the STEMMA QT version) is left out. On the older board without STEMMA QT, wire its Vi2c pin to the board's logic level as well: Adafruit says both Vi2c and VCC must be connected. The 3 V minimum is Adafruit's figure for the board; the HT16K33 chip's own sheet gives 4.5 V to 5.5 V.",
   keywords: ["ht16k33", "alphanumeric", "14 segment", "fourteen segment", "quad alphanumeric", "adafruit", "backpack", "display", "led display", "text display", "i2c", "1911"],
   priceUsd: 15,
   priceCny: estimatedCny(15, "HT16K33 四位字母数字显示屏"),

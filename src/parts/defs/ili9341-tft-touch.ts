@@ -49,8 +49,8 @@ function input(id: string, label: string, side: PinDef["side"], extra: Partial<P
 // Y- on digital pins). They carry no logic level of their own and no figures,
 // and are not required. Not `contact`: that kind belongs to a switch, which
 // the panel is not.
-function touch(id: string, label: string): PinDef {
-  return { id, label, kind: "input", group: "touch", side: "bottom" };
+function touch(id: string, label: string, analog = false): PinDef {
+  return { id, label, kind: "input", group: "touch", side: "bottom", ...(analog ? { needs: ["analog" as const] } : {}) };
 }
 
 // Adafruit's SPI wiring page: "solder closed the three jumpers indicated IM1
@@ -154,10 +154,11 @@ export const ili9341TftTouch: PartDef = {
     input("rst", "RST", "right"),
     // "Lite … by default pulled high (backlight on)" (pinout page): optional.
     input("lite", "Lite", "right"),
-    touch("yp", "Y+"),
+    // "The X- and Y+ pins pretty much have to connect to those analog pins" (RESISTIVE).
+    touch("yp", "Y+", true),
     touch("xp", "X+"),
     touch("ym", "Y-"),
-    touch("xm", "X-"),
+    touch("xm", "X-", true),
     ...(s.spiJumpers
       ? [mode("im3", "IM3"), mode("im2", "IM2"), mode("im1", "IM1")]
       : [modeWired("im3", "IM3"), modeWired("im2", "IM2"), modeWired("im1", "IM1")]),

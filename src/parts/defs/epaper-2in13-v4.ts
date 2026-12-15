@@ -16,9 +16,11 @@ const VCC_MAX: Figure = { value: 5, source: WAVESHARE };
 // Estimate. Waveshare gives "Refresh power: 26.4 mW (typ.)" and no current:
 // 26.4 mW at 3.3 V is 8 mA, taken as the draw during a refresh.
 const VCC_DRAW: Figure = { value: 8, source: WAVESHARE, estimate: true };
-// "Standby current: < 0.01 uA" (Waveshare): between refreshes it draws next
-// to nothing, which is what the panel does nearly all of the time.
-const VCC_TYPICAL: Figure = { value: 0.00001, source: WAVESHARE };
+// Estimate. "Standby current: < 0.01 uA" (Waveshare) is the panel's bound
+// asleep; the HAT's regulator and level shifter draw a little more, which no
+// document gives. Between refreshes it draws next to nothing, which is what
+// the panel does nearly all of the time.
+const VCC_TYPICAL: Figure = { value: 0.00001, source: WAVESHARE, estimate: true };
 
 // "CS: Slave chip select signal, active at low level", "DC: write command
 // when the level is low; write data when the level is high", "DIN: Serial data

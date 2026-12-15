@@ -9,6 +9,9 @@ const WORLDSEMI = "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf";
 // Adafruit's NeoPixel Überguide: the current an LED takes, and the rings.
 const ADAFRUIT = "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels";
 const RINGS = "https://learn.adafruit.com/adafruit-neopixel-uberguide/neopixel-rings";
+// Adafruit's board files for the rings (rev C): the pads' silk, "Power 5V DC",
+// "Ground", "Data IN" and "Data out", and the LEDs, WS2812B or SK6812.
+const BOARD = "https://github.com/adafruit/Adafruit-NeoPixel-Ring";
 
 // "Power: 5VDC … 4-7V DC also works" (the product page). Worldsemi's own range
 // for the bare LED is 3.5 V to 5.3 V; the ring's maker states the ring's.
@@ -32,12 +35,12 @@ export const neopixelRing16: PartDef = {
   name: "NeoPixel ring (16 LEDs)",
   category: "Displays",
   description:
-    "Adafruit's NeoPixel Ring: sixteen WS2812-type RGB LEDs round a 44.5 mm circle, the helmet or badge light ring. The same wiring as a strip: +5V, GND and one data line into DIN (the maker's page gives no pad names, so these are Vizio's); DOUT passes the data on to a second ring. Each LED can take up to 60 mA at full white, so a ring can draw 960 mA. On 5 V its data input needs 3.5 V to read a high, so a 3.3 V board's signal goes through a level shifter.",
+    "Adafruit's NeoPixel Ring: sixteen RGB LEDs (WS2812B or SK6812, both read a high from 0.7 of their supply) round a 44.5 mm circle, the helmet or badge light ring. The same wiring as a strip: +5V, GND and one data line into DIN (the board prints Power 5V DC, Ground, Data IN and Data Out, with two pads each for power and ground); DOUT passes the data on to a second ring. Each LED can take up to 60 mA at full white, so a ring can draw 960 mA. On 5 V its data input needs 3.5 V to read a high, so a 3.3 V board's signal goes through a level shifter.",
   keywords: ["neopixel", "ring", "ws2812", "ws2812b", "16 led", "led ring", "rgb", "addressable", "helmet", "light ring", "pixel"],
   priceUsd: 9.95,
   priceCny: estimatedCny(9.95, "NeoPixel 圆环 16位 WS2812"),
   buy: searchBuy("NeoPixel 圆环 16位 WS2812"),
-  sources: [RING, WORLDSEMI, ADAFRUIT, RINGS],
+  sources: [RING, WORLDSEMI, ADAFRUIT, RINGS, BOARD],
   pins: [
     {
       id: "5v",

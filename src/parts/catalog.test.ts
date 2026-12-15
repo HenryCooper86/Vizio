@@ -3866,7 +3866,7 @@ describe("pinned figures", () => {
       "st7735r-tft-128x160 [] vcc.drawMa": "50e",
       "st7735r-tft-128x160 [] vcc.maxInVolts": "5",
       "st7735r-tft-128x160 [] vcc.minInVolts": "3",
-      "st7789-tft-240x240 [] 3v3.maxCurrentMa": "600e",
+      "st7789-tft-240x240 [] 3v3.maxCurrentMa": "300e",
       "st7789-tft-240x240 [] 3v3.volts": "3.3",
       "st7789-tft-240x240 [] miso.logic": "3.3",
       "st7789-tft-240x240 [] vin.maxInVolts": "5",
@@ -4208,7 +4208,7 @@ describe("pinned figures", () => {
       "ht16k33-alphanumeric [] vcc.minInVolts": "3",
       "max7219-digits [] vcc.drawMa": "330",
       "max7219-digits [] vcc.maxInVolts": "5.5",
-      "max7219-digits [] vcc.minInVolts": "3.3",
+      "max7219-digits [] vcc.minInVolts": "4",
       "tm1637-display [] vcc.drawMa": "80",
       "tm1637-display [] vcc.maxInVolts": "5.5",
       "tm1637-display [] vcc.minInVolts": "3.3",
@@ -5661,7 +5661,9 @@ describe("SPI colour screens (R198)", () => {
     for (const id of ids) {
       expect(getPart(id)!.category, id).toBe("Displays");
       for (const pin of pinsOf(id)) {
-        const want = pin.id in SPI_NEEDS ? [SPI_NEEDS[pin.id as keyof typeof SPI_NEEDS]] : undefined;
+        // The ILI9341's Y+ and X- touch pads are read as analog voltages (R202).
+        const touchAnalog = id === "ili9341-tft-touch" && (pin.id === "yp" || pin.id === "xm");
+        const want = pin.id in SPI_NEEDS ? [SPI_NEEDS[pin.id as keyof typeof SPI_NEEDS]] : touchAnalog ? ["analog"] : undefined;
         expect(pin.needs, `${id} ${pin.id}`).toEqual(want);
         if (SPI_IDS.includes(pin.id)) expect(pin.kind, `${id} ${pin.id}`).toBe(pin.id === "miso" ? "output" : "input");
       }
@@ -5687,7 +5689,7 @@ describe("SPI colour screens (R198)", () => {
     expect(pinOf("st7735r-tft-128x160", "lite").todoFix).toMatch(/Lite/);
   });
 
-  it("st7789 (Adafruit 3787 rev G): twelve pins, Vin 3.3-5 V from the silk, a 3.3 V output with an estimated budget, no current claimed on Vin", () => {
+  it("st7789 (Adafruit 3787, the EYESPI revision): twelve pins, Vin 3.3-5 V from the silk, a 3.3 V output with an estimated budget, no current claimed on Vin", () => {
     expect(shape("st7789-tft-240x240")).toEqual([
       ["vin", "Vin", "power-in"], ["3v3", "3Vo", "power-out"], ["gnd", "GND", "ground"], ["sck", "SCK", "input"], ["miso", "MISO", "output"], ["mosi", "MOSI", "input"],
       ["cs", "TFTCS", "input"], ["rst", "RST", "input"], ["dc", "DC", "input"], ["ccs", "SDCS", "input"], ["lite", "Lite", "input"], ["te", "TE", "output"],
@@ -5697,7 +5699,9 @@ describe("SPI colour screens (R198)", () => {
     expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa, vin.typicalMa]).toEqual([3.3, 5, undefined, undefined]);
     const out = pinOf("st7789-tft-240x240", "3v3");
     expect(out.volts?.value).toBe(3.3);
-    expect(fig(out.maxCurrentMa)).toEqual({ value: 600, estimate: true });
+    // The EYESPI board sold since November 2022 has an AP2127K-3.3 (300 mA), not rev G's AP2112 (R202).
+    expect(fig(out.maxCurrentMa)).toEqual({ value: 300, estimate: true });
+    expect(out.maxCurrentMa!.source).toBe("https://www.diodes.com/assets/Datasheets/AP2127.pdf");
     expect(out.drawsFrom).toEqual({ pins: ["vin"], converter: "linear" });
     expect(logicVolts(pinOf("st7789-tft-240x240", "miso"))).toBe(3.3);
     for (const id of ["sck", "mosi", "cs", "rst", "dc", "ccs", "lite"]) expect(follows(pinOf("st7789-tft-240x240", id)), id).toBe("vin");
@@ -5737,9 +5741,10 @@ describe("SPI colour screens (R198)", () => {
     const vin = pinOf("ili9341-tft-touch", "vin");
     expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa]).toEqual([3, 5, undefined]);
     expect(fig(pinOf("ili9341-tft-touch", "3v3").maxCurrentMa)).toEqual({ value: 150, estimate: true });
-    for (const id of ["yp", "xp", "ym", "xm"]) {
+    // Y+ and X- are read as analog voltages ("pretty much have to connect to those analog pins"), X+ and Y- are driven.
+    for (const [id, needs] of [["yp", ["analog"]], ["xp", undefined], ["ym", undefined], ["xm", ["analog"]]] as const) {
       const pin = pinOf("ili9341-tft-touch", id);
-      expect([pin.logic, pin.tolerant5V, pin.required, pin.needs, figures(pin)], id).toEqual([undefined, undefined, undefined, undefined, []]);
+      expect([pin.logic, pin.tolerant5V, pin.required, pin.needs, figures(pin)], id).toEqual([undefined, undefined, undefined, needs, []]);
     }
   });
 

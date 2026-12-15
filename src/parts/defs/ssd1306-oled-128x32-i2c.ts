@@ -42,7 +42,7 @@ export const ssd1306Oled128x32I2c: PartDef = {
   name: "SSD1306 OLED display (0.91 inch 128x32)",
   category: "Displays",
   description:
-    "Waveshare's 0.91 inch OLED module: 128x32 pixels, an SSD1306 controller and four pins, over I²C only, powered from 3.3 V or 5 V (it has its own 3.3 V regulator). The address is the SSD1306's 0x3C (0x3D when SA0 is high); Waveshare's pages do not print it. Its screen is half the height of the 0.96 inch module's, so a program must set the height to 32 (only half of the controller's 64 rows are used). Pins in Waveshare's order: VCC, GND, SDA, SCL; wire by the printed labels.",
+    "Waveshare's 0.91 inch OLED module: 128x32 pixels, an SSD1306 controller and four pins, over I²C only, powered from 3.3 V or 5 V (it has its own 3.3 V regulator). The address is the SSD1306's 0x3C (0x3D when SA0 is high); Waveshare's pages do not print it. Its screen is half the height of the 0.96 inch module's, so a program must set the height to 32 (only half of the controller's 64 rows are used). Pins as Waveshare's wiki lists them: VCC, GND, SDA, SCL (the connector itself runs VCC, SDA, SCL, GND); wire by the printed labels.",
   keywords: ["oled", "ssd1306", "display", "screen", "i2c", "0.91", "128x32", "waveshare", "hud", "heads-up", "glasses"],
   priceUsd: 4,
   priceCny: estimatedCny(4, "0.91寸 OLED显示屏模块 IIC 128x32 4针"),
