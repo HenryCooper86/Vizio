@@ -23,6 +23,7 @@ import { customPartSpec, libraryCustomParts, setLibraryCustomParts } from "./par
 import { CUSTOM_PARTS_KEY } from "./storage/customParts";
 import { defaultSettings } from "./parts/types";
 import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
+import { decodeChallenge } from "./challenges/link";
 import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ExamplesDialog } from "./ui/ExamplesDialog";
@@ -64,6 +65,8 @@ import { useFullscreen } from "./ui/useFullscreen";
 import { useStoredFlag } from "./ui/useStoredFlag";
 import { WarningsHiddenContext } from "./challenges/hiding";
 import { useChallenge } from "./challenges/useChallenge";
+import { SHARED_ID } from "./challenges/ids";
+import type { SharedChallenge } from "./challenges/memory";
 import { CHALLENGE_LEAD } from "./i18n/challengesLead";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
@@ -75,6 +78,7 @@ const Sim3DPanel = lazy(() => import("./sim3d/Sim3DPanel"));
 // "Find the fault": the list and the card load when a challenge is first opened or resumed.
 const ChallengesDialog = lazy(() => import("./challenges/ChallengesDialog"));
 const ChallengeCard = lazy(() => import("./challenges/ChallengeCard"));
+const ShareChallengeDialog = lazy(() => import("./challenges/ShareChallengeDialog"));
 // The Picture view (R182, R186), the design drawn and edited as its real parts: loaded on its first use.
 const PictureView = lazy(() => import("./picture/PictureView"));
 
@@ -230,7 +234,7 @@ export default function App({
     // A shared design waits for async decoding; show a blank read-only placeholder meanwhile.
     const design = fragment.kind === "design" ? newDesign(DEFAULT_DESIGN_NAME[lang]) : pickSaved(storeAll, lang);
     // The tutorial offer is decided here, before startup writes anything; this reads only.
-    const tour = fragment.kind === "design" ? null : readTutorial();
+    const tour = fragment.kind === "design" || fragment.kind === "challenge" ? null : readTutorial();
     const resume =
       !!tour && tour.running !== undefined && tour.running === design.id && TUTORIALS.some((t) => t.id === runningTutorial(tour));
     return { design, fragment, offer: !!tour && !resume && !tour.answer, resume };
@@ -248,6 +252,7 @@ export default function App({
   const [challengesOpen, setChallengesOpen] = useState(false);
   const [challengesLoaded, setChallengesLoaded] = useState(false);
   const [challengeFocus, setChallengeFocus] = useState(0);
+  const [shareChallengeOpen, setShareChallengeOpen] = useState(false);
   // The assistant panel mounts on first open and then stays for the session, hidden
   // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -381,10 +386,73 @@ export default function App({
     };
   }, [boot]);
 
+  // A teacher's challenge link: a fresh editable copy of its design, a run with the warnings hidden. The pieces
+  // that live below (the challenge state, openDesign) are reached through refs set further down.
+  const startSharedRef = useRef<(design: string, shared: SharedChallenge) => boolean>(() => false);
+  const abandonRef = useRef<(design: string) => void>(() => undefined);
+  const openDesignRef = useRef<(design: Design, discardPending?: boolean, rescue?: boolean) => LoadResult>(() => ({ ok: false, reason: "unsaved" }));
+  const openChallenge = useRef((payload: string) => {
+    const token = ++request.current;
+    decodeChallenge(payload).then(
+      (link) => {
+        if (token !== request.current) return;
+        setNotice(null);
+        const now = new Date().toISOString();
+        const copy: Design = { ...link.design, id: crypto.randomUUID(), name: link.title, createdAt: now, updatedAt: now };
+        const shared: SharedChallenge = { title: link.title, ...(link.hint ? { hint: link.hint } : {}), types: copy.parts.map((x) => x.type) };
+        const begin = (discard: boolean) => {
+          const saved = storeRef.current.saveDesign(copy);
+          if (!saved.ok) return setNotice({ kind: "error", text: saved.message, code: saved.code });
+          // The design is a challenge before it opens, so its first render already hides the warnings.
+          if (!startSharedRef.current(copy.id, shared)) {
+            storeRef.current.deleteDesign(copy.id);
+            return setNotice({ kind: "error", text: CHALLENGE_LEAD[langRef.current].noStorage });
+          }
+          const r = openDesignRef.current(copy, discard, !discard);
+          if (r.ok) return setChallengeFocus((n) => n + 1);
+          storeRef.current.deleteDesign(copy.id);
+          abandonRef.current(copy.id);
+          hashRef.current.clearHash();
+          setNotice({
+            kind: "error",
+            text: refusalMessage(r.reason),
+            code: refusalCode(r.reason),
+            action: {
+              label: OPEN_ANYWAY,
+              code: "open-anyway",
+              run: () => {
+                setNotice(null);
+                if (token === request.current) begin(true);
+              },
+            },
+          });
+        };
+        begin(false);
+      },
+      (e: unknown) => {
+        if (token !== request.current) return;
+        hashRef.current.clearHash();
+        setNotice({ kind: "error", ...describeError(e, { text: "This link can't be opened.", code: "link-unopenable" }) });
+      },
+    );
+  });
+  useEffect(() => {
+    if (boot.fragment.kind !== "challenge") return;
+    openChallenge.current(boot.fragment.payload);
+    return () => {
+      request.current++;
+    };
+  }, [boot]);
+
   useEffect(() => {
     const onHash = () => {
       const fragment = classifyFragment(hashRef.current.getHash());
       if (fragment.kind === "legacy") setNotice({ kind: "info", text: LEGACY_LINK_MESSAGE, code: "link-legacy" });
+      if (fragment.kind === "challenge") {
+        flushRef.current();
+        openChallenge.current(fragment.payload);
+        return;
+      }
       if (fragment.kind !== "design") return;
       flushRef.current();
       openShared.current(fragment.payload, false);
@@ -488,6 +556,12 @@ export default function App({
     () => (ch.hiding ? warnings.map((w) => ({ ...w, what: CHALLENGE_LEAD[lang].reasonHidden, why: "", fix: "" })) : warnings),
     [ch.hiding, warnings, lang],
   );
+  startSharedRef.current = ch.startShared;
+  abandonRef.current = ch.abandon;
+  openDesignRef.current = openDesign;
+  // "Share as a challenge" is offered for a design with something wrong in it (the fault), that is the maker's
+  // own to edit and is not itself a challenge being run.
+  const canShareChallenge = !d.readOnly && !ch.run && !ch.solved && warnings.length > 0;
   const openChallenges = () => {
     cancelPending();
     setChallengesLoaded(true);
@@ -872,6 +946,7 @@ export default function App({
         }}
         onOpenExport={cancelPending}
         onShare={() => void share()}
+        onShareChallenge={canShareChallenge ? () => setShareChallengeOpen(true) : undefined}
         onTutorial={() => {
           cancelPending();
           tour.refreshDone();
@@ -1090,12 +1165,17 @@ export default function App({
           />
         </Suspense>
       )}
+      {shareChallengeOpen && (
+        <Suspense fallback={null}>
+          <ShareChallengeDialog open design={d.design} onClose={() => setShareChallengeOpen(false)} />
+        </Suspense>
+      )}
       {challengesLoaded && (
         <Suspense fallback={null}>
           <ChallengesDialog
             store={storeAll}
             open={challengesOpen}
-            current={ch.run?.id ?? null}
+            current={ch.run && ch.run.id !== SHARED_ID ? ch.run.id : null}
             done={ch.done}
             onStart={(design, id) => {
               const ok = ch.start(design, id);

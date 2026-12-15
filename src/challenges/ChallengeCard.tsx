@@ -17,7 +17,7 @@ import { getPart } from "../parts/catalog";
 import { boxOf, DOCK_AT, placeInCorner, type Box } from "../ui/tourTargets";
 import { challengeDef } from "./defs";
 import { hintWarning, judge, missingTypes, type Verdict } from "./engine";
-import { CHALLENGE_IDS } from "./ids";
+import { CHALLENGE_IDS, SHARED_ID, type ChallengeId } from "./ids";
 import type { ChallengeRun } from "./memory";
 import type { SolvedRun } from "./useChallenge";
 import "./challenges.css";
@@ -54,8 +54,9 @@ export default function ChallengeCard(p: Props) {
   const ref = useRef<HTMLElement>(null);
   const active = p.run ?? p.solved;
   const id = active?.id ?? null;
-  const def = id ? challengeDef(id) : null;
-  const startTypes = useMemo(() => (def ? def.build("en").parts.map((x) => x.type) : []), [def]);
+  const shared = active?.shared ?? null;
+  const def = id && id !== SHARED_ID ? challengeDef(id) : null;
+  const startTypes = useMemo(() => (shared ? shared.types : def ? def.build("en").parts.map((x) => x.type) : []), [def, shared]);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [folded, setFolded] = useState(false);
 
@@ -101,11 +102,17 @@ export default function ChallengeCard(p: Props) {
     );
   });
 
-  if (!active || !def || !id) return null;
-  const text = names.challenges[id];
+  if (!active || !id || (!def && !shared)) return null;
+  const title = shared ? shared.title : names.challenges[id as ChallengeId].title;
   const hints = p.run?.hints ?? p.solved?.hints ?? 0;
-  const number = CHALLENGE_IDS.indexOf(id) + 1;
-  const shown = hintWarning(p.warnings, def.rule);
+  const last = shared ? 3 : 2;
+  const shown = shared ? (p.warnings[0] ?? null) : hintWarning(p.warnings, def!.rule);
+  // A teacher's challenge: the author's hint (else the check's name), then the part, then the warning.
+  const firstRule = p.warnings[0]?.rule;
+  const partNames = (p.warnings[0]?.parts ?? []).flatMap((pid) => {
+    const x = p.design.parts.find((q) => q.id === pid);
+    return x ? [x.name] : [];
+  });
   const compact = place.docked;
   const open = !compact || !folded;
 
@@ -137,10 +144,10 @@ export default function ChallengeCard(p: Props) {
       role="region"
       aria-label={t.region}
       tabIndex={-1}
-      data-challenge-card={id}
+      data-challenge-card={shared ? "shared" : id}
     >
       <div className="challenge-head">
-        <p className="challenge-step">{t.step(number, CHALLENGE_IDS.length)}</p>
+        <p className="challenge-step">{shared ? t.shared : t.step(CHALLENGE_IDS.indexOf(id as ChallengeId) + 1, CHALLENGE_IDS.length)}</p>
         {compact && (
           <button
             type="button"
@@ -158,7 +165,7 @@ export default function ChallengeCard(p: Props) {
           </button>
         )}
       </div>
-      <h2 className="challenge-title">{text.title}</h2>
+      <h2 className="challenge-title">{title}</h2>
       {open && p.solved && (
         <>
           <p className="challenge-solved" role="status">
@@ -177,10 +184,14 @@ export default function ChallengeCard(p: Props) {
       )}
       {open && p.run && (
         <>
-          <p className="challenge-brief">{text.brief}</p>
+          {!shared && <p className="challenge-brief">{names.challenges[id as ChallengeId].brief}</p>}
           <p className="challenge-fault">{t.fault}</p>
-          {hints >= 1 && <p className="challenge-hint">{t.checkIs(names.checks[def.rule])}</p>}
-          {hints >= 2 && (
+          {hints >= 1 && !shared && <p className="challenge-hint">{t.checkIs(names.checks[def!.rule])}</p>}
+          {hints >= 1 && shared && (
+            <p className="challenge-hint">{shared.hint ? t.authorHint(shared.hint) : firstRule ? t.checkIs(names.checks[firstRule]) : ""}</p>
+          )}
+          {hints >= 2 && shared && <p className="challenge-hint">{partNames.length > 0 ? t.partsAre(partNames) : t.partsNone}</p>}
+          {hints >= last && (
             <div className="challenge-warning">
               <p className="challenge-hint">{t.warningIs}</p>
               {shown ? (
@@ -206,9 +217,9 @@ export default function ChallengeCard(p: Props) {
             <button type="button" className="icon-btn primary" data-challenge-check="" onClick={check}>
               {t.check}
             </button>
-            {hints < 2 && (
+            {hints < last && (
               <button type="button" className="icon-btn" data-challenge-hint="" onClick={p.onHint}>
-                {hints === 0 ? t.hintOne : t.hintTwo}
+                {hints === 0 ? t.hintOne : hints === last - 1 ? t.hintTwo : t.hintMore}
               </button>
             )}
             <button type="button" className="tutorial-skip" onClick={p.onStop}>

@@ -4,21 +4,24 @@
 // be right on the very first render of a design that is a challenge.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ChallengeId } from "./ids";
+import type { ChallengeId, SHARED_ID } from "./ids";
 import {
   finishRun,
+  hintsToShow,
   readChallenges,
   runOf,
   startRun,
+  startSharedRun,
   stopRun,
   takeHint,
   writeChallenges,
   type ChallengeMemory,
   type ChallengeRun,
   type Hints,
+  type SharedChallenge,
 } from "./memory";
 
-export type SolvedRun = { design: string; id: ChallengeId; hints: Hints };
+export type SolvedRun = { design: string; id: ChallengeId | typeof SHARED_ID; hints: Hints; shared?: SharedChallenge };
 
 export type ChallengeState = {
   /** The challenge this design is, with its hints; null for any other design. */
@@ -34,6 +37,8 @@ export type ChallengeState = {
    * render hides. False when this browser would not keep it: then it is no run.
    */
   start(design: string, id: ChallengeId): boolean;
+  /** The same for a challenge from a teacher's link. */
+  startShared(design: string, shared: SharedChallenge): boolean;
   /** Undoes `start` when the design could not be opened. */
   abandon(design: string): void;
   hint(): void;
@@ -69,16 +74,17 @@ export function useChallenge(designId: string, readOnly: boolean): ChallengeStat
   const run = readOnly ? null : runOf(mem, designId);
   return {
     run,
-    hiding: !!run && run.hints < 2,
+    hiding: !!run && run.hints < hintsToShow(run),
     solved,
     done: mem.done,
     start: (design, id) => change(startRun(readChallenges(), design, id)),
+    startShared: (design, shared) => change(startSharedRun(readChallenges(), design, shared)),
     abandon: (design) => change(stopRun(readChallenges(), design)),
     hint: () => change(takeHint(readChallenges(), designId)),
     solve: () => {
       const r = runOf(readChallenges(), designId);
       if (!r) return;
-      setSolved({ design: designId, id: r.id, hints: r.hints });
+      setSolved({ design: designId, id: r.id, hints: r.hints, shared: r.shared } as SolvedRun);
       change(finishRun(readChallenges(), designId));
     },
     stop: () => change(stopRun(readChallenges(), designId)),
