@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { readyParts } from "../checks/ready";
+import { planConnection } from "../connect/plan";
 import { builder } from "../checks/testing";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
@@ -59,6 +60,8 @@ function unoRig(type: ScreenType = "st7789-tft-240x240"): Rig {
   b.wire([s, "dc"], [uno, "d9"]);
   b.wire([s, "rst"], [uno, "d8"]);
   if (type === "st7735r-tft-128x160") b.wire([s, "lite"], [uno, "d7"]);
+  // The ILI9341 breakout ships in its 8-bit mode: IM1-IM3 to its own 3Vo for SPI (R202).
+  if (type === "ili9341-tft-touch") for (const im of ["im1", "im2", "im3"]) b.wire([s, im], [s, "3v3"]);
   return { design: b.design, board: uno, screen: s };
 }
 
@@ -196,6 +199,8 @@ describe.each([
     b.wire([s, "dc"], [board, "pin22"]);
     b.wire([s, "rst"], [board, "pin18"]);
     if (type === "st7735r-tft-128x160") b.wire([s, "lite"], [board, "pin16"]);
+    // The ILI9341 breakout ships in its 8-bit mode: IM1-IM3 to its own 3Vo for SPI (R202).
+    if (type === "ili9341-tft-touch") for (const im of ["im1", "im2", "im3"]) b.wire([s, im], [s, "3v3"]);
     return { design: b.design, board, screen: s };
   }
 
@@ -251,5 +256,69 @@ describe("the console plays the starter program on a screen by itself (autoplay)
     expect(shell.code).toContain("screen_spi.open(0, 0)");
     expect(shell.code).not.toContain("screen_cs");
     expect(shell.code).not.toMatch(/tftcs\.value/);
+  });
+});
+
+describe("the ILI9341 breakout's interface pins (R202)", () => {
+  /** An ESP32 with the screen on its SPI pins; `im` says what IM1-IM3 do. */
+  function esp(im: "none" | "3vo" | "joined" | "jumpers") {
+    const b = builder();
+    const board = b.add("esp32-devkitc");
+    const s = b.add("ili9341-tft-touch", im === "jumpers" ? { spiJumpers: true } : {});
+    b.wire([s, "vin"], [board, "3v3"]);
+    b.wire([s, "gnd"], [board, "gnd1"]);
+    b.wire([s, "sck"], [board, "gpio18"]);
+    b.wire([s, "mosi"], [board, "gpio23"]);
+    b.wire([s, "cs"], [board, "gpio5"]);
+    b.wire([s, "dc"], [board, "gpio17"]);
+    if (im === "3vo") for (const p of ["im1", "im2", "im3"]) b.wire([s, p], [s, "3v3"]);
+    if (im === "joined") {
+      b.wire([s, "im1"], [s, "im2"]);
+      b.wire([s, "im2"], [s, "im3"]);
+    }
+    const w = runChecks(b.design);
+    return { rules: w.map((x) => x.rule), ready: readyParts(b.design, w).has(s), fix: w.map((x) => x.fix) };
+  }
+
+  it("as shipped (8-bit mode) is unfinished, and not simulated, until IM1-IM3 are high", () => {
+    const r = esp("none");
+    expect(r.rules).toEqual(["unfinished"]);
+    expect(r.ready).toBe(false);
+    expect(r.fix[0]).toContain("Close the IM1, IM2 and IM3 jumpers on the back (never IM0)");
+  });
+
+  it("is ready with IM1-IM3 on its own 3Vo, as Adafruit wires them, or with the jumpers closed", () => {
+    expect(esp("3vo")).toMatchObject({ rules: [], ready: true });
+    expect(esp("jumpers")).toMatchObject({ rules: [], ready: true });
+  });
+
+  it("stays unfinished with IM1-IM3 only joined to each other: the board's pull-downs hold them low", () => {
+    expect(esp("joined").rules).toEqual(["unfinished"]);
+  });
+
+  it("warns about 5 V on IM1-IM3, which go straight to the controller", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const s = b.add("ili9341-tft-touch");
+    b.wire([s, "vin"], [uno, "5v"]);
+    b.wire([s, "gnd"], [uno, "gnd1"]);
+    for (const p of ["im1", "im2", "im3"]) b.wire([s, p], [uno, "5v"]);
+    expect(runChecks(b.design).map((w) => w.rule)).toContain("power-wrong-place");
+  });
+});
+
+describe("Connect it for me and the ILI9341's IM1-IM3 (R202)", () => {
+  it("wires them to the screen's own 3Vo, not to board pins", () => {
+    for (const type of ["arduino-uno-r3", "esp32-devkitc", "pi-pico-2", "raspberry-pi-5"]) {
+      const b = builder();
+      b.add(type);
+      const s = b.add("ili9341-tft-touch");
+      const plan = planConnection(b.design, s);
+      expect(plan.ok, type).toBe(true);
+      if (!plan.ok) continue;
+      const im = plan.wires.filter((w) => /^im/.test(w.from.pin)).map((w) => [w.from.pin, w.to.part === s ? w.to.pin : "board"]);
+      expect(im, type).toEqual([["im3", "3v3"], ["im2", "3v3"], ["im1", "3v3"]]);
+      expect(plan.complete, type).toBe(true);
+    }
   });
 });

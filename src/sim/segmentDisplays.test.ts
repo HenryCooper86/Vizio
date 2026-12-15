@@ -98,6 +98,28 @@ describe("the four displays in the checks and the console", () => {
   });
 });
 
+describe("the TM1637's pull-ups (R202)", () => {
+  /** The module's VCC on `supply`, its DIO and CLK on two of an ESP32's pins. */
+  function tm(supply: "5v" | "3v3") {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const t = b.add("tm1637-display");
+    b.wire([esp, supply], [t, "vcc"]);
+    b.wire([esp, "gnd1"], [t, "gnd"]);
+    b.wire([esp, "gpio18"], [t, "dio"]);
+    b.wire([esp, "gpio19"], [t, "clk"]);
+    return runChecks(b.design).map((w) => w.rule);
+  }
+
+  it("on 5 V holds a 3.3 V board's pins at 5 V through its 10 kΩ pull-ups, a problem on both lines", () => {
+    expect(tm("5v")).toEqual(["voltage-mismatch", "voltage-mismatch"]);
+  });
+
+  it("on the board's 3.3 V is fine", () => {
+    expect(tm("3v3")).toEqual([]);
+  });
+});
+
 describe("the Serial Monitor", () => {
   it("tm1637, digits and alpha put text on the displays", () => {
     const r = rig();

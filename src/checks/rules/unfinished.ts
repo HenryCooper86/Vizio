@@ -65,11 +65,12 @@ const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
  * its own part's pins, or other parts' inputs (a DRV8825's RST joined to its
  * SLP and to nothing else). What is on the far end isn't judged further: a
  * board pin, an output or a supply all count, and the other rules speak for
- * the ones that are wrong there.
+ * the ones that are wrong there. The part's own power output counts too (the
+ * ILI9341 breakout's IM1–IM3 on its 3Vo, as Adafruit's guide wires them; R202).
  */
 function undriven(ctx: RuleContext, partId: string, pinId: string): boolean {
   const net = ctx.nets.find((n) => n.pins.some((q) => q.ref.part === partId && q.ref.pin === pinId));
-  return !net || !net.pins.some((q) => q.ref.part !== partId && q.def.kind !== "input");
+  return !net || !net.pins.some((q) => (q.ref.part !== partId && q.def.kind !== "input") || q.def.kind === "power-out");
 }
 
 /**

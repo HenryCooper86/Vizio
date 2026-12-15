@@ -296,7 +296,8 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
               // With only the two parts the columns say whose pin it is; with more, each pin says so itself.
               const named = (ref: PinRef) => `${d.parts.find((p) => p.id === ref.part)?.name ?? ""} · ${pinText(d, ref, lang)}`;
               const from = extra.length ? named(w.from) : pinText(d, w.from, lang);
-              const to = extra.length ? named(w.to) : pinText(d, w.to, lang);
+              // A wire that stays on the part (the ILI9341's IM1-IM3 to its own 3Vo) is not the board's pin: it says whose it is.
+              const to = extra.length || w.to.part === w.from.part ? named(w.to) : pinText(d, w.to, lang);
               return h("tr", { key: w.id }, h("td", null, from), h("td", null, to), h("td", null, w.bridge ? `${t.table.type.ground} (${t.table.bridgeNote})` : t.table.type[wireType(d, wire)]));
             }),
           ),

@@ -1,4 +1,4 @@
-import type { Figure, PartDef, PinDef } from "../types";
+import type { Figure, PartDef, PinDef, SettingDef, SettingValues } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
 
 // Adafruit's product page for the 2.8" TFT with resistive touchscreen and microSD (product 1770).
@@ -53,30 +53,68 @@ function touch(id: string, label: string): PinDef {
   return { id, label, kind: "input", group: "touch", side: "bottom" };
 }
 
-// IM0-IM3 pick the controller's interface (the board's jumpers fix them to
-// SPI); not for wiring.
+// Adafruit's SPI wiring page: "solder closed the three jumpers indicated IM1
+// IM2 and IM3 (do not solder closed IM0!)", or, with no soldering, "wire the
+// breakout pins to the 3vo pin … don't tie them to 5V".
+const SPI_WIRING =
+  "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/spi-wiring-and-test";
+
+// IM0-IM3 pick the controller's interface. The board file pulls all four to
+// GND through 10 kΩ (R8-R11), which is the 8-bit interface: the board ships
+// that way, and SPI needs IM1, IM2 and IM3 high. Each has an open jumper (SJ1-
+// SJ4) to 3.3 V. With the jumpers closed (the setting), IM1-IM3 are fixed and
+// not for wiring. With them open, IM1-IM3 must be wired to 3Vo (or another
+// 3.3 V supply): they go straight to the controller, so not 5 V, and a wire
+// that reaches only other inputs leaves them low (`heldLow`). IM0 stays low
+// either way, so it is never wired (R202).
+const IM_HIGH = { maxVolts: { value: 3.3, source: SPI_WIRING } satisfies Figure };
+const IM_FIX = "Close the IM1, IM2 and IM3 jumpers on the back (never IM0) and say so in this part's settings, or wire {pins} to 3Vo.";
 function mode(id: string, label: string): PinDef {
   return { id, label, kind: "reserved", group: "mode", side: "right" };
 }
+function modeWired(id: string, label: string): PinDef {
+  return {
+    id,
+    label,
+    kind: "input",
+    group: "mode",
+    side: "right",
+    logic: { value: 3.3, source: BOARD },
+    tolerant5V: false,
+    required: true,
+    heldLow: true,
+    tieHigh: IM_HIGH,
+    todoFix: IM_FIX,
+  };
+}
+
+const JUMPERS: SettingDef = {
+  id: "spiJumpers",
+  label: "IM1–IM3 jumpers closed",
+  type: "boolean",
+  default: false,
+  help: "The board ships set for its 8-bit interface. Turn on once you've soldered the IM1, IM2 and IM3 jumpers closed for SPI; leave off to wire those three pins to 3Vo instead.",
+};
 
 export const ili9341TftTouch: PartDef = {
   id: "ili9341-tft-touch",
   name: 'ILI9341 colour TFT 2.8" with touch (240x320)',
   category: "Displays",
   description:
-    "Adafruit's 2.8\" colour TFT (ILI9341, 240x320 pixels) with a resistive touchscreen and microSD socket, used in SPI mode on the 20-pin header (JP2): GND, Vin, 3Vo, CLK, MISO, MOSI, CS, D/C, RST, Lite, Y+, X+, Y-, X-, IM3-IM0, CCS, CD. CLK and MOSI go to the board's SPI pins; CS and D/C go to any pins that can send signals. Power Vin from 3-5 V: the board has a 3.3 V regulator (3Vo) and level shifters, so 3.3 V and 5 V boards drive it directly. RST needs no wire (the board resets itself), and the backlight (Lite) is on by default: pull it low to turn it off, or drive it with PWM to dim it. MISO, CCS and CD are for the microSD card; IM0-IM3 fix the interface and are left alone. The touch pads Y+, X+, Y- and X- are the bare 4-wire resistive panel with no controller: two of them (Y+ and X-) go to analog inputs and the other two (X+ and Y-) to digital pins, as in Adafruit's wiring table. Vizio's simulator does not model touches. The 8-bit header on the other edge is not part of this part.",
+    "Adafruit's 2.8\" colour TFT (ILI9341, 240x320 pixels) with a resistive touchscreen and microSD socket, used in SPI mode on the 20-pin header (JP2): GND, Vin, 3Vo, CLK, MISO, MOSI, CS, D/C, RST, Lite, Y+, X+, Y-, X-, IM3-IM0, CCS, CD. CLK and MOSI go to the board's SPI pins; CS and D/C go to any pins that can send signals. Power Vin from 3-5 V: the board has a 3.3 V regulator (3Vo) and level shifters, so 3.3 V and 5 V boards drive it directly. RST needs no wire (the board resets itself), and the backlight (Lite) is on by default: pull it low to turn it off, or drive it with PWM to dim it. MISO, CCS and CD are for the microSD card. The board ships set for its 8-bit interface: for SPI, solder the IM1, IM2 and IM3 jumpers closed (never IM0), or wire those three pins to 3Vo (never to 5 V); IM0 is left alone. The touch pads Y+, X+, Y- and X- are the bare 4-wire resistive panel with no controller: two of them (Y+ and X-) go to analog inputs and the other two (X+ and Y-) to digital pins, as in Adafruit's wiring table. Vizio's simulator does not model touches. The 8-bit header on the other edge is not part of this part.",
   keywords: ["ili9341", "tft", "2.8 inch", "touchscreen", "touch", "resistive", "240x320", "colour display", "color display", "lcd", "screen", "spi", "adafruit 1770"],
   // $29.95 on Adafruit's product page, read 2026-12-15.
   priceUsd: 30,
   priceCny: estimatedCny(30, "2.8寸 TFT 触摸屏 ILI9341 SPI 模块"),
   buy: searchBuy("2.8寸 TFT 触摸屏 ILI9341 SPI 模块"),
-  sources: [PRODUCT, PINOUTS, RESISTIVE, BOARD, MIC5225, DATASHEET],
+  sources: [PRODUCT, PINOUTS, SPI_WIRING, RESISTIVE, BOARD, MIC5225, DATASHEET],
+  settings: [JUMPERS],
   // JP2 (the SPI side), as the Eagle board file numbers it: 1 GND, 2 Vin,
   // 3 3Vo, 4 CLK, 5 MISO, 6 MOSI, 7 CS, 8 D/C, 9 RST, 10 Lite, 11 Y+, 12 X+,
   // 13 Y-, 14 X-, 15 IM3, 16 IM2, 17 IM1, 18 IM0, 19 CCS, 20 CD. The second
   // 20-pin header on the far edge is the 8-bit interface: left out, SPI mode
   // only.
-  pins: [
+  pins: (s: SettingValues) => [
     {
       id: "gnd",
       label: "GND",
@@ -120,9 +158,9 @@ export const ili9341TftTouch: PartDef = {
     touch("xp", "X+"),
     touch("ym", "Y-"),
     touch("xm", "X-"),
-    mode("im3", "IM3"),
-    mode("im2", "IM2"),
-    mode("im1", "IM1"),
+    ...(s.spiJumpers
+      ? [mode("im3", "IM3"), mode("im2", "IM2"), mode("im1", "IM1")]
+      : [modeWired("im3", "IM3"), modeWired("im2", "IM2"), modeWired("im1", "IM1")]),
     mode("im0", "IM0"),
     input("ccs", "CCS", "right"),
     // CD: the microSD socket's card-detect switch, an output; no level given.

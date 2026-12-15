@@ -6,6 +6,9 @@ import { estimatedCny, searchBuy } from "../shops";
 const SEEED = "https://wiki.seeedstudio.com/Grove-4-Digit_Display/";
 // Titan Micro's TM1637 data sheet (V2.4): the chip's protocol and input levels.
 const TM = "https://akizukidenshi.com/goodsaffix/TM1637_V2.4_EN.PDF";
+// Seeed's Eagle files for the Grove 4-Digit Display v1.0: its schematic has
+// R1 and R2 (10 kΩ) from CLK and DIO to VCC.
+const SCHEMATIC = "https://files.seeedstudio.com/wiki/Grove_4_Digit_Display/resource/Grove%20-%204-Digit%20Display%20V1.0%20eagle%20files.zip";
 
 // "Supply voltage: 3.3 V min, 5.0 V typical, 5.5 V max (VDC)" and "Grove
 // compatible interface (3.3V/5V)" (Seeed).
@@ -21,7 +24,10 @@ const MIN_HIGH: Figure = { value: 0.7, source: TM };
 // "We can connect DIO and CLK to any digital pin. It is not I2C protocol."
 // (Seeed). DIO is also an output for the chip's ACK ("an answering signal ACK
 // is generated inside the chip to lower the DIO pin", data sheet), but it
-// only ever pulls low, so it is an input like CLK.
+// only ever pulls low, so it is an input like CLK. Both lines have a 10 kΩ
+// pull-up to VCC on the module (SCHEMATIC), so they sit at VCC's level and a
+// board's pin on them sees it (`pullUp`, R202): a 5 V module on a 3.3 V board
+// holds the board's pins at 5 V.
 function input(id: string, label: string): PinDef {
   return {
     id,
@@ -32,6 +38,7 @@ function input(id: string, label: string): PinDef {
     logic: { followsPin: "vcc" },
     minHigh: { ofLevel: MIN_HIGH },
     required: true,
+    pullUp: true,
   };
 }
 
@@ -45,7 +52,7 @@ export const tm1637Display: PartDef = {
   priceUsd: 4.5,
   priceCny: estimatedCny(4.5, "TM1637 四位数码管模块"),
   buy: searchBuy("TM1637 四位数码管模块"),
-  sources: [SEEED, TM],
+  sources: [SEEED, TM, SCHEMATIC],
   // The order the wiki lists them: GND, VCC, DIO, CLK.
   pins: [
     { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left", required: true },

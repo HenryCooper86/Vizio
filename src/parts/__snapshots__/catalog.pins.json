@@ -14271,7 +14271,257 @@
   },
   "ili9341-tft-touch": {
     "pins": {
-      "(no settings)": [
+      "spiJumpers=false": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "Vin",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3v3",
+          "kind": "power-out",
+          "label": "3Vo",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/1770",
+            "value": 150
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/pinouts",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "needs": [
+            "spi-miso"
+          ],
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "D/C",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "lite",
+          "kind": "input",
+          "label": "Lite",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "touch",
+          "id": "yp",
+          "kind": "input",
+          "label": "Y+",
+          "side": "bottom"
+        },
+        {
+          "group": "touch",
+          "id": "xp",
+          "kind": "input",
+          "label": "X+",
+          "side": "bottom"
+        },
+        {
+          "group": "touch",
+          "id": "ym",
+          "kind": "input",
+          "label": "Y-",
+          "side": "bottom"
+        },
+        {
+          "group": "touch",
+          "id": "xm",
+          "kind": "input",
+          "label": "X-",
+          "side": "bottom"
+        },
+        {
+          "group": "mode",
+          "heldLow": true,
+          "id": "im3",
+          "kind": "input",
+          "label": "IM3",
+          "logic": {
+            "source": "https://github.com/adafruit/2.8-TFT-Breakout-PCB",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "tieHigh": {
+            "maxVolts": {
+              "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/spi-wiring-and-test",
+              "value": 3.3
+            }
+          },
+          "todoFix": "Close the IM1, IM2 and IM3 jumpers on the back (never IM0) and say so in this part's settings, or wire {pins} to 3Vo.",
+          "tolerant5V": false
+        },
+        {
+          "group": "mode",
+          "heldLow": true,
+          "id": "im2",
+          "kind": "input",
+          "label": "IM2",
+          "logic": {
+            "source": "https://github.com/adafruit/2.8-TFT-Breakout-PCB",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "tieHigh": {
+            "maxVolts": {
+              "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/spi-wiring-and-test",
+              "value": 3.3
+            }
+          },
+          "todoFix": "Close the IM1, IM2 and IM3 jumpers on the back (never IM0) and say so in this part's settings, or wire {pins} to 3Vo.",
+          "tolerant5V": false
+        },
+        {
+          "group": "mode",
+          "heldLow": true,
+          "id": "im1",
+          "kind": "input",
+          "label": "IM1",
+          "logic": {
+            "source": "https://github.com/adafruit/2.8-TFT-Breakout-PCB",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "tieHigh": {
+            "maxVolts": {
+              "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/spi-wiring-and-test",
+              "value": 3.3
+            }
+          },
+          "todoFix": "Close the IM1, IM2 and IM3 jumpers on the back (never IM0) and say so in this part's settings, or wire {pins} to 3Vo.",
+          "tolerant5V": false
+        },
+        {
+          "group": "mode",
+          "id": "im0",
+          "kind": "reserved",
+          "label": "IM0",
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "ccs",
+          "kind": "input",
+          "label": "CCS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cd",
+          "kind": "output",
+          "label": "CD",
+          "side": "right"
+        }
+      ],
+      "spiJumpers=true": [
         {
           "group": "header",
           "id": "gnd",
@@ -44991,6 +45241,7 @@
               "value": 0.7
             }
           },
+          "pullUp": true,
           "required": true,
           "side": "left"
         },
@@ -45008,6 +45259,7 @@
               "value": 0.7
             }
           },
+          "pullUp": true,
           "required": true,
           "side": "left"
         }

@@ -165,6 +165,8 @@ describe("the Pico starter programs on real MicroPython", () => {
     b.wire([screen, "dc"], [pico, "pin26"]); // GP20
     b.wire([screen, "rst"], [pico, "pin27"]); // GP21
     if (type === "st7735r-tft-128x160") b.wire([screen, "lite"], [pico, "pin29"]); // GP22
+    // The ILI9341 breakout ships in its 8-bit mode: IM1-IM3 to its own 3Vo for SPI (R202).
+    if (type === "ili9341-tft-touch") for (const im of ["im1", "im2", "im3"]) b.wire([screen, im], [screen, "3v3"]);
     expect(runChecks(b.design).map((w) => w.what)).toEqual([]);
     const { out, err, sim } = await play(b.design, pico);
     expect(err).toBe("");

@@ -3248,10 +3248,17 @@ describe("pinned figures", () => {
       "gc9a01-tft-round [] vcc.drawMa": "31.2e",
       "gc9a01-tft-round [] vcc.maxInVolts": "5",
       "gc9a01-tft-round [] vcc.minInVolts": "3.3",
-      "ili9341-tft-touch [] 3v3.maxCurrentMa": "150e",
-      "ili9341-tft-touch [] 3v3.volts": "3.3",
-      "ili9341-tft-touch [] vin.maxInVolts": "5",
-      "ili9341-tft-touch [] vin.minInVolts": "3",
+      "ili9341-tft-touch [spiJumpers=false] 3v3.maxCurrentMa": "150e",
+      "ili9341-tft-touch [spiJumpers=false] 3v3.volts": "3.3",
+      "ili9341-tft-touch [spiJumpers=false] im1.logic": "3.3",
+      "ili9341-tft-touch [spiJumpers=false] im2.logic": "3.3",
+      "ili9341-tft-touch [spiJumpers=false] im3.logic": "3.3",
+      "ili9341-tft-touch [spiJumpers=false] vin.maxInVolts": "5",
+      "ili9341-tft-touch [spiJumpers=false] vin.minInVolts": "3",
+      "ili9341-tft-touch [spiJumpers=true] 3v3.maxCurrentMa": "150e",
+      "ili9341-tft-touch [spiJumpers=true] 3v3.volts": "3.3",
+      "ili9341-tft-touch [spiJumpers=true] vin.maxInVolts": "5",
+      "ili9341-tft-touch [spiJumpers=true] vin.minInVolts": "3",
       "pi-pico-w [usb=false] pin36.maxCurrentMa": "300",
       "pi-pico-w [usb=false] pin36.volts": "3.3",
       "pi-pico-w [usb=false] pin39.drawMa": "100e",
@@ -5450,20 +5457,22 @@ describe("MG90S, DRV8825, the 3S LiPo, the 9 V battery and three sensors", () =>
     for (const id of ["en", "m0", "m1", "m2", "dir"]) expect(get(id).required, id).toBeUndefined();
     // Both are pulled low on the board, so the fix is a high level, not a jumper between them.
     expect(get("rst").todoFix).toBe(get("slp").todoFix);
-    // Joined to each other they are still low (rule 7 reads `heldLow`), and no other catalog pin claims it.
+    // Joined to each other they are still low (rule 7 reads `heldLow`); the only other pins that claim it
+    // are the ILI9341 breakout's IM1-IM3, pulled low on its board too (R202).
     expect([get("rst").heldLow, get("slp").heldLow, get("step").heldLow]).toEqual([true, true, undefined]);
     const held: string[] = [];
     eachResolved((part, pins) => {
       for (const pin of pins) if (pin.heldLow && !held.includes(`${part.id}/${pin.id}`)) held.push(`${part.id}/${pin.id}`);
     });
-    expect(held).toEqual(["drv8825/rst", "drv8825/slp"]);
+    expect(held).toEqual(["drv8825/rst", "drv8825/slp", "ili9341-tft-touch/im3", "ili9341-tft-touch/im2", "ili9341-tft-touch/im1"]);
     expect(get("rst").todoFix).toBe("Wire RST and SLP to a 3.3 V or 5 V pin, or to a board pin you set HIGH in code; one pin can hold both.");
-    // Pololu: "a logic "high" voltage between 2.2 and 5.25 V". Only these two pins may sit on a supply (R176).
+    // Pololu: "a logic "high" voltage between 2.2 and 5.25 V". Only these two pins may sit on a supply (R176),
+    // and the ILI9341's IM1-IM3 on its 3Vo (R202).
     const tied: string[] = [];
     eachResolved((part, pins) => {
       for (const pin of pins) if (pin.tieHigh && !tied.includes(`${part.id}/${pin.id}`)) tied.push(`${part.id}/${pin.id}`);
     });
-    expect(tied).toEqual(["drv8825/rst", "drv8825/slp"]);
+    expect(tied).toEqual(["drv8825/rst", "drv8825/slp", "ili9341-tft-touch/im3", "ili9341-tft-touch/im2", "ili9341-tft-touch/im1"]);
     expect(get("rst").tieHigh).toEqual({ maxVolts: { value: 5.25, source: "https://www.pololu.com/product/2133" } });
     for (const id of ["outa1", "outa2", "outb1", "outb2"]) {
       expect(get(id).kind, id).toBe("motor-out");
@@ -5707,14 +5716,24 @@ describe("SPI colour screens (R198)", () => {
     for (const id of ["mosi", "sck", "cs", "dc", "rst", "bl"]) expect([follows(pinOf("gc9a01-tft-round", id)), pinOf("gc9a01-tft-round", id).tolerant5V], id).toEqual(["vcc", true]);
   });
 
-  it("ili9341 (Adafruit 1770, SPI mode): the 20-pin JP2, touch pads that are plain unrequired pins, IM0-IM3 reserved", () => {
-    expect(shape("ili9341-tft-touch")).toEqual([
+  it("ili9341 (Adafruit 1770, SPI mode): the 20-pin JP2, touch pads that are plain unrequired pins, IM1-IM3 to 3Vo until their jumpers are closed", () => {
+    const head = [
       ["gnd", "GND", "ground"], ["vin", "Vin", "power-in"], ["3v3", "3Vo", "power-out"], ["sck", "CLK", "input"], ["miso", "MISO", "output"], ["mosi", "MOSI", "input"],
       ["cs", "CS", "input"], ["dc", "D/C", "input"], ["rst", "RST", "input"], ["lite", "Lite", "input"], ["yp", "Y+", "input"], ["xp", "X+", "input"],
-      ["ym", "Y-", "input"], ["xm", "X-", "input"], ["im3", "IM3", "reserved"], ["im2", "IM2", "reserved"], ["im1", "IM1", "reserved"], ["im0", "IM0", "reserved"],
-      ["ccs", "CCS", "input"], ["cd", "CD", "output"],
-    ]);
-    expect(required("ili9341-tft-touch")).toEqual(["gnd", "vin", "sck", "mosi", "cs", "dc"]);
+      ["ym", "Y-", "input"], ["xm", "X-", "input"],
+    ];
+    const tail = [["im0", "IM0", "reserved"], ["ccs", "CCS", "input"], ["cd", "CD", "output"]];
+    // The board file pulls IM0-IM3 low (the 8-bit interface): as shipped, SPI needs IM1-IM3 wired to 3Vo.
+    expect(shape("ili9341-tft-touch")).toEqual([...head, ["im3", "IM3", "input"], ["im2", "IM2", "input"], ["im1", "IM1", "input"], ...tail]);
+    expect(required("ili9341-tft-touch")).toEqual(["gnd", "vin", "sck", "mosi", "cs", "dc", "im3", "im2", "im1"]);
+    for (const id of ["im3", "im2", "im1"]) {
+      const pin = pinOf("ili9341-tft-touch", id);
+      expect([pin.tolerant5V, pin.heldLow, pin.tieHigh?.maxVolts.value, pin.logic], id).toEqual([false, true, 3.3, { value: 3.3, source: "https://github.com/adafruit/2.8-TFT-Breakout-PCB" }]);
+    }
+    // With the IM1-IM3 jumpers soldered closed, they are not for wiring, and IM0 never is.
+    const closed = pinsOf("ili9341-tft-touch", { spiJumpers: true });
+    expect(closed.map((x) => [x.id, x.label, x.kind])).toEqual([...head, ["im3", "IM3", "reserved"], ["im2", "IM2", "reserved"], ["im1", "IM1", "reserved"], ...tail]);
+    expect(closed.filter((x) => x.required).map((x) => x.id)).toEqual(["gnd", "vin", "sck", "mosi", "cs", "dc"]);
     const vin = pinOf("ili9341-tft-touch", "vin");
     expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa]).toEqual([3, 5, undefined]);
     expect(fig(pinOf("ili9341-tft-touch", "3v3").maxCurrentMa)).toEqual({ value: 150, estimate: true });

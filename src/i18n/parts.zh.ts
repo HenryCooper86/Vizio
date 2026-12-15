@@ -318,7 +318,18 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "ili9341-tft-touch": {
     description:
-      "Adafruit 的 2.8 英寸彩色液晶屏（ILI9341，240x320 像素），带电阻式触摸屏和 microSD 卡座，使用 20 针排针（JP2）上的 SPI 模式：GND、Vin、3Vo、CLK、MISO、MOSI、CS、D/C、RST、Lite、Y+、X+、Y-、X-、IM3–IM0、CCS、CD。CLK 和 MOSI 接主板的 SPI 引脚；CS 和 D/C 接任意能输出信号的引脚。Vin 供电 3–5 V：板上有 3.3 V 稳压器（3Vo）和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。RST 可以不接（板子会自己复位），背光（Lite）默认点亮：把它拉低可关闭背光，用 PWM 驱动可以调光。MISO、CCS 和 CD 用于 microSD 卡；IM0–IM3 固定了接口方式，不要去动。触摸引脚 Y+、X+、Y-、X- 是没有控制器的 4 线电阻屏：其中 Y+ 和 X- 接模拟输入，X+ 和 Y- 接数字引脚，照 Adafruit 的接线表。Vizio 的模拟器不模拟触摸。另一侧的 8 位排针不在这个元件里。",
+      "Adafruit 的 2.8 英寸彩色液晶屏（ILI9341，240x320 像素），带电阻式触摸屏和 microSD 卡座，使用 20 针排针（JP2）上的 SPI 模式：GND、Vin、3Vo、CLK、MISO、MOSI、CS、D/C、RST、Lite、Y+、X+、Y-、X-、IM3–IM0、CCS、CD。CLK 和 MOSI 接主板的 SPI 引脚；CS 和 D/C 接任意能输出信号的引脚。Vin 供电 3–5 V：板上有 3.3 V 稳压器（3Vo）和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。RST 可以不接（板子会自己复位），背光（Lite）默认点亮：把它拉低可关闭背光，用 PWM 驱动可以调光。MISO、CCS 和 CD 用于 microSD 卡。板子出厂设为 8 位接口：要用 SPI，就把 IM1、IM2 和 IM3 跳线焊上（不要焊 IM0），或者把这三个引脚接到 3Vo（不要接 5 V）；IM0 不用动。触摸引脚 Y+、X+、Y-、X- 是没有控制器的 4 线电阻屏：其中 Y+ 和 X- 接模拟输入，X+ 和 Y- 接数字引脚，照 Adafruit 的接线表。Vizio 的模拟器不模拟触摸。另一侧的 8 位排针不在这个元件里。",
+    settings: {
+      spiJumpers: {
+        label: "IM1–IM3 跳线已焊上",
+        help: "板子出厂设为 8 位接口。把 IM1、IM2 和 IM3 跳线焊上改为 SPI 后打开此项；不焊的话就保持关闭，把这三个引脚接到 3Vo。",
+      },
+    },
+    todoFix: {
+      im1: "把背面的 IM1、IM2 和 IM3 跳线焊上（不要焊 IM0）并在这个元件的设置里打开，或者把 {pins} 接到 3Vo。",
+      im2: "把背面的 IM1、IM2 和 IM3 跳线焊上（不要焊 IM0）并在这个元件的设置里打开，或者把 {pins} 接到 3Vo。",
+      im3: "把背面的 IM1、IM2 和 IM3 跳线焊上（不要焊 IM0）并在这个元件的设置里打开，或者把 {pins} 接到 3Vo。",
+    },
   },
   "ssd1351-oled-128x128": {
     description:

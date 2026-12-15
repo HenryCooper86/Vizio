@@ -424,7 +424,7 @@ function attempt(start: State, partId: string, lang: Lang, board: string | null,
   for (const p of missing().filter(isSignal).sort((a, b) => onBus(a) - onBus(b))) {
     done.add(p.id);
     if (!wantedPins(s.ctx, partId).some((q) => q.id === p.id)) continue;
-    const places = !board ? [] : GROUND_WHEN_UNUSED[typeOf(s.design, partId)]?.includes(p.id) ? groundPlaces(s.ctx, board, []) : signalPlaces(s.ctx, partId, board, p);
+    const places = !board ? [] : GROUND_WHEN_UNUSED[typeOf(s.design, partId)]?.includes(p.id) ? groundPlaces(s.ctx, board, []) : [...ownHigh(s.ctx, partId, p), ...signalPlaces(s.ctx, partId, board, p)];
     s = place(s, partId, lang, { part: partId, pin: p.id }, places, "no-pin");
   }
 
@@ -435,6 +435,19 @@ function attempt(start: State, partId: string, lang: Lang, board: string | null,
   const taken = new Set([...s.left.map((l) => l.pin), ...pinsOfPart(s.ctx, partId).filter((p) => p.kind === "motor-in").map((p) => p.id)]);
   for (const p of wantedPins(s.ctx, partId)) if (!taken.has(p.id)) s = leave(s, p.id, "yours");
   return s;
+}
+
+/**
+ * For an input its maker lets sit on a supply (`tieHigh`), the part's own power output at or under that
+ * figure, tried before any board pin: the ILI9341 breakout's IM1-IM3 on its 3Vo, as Adafruit wires them
+ * (R202), rather than three board pins set high in code.
+ */
+function ownHigh(ctx: RuleContext, partId: string, p: PinDef): PinRef[] {
+  const most = p.tieHigh?.maxVolts.value;
+  if (most === undefined) return [];
+  return pinsOfPart(ctx, partId)
+    .filter((q) => q.kind === "power-out" && q.volts && q.volts.value <= most)
+    .map((q) => ({ part: partId, pin: q.id }));
 }
 
 export const stillSaid = (s: State, partId: string) => s.warnings.filter((w) => blocks(w) && w.parts.includes(partId));
