@@ -324,3 +324,22 @@ test("a wiring guide says whether anyone has built it on a real board", async ({
   const report = tested.getByRole("link", { name: "Built it? Tell us how it went" });
   expect(await report.getAttribute("href")).toMatch(/^https:\/\/github\.com\/.+\/issues\/new\?.*template=tested-guide\.yml/);
 });
+
+test("the console runs the starter program by itself: the car's wheels turn, and the bench draws its wires (R192, R194, R195)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("vizio-maker-v1:console-autoplay", "1"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Console" }).first().click();
+  await expect(page.getByText("The starter program is running: each line is typed for you.")).toBeVisible();
+  // After the notice the wheels turn: a motor's icon spins and its two wires carry current.
+  await expect(page.locator("[data-icon-motion]").first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("[data-live-drive]").first()).toBeAttached({ timeout: 15000 });
+  await expect(page.getByText(/distance: \d+ cm/).first()).toBeVisible({ timeout: 15000 });
+  // Stop takes over and is remembered.
+  await page.getByRole("button", { name: "Stop the starter program" }).click();
+  await expect(page.getByRole("button", { name: "Run the starter program" })).toBeVisible();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const bench = page.locator("[data-bench]");
+  await expect(bench).toBeAttached({ timeout: 60000 });
+  await expect(bench).toHaveAttribute("data-wires", /\d+/);
+});

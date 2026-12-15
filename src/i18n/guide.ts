@@ -18,6 +18,7 @@ import { PANEL } from "./assistant";
 import { article, joinList } from "./checks/shared";
 import { CHALLENGE_LEAD } from "./challengesLead";
 import { CONNECT } from "./connect";
+import { AUTOPLAY } from "./autoplay";
 import { CONSOLE } from "./console";
 import { CUSTOM_PARTS } from "./customParts";
 import { FEEDBACK } from "./feedback";
@@ -287,7 +288,7 @@ const en: GuideMessages = {
     moveTitle: "Move, select and delete",
     move: `Drag a part to move it. Click a part, pin, wire or cable to select it. On a touch screen, one finger pans, and moves a part once it is selected. ${k("Delete")} or ${k("Backspace")} deletes the selected part, wire or cable, and so does ${b(u.card.delete)} on its card. Deleting a part deletes its wires and cables too. ${b(u.topBar.undo)} brings anything back.`,
     flowTitle: u.topBar.showFlow,
-    flow: `${b(u.topBar.showFlow)} animates which way power and one-way signals run along the wires. A wire whose direction Vizio can't be sure of stays still. If your system asks for reduced motion, a still arrow shows the direction instead.`,
+    flow: `${b(u.topBar.showFlow)} animates which way power and one-way signals run along the wires. A wire whose direction Vizio can't be sure of stays still. While the console runs, its live wires take over: only a wave or a motor's current moves, a stopped motor's wires are drawn Off, and supply and ground stay still. Zoomed far out, or with many moving wires, nothing moves. If your system asks for reduced motion, a still arrow shows the direction instead.`,
     zoomTitle: "Zoom and pan",
     zoom: `Scroll or pinch to zoom, or use the zoom buttons. ${b(u.topBar.fit)} shows the whole design. Drag empty space to pan.`,
   },
@@ -302,7 +303,7 @@ const en: GuideMessages = {
       `Warnings never stop you editing. ${u.warnings.footer}`,
     ],
     glowTitle: "The ready glow",
-    glow: `A part that is wired, powered and has nothing left to fix glows on the diagram, and its card says ${b(u.card.ready)} Its icon moves too: a motor spins, a servo sways, a sensor blinks, a board breathes. If your system asks for reduced motion, nothing moves.`,
+    glow: `A part that is wired, powered and has nothing left to fix glows on the diagram, and its card says ${b(u.card.ready)} While the console runs, a motor's or a LiDAR's icon turns as fast as it does, and only while it does. If your system asks for reduced motion, nothing moves.`,
     rulesTitle: "The twelve checks",
     rulesIntro: "Every warning comes from one of these checks.",
     kind: { problem: "Problem", todo: u.warnings.toFinish, both: `Problem or ${u.warnings.toFinish.toLowerCase()}` },
@@ -328,7 +329,7 @@ const en: GuideMessages = {
     power: "One block per supply: each load's typical and peak current, what the supply can give, and how long a battery lasts. A star marks an estimate.",
   },
   console: {
-    intro: `Once a board is placed, the bottom panel has a ${b(c.title)} tab, and the ${b(u.topBar.console)} button in the top bar opens it. It runs a simulated board with the parts wired to it.`,
+    intro: `Once a board is placed, the bottom panel has a ${b(c.title)} tab, and the ${b(u.topBar.console)} button in the top bar opens it. It runs a simulated board with the parts wired to it, and plays the design's starter program by itself, typing each line for you, so the parts move and the sensors are read. Type anything, or press ${b(AUTOPLAY.en.stop)}, to take over.`,
     rows: [
       { term: c.devices, text: "The list beside the console says whether each wired part is simulated, and why not. Only ready parts are simulated." },
       { term: "Knobs", text: `Set what a part senses, such as ${b(c.knob.distance)}, ${b(c.knob.temperature)} or ${b(c.knob.pressed)}, and watch the code react.` },
@@ -638,7 +639,7 @@ const zh: GuideMessages = {
     moveTitle: "移动、选中和删除",
     move: `拖动元件可以移动它。点击元件、引脚、导线或线缆可以选中它。在触摸屏上，单指拖动是平移；元件选中后，单指拖动会移动它。按 ${k("Delete")} 或 ${k("Backspace")} 会删除选中的元件、导线或线缆，卡片上的${b(uz.card.delete)}也一样。删除元件时，它的导线和线缆也会一起删除。${b(uz.topBar.undo)}可以把任何东西找回来。`,
     flowTitle: uz.topBar.showFlow,
-    flow: `${b(uz.topBar.showFlow)}用动画显示电源和单向信号沿导线的流向。Vizio 不能确定方向的导线保持不动。如果你的系统设置了减少动态效果，会改用静止的箭头表示方向。`,
+    flow: `${b(uz.topBar.showFlow)}用动画显示电源和单向信号沿导线的流向。Vizio 不能确定方向的导线保持不动。控制台运行时，由它的实时导线显示：只有波形和电机电流会移动，停着的电机的导线显示为断开，电源和地线保持静止。缩得很小或者移动的导线很多时，都保持静止。如果你的系统设置了减少动态效果，会改用静止的箭头表示方向。`,
     zoomTitle: "缩放和平移",
     zoom: `滚动鼠标滚轮、双指缩放或使用缩放按钮都可以缩放。${b(uz.topBar.fit)}会显示整个设计。拖动空白处可以平移。`,
   },
@@ -653,7 +654,7 @@ const zh: GuideMessages = {
       `警告从不阻止你编辑。${uz.warnings.footer}`,
     ],
     glowTitle: "就绪时的光晕",
-    glow: `已连接、已供电、没有需要修改的地方的元件会在接线图上发光，它的卡片上写着${b(uz.card.ready)}它的图标也会动起来：电机转动，舵机摆动，传感器闪烁，主板呼吸。如果你的系统设置了减少动态效果，就都保持静止。`,
+    glow: `已连接、已供电、没有需要修改的地方的元件会在接线图上发光，它的卡片上写着${b(uz.card.ready)}控制台运行时，电机或激光雷达的图标会按它实际的速度转动，只在它转动时才动。如果你的系统设置了减少动态效果，就都保持静止。`,
     rulesTitle: "十二项检查",
     rulesIntro: "每条警告都来自下面的某一项检查。",
     kind: { problem: "问题", todo: uz.warnings.toFinish, both: `问题或${uz.warnings.toFinish}` },
@@ -679,7 +680,7 @@ const zh: GuideMessages = {
     power: "每个电源一栏：每个负载的典型电流和峰值电流、电源能提供多少电流，以及电池能用多久。星号表示估算值。",
   },
   console: {
-    intro: `放置主板后，底部面板会出现${b(cz.title)}标签页，顶栏的${b(uz.topBar.console)}按钮也能打开它。它运行一块模拟主板，以及接在它上面的元件。`,
+    intro: `放置主板后，底部面板会出现${b(cz.title)}标签页，顶栏的${b(uz.topBar.console)}按钮也能打开它。它运行一块模拟主板，以及接在它上面的元件，并会自动运行这个设计的入门程序，替你逐行输入，让元件动起来、读取传感器。输入任何内容，或按${b(AUTOPLAY.zh.stop)}，就由你来操作。`,
     rows: [
       { term: cz.devices, text: "控制台旁边的列表会说明每个已连接的元件是否在模拟中，以及没有模拟的原因。只有就绪的元件才会被模拟。" },
       { term: "旋钮和开关", text: `设置元件感知到的情况，比如${b(cz.knob.distance)}、${b(cz.knob.temperature)}或${b(cz.knob.pressed)}，然后看代码如何反应。` },

@@ -17,6 +17,13 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - The real board monitor can put the starter program on a Raspberry Pi Pico 2 or Pico W running MicroPython: it checks the board, keeps any old main.py under a new name, writes the program as main.py and restarts the board. The pin setup dialog links there. Tried against a made-up board only so far.
 - Export → KiCad schematic (.kicad_sch), for KiCad 8 or later: one symbol per part with its pins named as printed, joined by net labels exactly as Vizio's nets join them. The pin numbers are Vizio's pin names, not footprint pads.
 - Each wiring guide says whether anyone has built it on a real board, with a form to tell us how it went. No guide has a record yet.
+- The console runs the design's starter program by itself, typing each line for you: outputs at rest, a short notice, then things move and sensors are read in a gentle loop. The car's wheels turn, the arms and robot dogs move, and the diagram, the bench and the 3D view follow. Type anything or press Stop to take over; Stop is remembered. On a Pico 2 the real MicroPython runs the program itself.
+- The 3D bench draws the design's wires as jumper wires between the parts' pins, coloured as in the Picture view, and they glow with what they carry while the console runs. A wire ends on a pin's real place only where the part's drawing gives it; other pins are on a labelled card in front of the part. A Wires switch hides them.
+- The 3D robot fits the view, its joints turn at a servo's speed instead of jumping, and the servo that moved is marked in the joint list, on the robot and in the diagram. The 3D tab opens taller and starts loading sooner.
+
+### Changed
+
+- The diagram's motion is calmer and only shows what is happening. A stopped motor's wires are drawn Off and a driven motor's current runs out and back; while the console runs, its live wires replace Show flow, and supply and ground stay still. Show flow draws sparse beads instead of dashes. Icons turn only while their motor or LiDAR runs. Everything keeps one tempo, holds still when zoomed far out or busy, and stops with reduced motion.
 
 ### Fixed
 
