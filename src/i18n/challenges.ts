@@ -53,6 +53,34 @@ export interface ChallengeMessages {
     close: string;
     showText: string;
     hideText: string;
+    /** Over the title of a challenge that came from a link. */
+    shared: string;
+    /** The button for the second hint of such a challenge. */
+    hintMore: string;
+    /** The first hint: what its author wrote. */
+    authorHint(text: string): string;
+    /** The second hint: the part(s) the first warning is about; `names` are part names. */
+    partsAre(names: string[]): string;
+    /** The same when the warning names no part. */
+    partsNone: string;
+  };
+  /** The dialog that turns the open design into a challenge link. */
+  share: {
+    title: string;
+    close: string;
+    lead: string;
+    titleLabel: string;
+    hintLabel: string;
+    hintNote: string;
+    make: string;
+    /** After the link is copied. */
+    copied: string;
+    /** When the browser would not copy it: over the box the link is in. */
+    copyThis: string;
+    /** What the link holds and what it hides. */
+    holds: string;
+    failed: string;
+    tooLong: string;
   };
 }
 
@@ -116,6 +144,25 @@ const en: ChallengeMessages = {
     close: "Close the challenge card",
     showText: "Show the challenge",
     hideText: "Hide the challenge",
+    shared: "A challenge from a link",
+    hintMore: "Another hint",
+    authorHint: (text) => `Hint from its author: ${text}`,
+    partsAre: (names) => `The first warning is about: ${names.join(", ")}.`,
+    partsNone: "The first warning is not about one part, but about the wiring as a whole.",
+  },
+  share: {
+    title: "Share as a challenge",
+    close: "Close",
+    lead: "Turn this design into a “Find the fault” challenge. Whoever opens the link gets their own copy to mend.",
+    titleLabel: "Title",
+    hintLabel: "Hint (optional)",
+    hintNote: "Shown when they ask for a hint.",
+    make: "Copy the challenge link",
+    copied: "Link copied.",
+    copyThis: "Copy this link",
+    holds: "The link holds the whole design, with its warnings, and the warnings stay hidden for whoever opens it until they ask for them.",
+    failed: "The link could not be made.",
+    tooLong: "This design is too big to share as a link.",
   },
 };
 
@@ -179,6 +226,25 @@ const zh: ChallengeMessages = {
     close: "关闭挑战卡片",
     showText: "显示挑战",
     hideText: "隐藏挑战",
+    shared: "来自链接的挑战",
+    hintMore: "再来一条提示",
+    authorHint: (text) => `出题人的提示：${text}`,
+    partsAre: (names) => `第一条警告涉及：${names.join("、")}。`,
+    partsNone: "第一条警告不针对某个元件，而是针对整体接线。",
+  },
+  share: {
+    title: "分享为挑战",
+    close: "关闭",
+    lead: "把这个设计变成一个“找出故障”挑战。打开链接的人会得到自己的副本来修。",
+    titleLabel: "标题",
+    hintLabel: "提示（可选）",
+    hintNote: "对方要提示时显示。",
+    make: "复制挑战链接",
+    copied: "链接已复制。",
+    copyThis: "请复制这个链接",
+    holds: "链接包含整个设计及其警告；对方打开后，警告会一直隐藏，直到他们要求显示。",
+    failed: "无法生成链接。",
+    tooLong: "这个设计太大，无法分享为链接。",
   },
 };
 

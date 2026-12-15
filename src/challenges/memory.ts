@@ -4,13 +4,34 @@
 // done. Every read and write may fail (blocked storage): failures are
 // results, never throws, and a damaged record is read for what is valid.
 
-import { isChallengeId, type ChallengeId } from "./ids";
+import { isChallengeId, SHARED_ID, type ChallengeId } from "./ids";
 
 export const CHALLENGE_KEY = "vizio-maker-v1:challenges";
 
-/** A challenge running in a design: the hints taken (0, 1 or 2). */
-export type ChallengeRun = { design: string; id: ChallengeId; hints: Hints };
-export type Hints = 0 | 1 | 2;
+/** What a teacher's link says about its challenge, kept with the run (the design carries nothing of it). */
+export type SharedChallenge = {
+  title: string;
+  hint?: string;
+  /** The part types the design started with, one per part, so "solved" knows what must stay. */
+  types: string[];
+};
+export const SHARED_TITLE_MAX = 60;
+export const SHARED_HINT_MAX = 300;
+const SHARED_TYPES_MAX = 200;
+const TYPE_MAX = 100;
+
+/**
+ * A challenge running in a design: the hints taken. A built-in one takes at
+ * most two (the second shows the warnings); one from a teacher's link takes
+ * up to three (the teacher's hint, the part, then the warnings).
+ */
+export type ChallengeRun =
+  | { design: string; id: ChallengeId; hints: Hints; shared?: undefined }
+  | { design: string; id: typeof SHARED_ID; hints: Hints; shared: SharedChallenge };
+export type Hints = 0 | 1 | 2 | 3;
+
+/** The hints that end the hiding: a run has its warnings back once it has taken this many. */
+export const hintsToShow = (run: ChallengeRun): 2 | 3 => (run.id === SHARED_ID ? 3 : 2);
 
 export type ChallengeMemory = {
   /** Oldest first; at most RUNS_MAX, so the record never grows without end. */
@@ -24,7 +45,18 @@ const DESIGN_ID_MAX = 100;
 
 export const emptyChallenges = (): ChallengeMemory => ({ runs: [], done: {} });
 
-const asHints = (v: unknown): Hints | null => (v === 0 || v === 1 || v === 2 ? v : null);
+const asHints = (v: unknown, max: 2 | 3 = 2): Hints | null =>
+  v === 0 || v === 1 || v === 2 || (max === 3 && v === 3) ? v : null;
+
+function asShared(v: unknown): SharedChallenge | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.title !== "string" || o.title === "" || o.title.length > SHARED_TITLE_MAX) return null;
+  if (o.hint !== undefined && (typeof o.hint !== "string" || o.hint.length > SHARED_HINT_MAX)) return null;
+  if (!Array.isArray(o.types) || o.types.length > SHARED_TYPES_MAX) return null;
+  if (!o.types.every((t) => typeof t === "string" && t !== "" && t.length <= TYPE_MAX)) return null;
+  return { title: o.title, ...(o.hint ? { hint: o.hint } : {}), types: o.types as string[] };
+}
 
 export function readChallenges(): ChallengeMemory {
   try {
@@ -38,10 +70,13 @@ export function readChallenges(): ChallengeMemory {
       for (const r of o.runs) {
         if (typeof r !== "object" || r === null) continue;
         const x = r as Record<string, unknown>;
-        const hints = asHints(x.hints);
-        if (typeof x.design !== "string" || x.design === "" || x.design.length > DESIGN_ID_MAX || !isChallengeId(x.id) || hints === null) continue;
+        const hints = asHints(x.hints, x.id === SHARED_ID ? 3 : 2);
+        if (typeof x.design !== "string" || x.design === "" || x.design.length > DESIGN_ID_MAX || hints === null) continue;
         if (m.runs.some((y) => y.design === x.design)) continue; // one challenge per design
-        m.runs.push({ design: x.design, id: x.id, hints });
+        if (x.id === SHARED_ID) {
+          const shared = asShared(x.shared);
+          if (shared) m.runs.push({ design: x.design, id: SHARED_ID, hints, shared });
+        } else if (isChallengeId(x.id)) m.runs.push({ design: x.design, id: x.id, hints });
       }
       m.runs = m.runs.slice(-RUNS_MAX);
     }
@@ -76,10 +111,16 @@ export function startRun(m: ChallengeMemory, design: string, id: ChallengeId): C
   return { ...m, runs: runs.slice(-RUNS_MAX) };
 }
 
-/** One more hint, never past the second. */
+/** `design` becomes a run of a teacher's challenge, with no hints taken. */
+export function startSharedRun(m: ChallengeMemory, design: string, shared: SharedChallenge): ChallengeMemory {
+  const runs = [...m.runs.filter((r) => r.design !== design), { design, id: SHARED_ID, hints: 0 as Hints, shared }];
+  return { ...m, runs: runs.slice(-RUNS_MAX) };
+}
+
+/** One more hint, never past the last (the second, or the third for a teacher's challenge). */
 export function takeHint(m: ChallengeMemory, design: string): ChallengeMemory {
   const run = runOf(m, design);
-  if (!run || run.hints >= 2) return m;
+  if (!run || run.hints >= hintsToShow(run)) return m;
   const hints = (run.hints + 1) as Hints;
   return { ...m, runs: m.runs.map((r) => (r === run ? { ...r, hints } : r)) };
 }
@@ -93,6 +134,8 @@ export function stopRun(m: ChallengeMemory, design: string): ChallengeMemory {
 export function finishRun(m: ChallengeMemory, design: string): ChallengeMemory {
   const run = runOf(m, design);
   if (!run) return m;
+  // A teacher's challenge is no entry in the list, so it has no done mark.
+  if (run.id === SHARED_ID) return { ...m, runs: m.runs.filter((r) => r !== run) };
   const before = m.done[run.id];
   const hints = before === undefined ? run.hints : (Math.min(before, run.hints) as Hints);
   return { runs: m.runs.filter((r) => r !== run), done: { ...m.done, [run.id]: hints } };

@@ -18,14 +18,20 @@ export const LEGACY_LINK_MESSAGE =
 export const MAX_PAYLOAD_CHARS = 200_000;
 export const MAX_INFLATED_CHARS = 2_000_000;
 
+/** A teacher's "Find the fault" challenge: the same payload, a different key (src/challenges/link.ts). */
+export const CHALLENGE_PREFIX = "#f=";
+
 export type ShareFragment =
   | { kind: "design"; payload: string }
+  | { kind: "challenge"; payload: string }
   | { kind: "legacy" }
   | { kind: "none" };
 
 export function classifyFragment(hash: string): ShareFragment {
   if (hash.startsWith(SHARE_PREFIX) && hash.length > SHARE_PREFIX.length)
     return { kind: "design", payload: hash.slice(SHARE_PREFIX.length) };
+  if (hash.startsWith(CHALLENGE_PREFIX) && hash.length > CHALLENGE_PREFIX.length)
+    return { kind: "challenge", payload: hash.slice(CHALLENGE_PREFIX.length) };
   if (hash.startsWith(LEGACY_PREFIX)) return { kind: "legacy" };
   return { kind: "none" };
 }
@@ -95,16 +101,18 @@ async function inflate(bytes: Uint8Array): Promise<string> {
   return text + decoder.decode();
 }
 
-export async function encodeShare(d: Design, base: string): Promise<string> {
-  const json = JSON.stringify(d);
+/** JSON text to a payload: deflate-raw ("z.") when the browser can, else plain ("p."). */
+export async function encodePayload(json: string): Promise<string> {
   const packed = await deflate(json);
-  const payload = packed
-    ? `z.${bytesToBase64Url(packed)}`
-    : `p.${bytesToBase64Url(new TextEncoder().encode(json))}`;
-  return `${base}${SHARE_PREFIX}${payload}`;
+  return packed ? `z.${bytesToBase64Url(packed)}` : `p.${bytesToBase64Url(new TextEncoder().encode(json))}`;
 }
 
-export async function decodeShare(payload: string): Promise<Design> {
+export async function encodeShare(d: Design, base: string): Promise<string> {
+  return `${base}${SHARE_PREFIX}${await encodePayload(JSON.stringify(d))}`;
+}
+
+/** Any link's payload to the parsed JSON inside it: size-capped, every failure a friendly CodedError. */
+export async function decodePayload(payload: string): Promise<unknown> {
   if (payload.length > MAX_PAYLOAD_CHARS) throw new CodedError("link-too-long", TOO_LONG);
   const kind = payload.slice(0, 2);
   if (kind !== "z." && kind !== "p.") throw new CodedError("link-unreadable", DAMAGED);
@@ -134,12 +142,19 @@ export async function decodeShare(payload: string): Promise<Design> {
     }
   }
 
-  let raw: unknown;
   try {
-    raw = JSON.parse(json);
+    return JSON.parse(json) as unknown;
   } catch {
     throw new CodedError("link-unreadable", DAMAGED);
   }
+}
+
+export async function decodeShare(payload: string): Promise<Design> {
+  return designFromRaw(await decodePayload(payload));
+}
+
+/** Parses a design out of a link's JSON, turning every failure into a friendly error. */
+export function designFromRaw(raw: unknown): Design {
   try {
     return parseDesign(raw);
   } catch (e) {

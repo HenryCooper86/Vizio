@@ -18,6 +18,10 @@ export interface ChallengeLead {
   reasonHidden: string;
   /** In the assistant's composer's place: it reads the checks, so it waits while they are hidden. */
   assistantOff: string;
+  /** A challenge link would not open: this browser will not keep what a run needs to remember. */
+  noStorage: string;
+  /** The Export menu's entry that makes a challenge link from the open design. */
+  shareMenu: string;
 }
 
 export const CHALLENGE_LEAD: Record<Lang, ChallengeLead> = {
@@ -29,6 +33,8 @@ export const CHALLENGE_LEAD: Record<Lang, ChallengeLead> = {
     hiddenNote: "Warnings are hidden for this challenge.",
     reasonHidden: "the challenge hides the reason",
     assistantOff: "The assistant reads the checks, so it waits while a challenge hides them. Take the second hint or stop the challenge to use it.",
+    noStorage: "This browser will not let Vizio keep a challenge, so it cannot start one.",
+    shareMenu: "Share as a challenge…",
   },
   zh: {
     heading: "挑战",
@@ -38,5 +44,7 @@ export const CHALLENGE_LEAD: Record<Lang, ChallengeLead> = {
     hiddenNote: "本次挑战中，警告已隐藏。",
     reasonHidden: "挑战中不显示原因",
     assistantOff: "助手会读取检查结果，所以在挑战隐藏警告期间它会暂停。要使用它，请查看第二条提示或停止挑战。",
+    noStorage: "此浏览器不允许 Vizio 保存挑战，因此无法开始。",
+    shareMenu: "分享为挑战…",
   },
 };

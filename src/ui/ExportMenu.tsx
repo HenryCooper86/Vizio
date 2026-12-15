@@ -1,6 +1,6 @@
 // The Export menu: downloads and the printable summary. Works in read-only mode.
 
-import { Braces, CodeXml, Download, FileImage, FileText, Frame, Image, List, QrCode, Spline, Table2, type LucideIcon } from "lucide-react";
+import { Braces, CodeXml, Flag, Download, FileImage, FileText, Frame, Image, List, QrCode, Spline, Table2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
@@ -14,6 +14,7 @@ import type { starterProgram as StarterFn } from "../program/starterProgram";
 import { PinSetupDialog } from "./PinSetupDialog";
 import { useWarningsHidden } from "../challenges/hiding";
 import { useLang, useUi } from "../i18n/LangProvider";
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import { PICTURE } from "../i18n/picture";
 import { useMenuKeys } from "./useMenuKeys";
 import { useStoredFlag } from "./useStoredFlag";
@@ -43,11 +44,13 @@ type Props = {
   onNotice(n: ExportNotice): void;
   /** The menu is opening. */
   onOpen?(): void;
+  /** Offers "Share as a challenge": left out when the design is not one that can be made into a challenge. */
+  onShareChallenge?(): void;
   /** Show only the icon; the button keeps its name "Export" for screen readers. */
   iconOnly?: boolean;
 };
 
-export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, iconOnly }: Props) {
+export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, onShareChallenge, iconOnly }: Props) {
   const [open, setOpen] = useState(false);
   // The pin setup dialog: its code loads on demand, like the other exports.
   const [setup, setSetup] = useState<{ make: typeof PinSetupFn; starter: typeof StarterFn } | null>(null);
@@ -194,6 +197,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
         setSetup({ make: (d, board, l) => pinSetup(d, board, l, hidden), starter: starterProgram });
       }),
     },
+    ...(onShareChallenge ? [{ icon: Flag, label: CHALLENGE_LEAD[lang].shareMenu, run: onShareChallenge }] : []),
   ];
 
   const close = (refocus: boolean) => {

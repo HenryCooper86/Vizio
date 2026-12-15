@@ -7,6 +7,7 @@ import {
   readChallenges,
   runOf,
   startRun,
+  startSharedRun,
   stopRun,
   takeHint,
   writeChallenges,
@@ -98,5 +99,42 @@ describe("challenge memory", () => {
     expect(m.runs).toHaveLength(RUNS_MAX);
     expect(m.runs[0].design).toBe("d5");
     expect(runOf(m, "d0")).toBeNull();
+  });
+});
+
+describe("a run from a teacher's link", () => {
+  const shared = { title: "Mine", hint: "Look at the button", types: ["uno-r3", "push-button"] };
+
+  it("round-trips with its title, hint and starting parts, and takes three hints", () => {
+    let m = startSharedRun(emptyChallenges(), "s1", shared);
+    for (let i = 0; i < 5; i++) m = takeHint(m, "s1");
+    expect(runOf(m, "s1")?.hints).toBe(3);
+    expect(writeChallenges(m)).toBe(true);
+    expect(readChallenges().runs).toEqual([{ design: "s1", id: "shared", hints: 3, shared }]);
+  });
+
+  it("a built-in run still stops at two hints, and reads no third", () => {
+    let m = startRun(emptyChallenges(), "d", "ping");
+    for (let i = 0; i < 5; i++) m = takeHint(m, "d");
+    expect(runOf(m, "d")?.hints).toBe(2);
+    localStorage.setItem(CHALLENGE_KEY, JSON.stringify({ runs: [{ design: "d", id: "ping", hints: 3 }], done: {} }));
+    expect(readChallenges().runs).toEqual([]);
+  });
+
+  it("finishing it ends the run and marks nothing done", () => {
+    const m = finishRun(startSharedRun(emptyChallenges(), "s1", shared), "s1");
+    expect(m).toEqual({ runs: [], done: {} });
+  });
+
+  it("drops a damaged run", () => {
+    const bad = [
+      { design: "a", id: "shared", hints: 0 },
+      { design: "b", id: "shared", hints: 0, shared: { title: "", types: [] } },
+      { design: "c", id: "shared", hints: 0, shared: { title: "T", types: [1] } },
+      { design: "d", id: "shared", hints: 4, shared },
+      { design: "e", id: "shared", hints: 0, shared: { title: "T", hint: "h".repeat(400), types: [] } },
+    ];
+    localStorage.setItem(CHALLENGE_KEY, JSON.stringify({ runs: bad, done: {} }));
+    expect(readChallenges().runs).toEqual([]);
   });
 });

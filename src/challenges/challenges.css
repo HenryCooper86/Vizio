@@ -31,3 +31,8 @@
   .challenge-card { transition: none !important; }
 }
 .app.is-presenting .challenge-card { display: none; }
+
+.share-challenge-form { display: flex; flex-direction: column; gap: 8px; }
+.share-challenge-form label, .share-challenge-dialog > label { display: flex; flex-direction: column; gap: 4px; }
+.share-challenge-form p, .share-challenge-dialog > p { margin: 0; }
+.share-challenge-dialog textarea, .share-challenge-dialog input[type="text"], .share-challenge-dialog input[readonly] { width: 100%; box-sizing: border-box; font: inherit; }

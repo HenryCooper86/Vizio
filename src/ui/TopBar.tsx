@@ -45,6 +45,8 @@ type Props = {
   /** The Export menu is opening. */
   onOpenExport?(): void;
   onShare(): void;
+  /** Opens "Share as a challenge"; absent when the design is not one that can be shared as one. */
+  onShareChallenge?(): void;
   onTutorial(): void;
   /** Opens the assistant panel. */
   onAssistant?(): void;
@@ -124,7 +126,7 @@ export function TopBar(p: Props) {
       <div className="topbar-group topbar-actions">
         {narrow ? (
           <>
-            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} iconOnly />
+            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} onShareChallenge={p.onShareChallenge} iconOnly />
             <MoreMenu
               readOnly={!!p.readOnly}
               onOpenDesigns={p.onOpenDesigns}
@@ -211,7 +213,7 @@ export function TopBar(p: Props) {
               <Languages aria-hidden size={16} />
               <span>{lang === "en" ? "中文" : "EN"}</span>
             </button>
-            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} />
+            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} onShareChallenge={p.onShareChallenge} />
           </>
         )}
       </div>
