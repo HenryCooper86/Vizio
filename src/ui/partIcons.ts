@@ -98,6 +98,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "rdk-x3-camera-adapter": "split",
   "rdk-s100-camera-board": "adapter-s100-camera",
   "yahboom-imx219-camera": "cam-imx219",
+  "arducam-mini-2mp-plus": "cam-arducam",
   "realsense-d457": "cam-realsense",
   "mg90s": "part-servo-metal",
   "drv8825": "part-stepper-driver-fine",

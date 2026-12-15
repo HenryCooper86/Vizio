@@ -23,6 +23,7 @@ import {
 } from "../sim/sketchText";
 import { SCREEN_BACKGROUND, SCREEN_INK, TEXT_SIZE } from "../sim/devices/screenMath";
 import { screenCpp, spiBeginCpp } from "../sim/devices/screenCode";
+import { arducamCpp, arducamSpiBeginCpp } from "../sim/devices/arducamCode";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
 import { BEEP_HZ, MOTOR_MS, MOTOR_PERCENT, PIXEL_LEVEL, SERVO_PATH, STEP_COUNT, STEP_HALF_MS, jobsOf, movesThings, namer, onceEach, pieces, plain } from "./words";
 import type { Words } from "./words";
@@ -113,7 +114,7 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
   };
 
   // ---- the I²C bus
-  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver"].includes(j.kind))) {
+  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind))) {
     includes.add("<Wire.h>");
     if (esp) starts.push(`Wire.begin(${pin(plan.bus.sda)}, ${pin(plan.bus.scl)});`);
     else starts.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)), "Wire.begin();", note(t.i2cTimeout), "Wire.setWireTimeout(25000, true);");
@@ -704,6 +705,32 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       fn(`${f}()`, [t.epaperOnce], [`${n}_show(2);`]);
       tries.push(`${f}();`);
     },
+    spicam(j, label) {
+      includes.add("<SPI.h>");
+      mode(j.cs, "OUTPUT", "HIGH");
+      const n = named("camera");
+      const f = named("takePicture");
+      const lines = arducamCpp(n, pin(j.cs), t.cameraNotes);
+      const blocks: string[][] = [[]];
+      for (const l of lines) if (l === "") blocks.push([]);
+      else blocks[blocks.length - 1].push(l);
+      helpers.push(...blocks);
+      // One SPI.begin() for the port, with MISO named too on an ESP32.
+      const begin = arducamSpiBeginCpp(plan.board.type, pin(j.sck), pin(j.miso), pin(j.mosi));
+      const at = starts.findIndex((x) => x.startsWith("SPI.begin("));
+      if (at < 0) starts.push(note(t.cameraSpi), begin);
+      else if (starts[at].endsWith(`, -1, ${pin(j.mosi)});`)) starts[at] = begin;
+      fn(`${f}()`, [t.camera], [
+        "bool jpeg = false;",
+        `long size = ${n}_capture(&jpeg);`,
+        "if (size < 0) {",
+        ...indent(say(label, t.noAnswer)),
+        "  return;",
+        "}",
+        ...say(label, t.cameraReading, "size"),
+      ]);
+      loop.push(`${f}();`);
+    },
     screen(j) {
       includes.add("<SPI.h>");
       mode(j.cs, "OUTPUT", "HIGH");
@@ -719,7 +746,7 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       helpers.push(...blocks);
       // One SPI.begin() for every screen on the port.
       const begin = spiBeginCpp(plan.board.type, pin(j.sck), pin(j.mosi));
-      if (!starts.includes(begin)) starts.push(note(t.screenSpi), begin);
+      if (!starts.includes(begin) && !starts.some((x) => x.startsWith("SPI.begin("))) starts.push(note(t.screenSpi), begin);
       const bg = hex4(SCREEN_BACKGROUND);
       starts.push(`${n}_start();`, `${n}_fill(${bg});`, `${n}_text("Hello!", 0, 0, ${hex4(SCREEN_INK)}, ${bg});`);
       fn(`${f}()`, [t.screen], [

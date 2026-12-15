@@ -20,6 +20,8 @@ import { servoDriverPython } from "../devices/pca9685Math";
 import { VL53L0X_ADDRESS, rangePython } from "../devices/vl53l0xMath";
 import { OLED_ADDRESS } from "../sketchText";
 import { luxPython } from "../devices/bh1750Math";
+import { arducamPython } from "../devices/arducamCode";
+import { ARDUCAM_NOTES } from "../../i18n/arducam";
 import { orientationPython } from "../devices/bno085Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 
@@ -80,6 +82,30 @@ export const EPAPER_SHOW_PY = [
   "        pin.init(Pin.OUT)",
   "    busy.init(Pin.IN)",
   ...epaperPython("    "),
+].join("\n");
+
+/**
+ * `camera_capture(spi, cs, i2c)` in vizio.py: the Arducam Mini 2MP Plus's picture as JPEG bytes over the SPI, its CS Pin and the I2C
+ * (one copy, arducamCode.ts, the same functions the starter program prints, nested so they take the three objects).
+ */
+export const CAMERA_CAPTURE_PY = [
+  "def camera_capture(spi, cs, i2c):",
+  "    # Arducam Mini 2MP Plus: the picture as JPEG bytes; raises OSError when the wiring does not answer",
+  "    cs.init(Pin.OUT, value=1)",
+  "    def camera_xfer(out):",
+  "        back = bytearray(len(out))",
+  "        cs.value(0)",
+  "        spi.write_readinto(bytes(out), back)",
+  "        cs.value(1)",
+  "        return back",
+  "    def camera_i2c_write(data):",
+  "        i2c.writeto(CAMERA_I2C, bytes(data))",
+  "    def camera_i2c_read(n):",
+  "        return i2c.readfrom(CAMERA_I2C, n)",
+  ...arducamPython(ARDUCAM_NOTES.en, "picture")
+    .filter((l) => !l.startsWith("CAMERA_I2C"))
+    .map((l) => (l ? "    " + l : l)),
+  "    return picture()",
 ].join("\n");
 
 /** `range_mm(i2c)` in vizio.py: the VL53L0X's single-shot range (one copy, vl53l0xMath.ts), taking the I2C as the other I2C helpers do. */
@@ -514,8 +540,8 @@ class I2C:
 
 
 class SPI:
-    # The board's SPI port, write-only towards the wired device (R198): the bytes reach the device whose MOSI and SCK
-    # are wired to these pins, while its CS is low. Reads come back as zeros, as from a device that sends nothing.
+    # The board's SPI port (R198, R203): the bytes reach the device whose MOSI and SCK are wired to these pins, while its
+    # CS is low; a device that answers (the Arducam camera) sends bytes back, one for each byte sent, and a screen sends zeros.
     # rp2's SPI(0) defaults are SCK GP18, MOSI GP19, MISO GP16, the Pico's "SPI (default)" pins.
     MSB = 0
     LSB = 1
@@ -539,24 +565,29 @@ class SPI:
         return "SPI(%d, baudrate=%d, polarity=%d, phase=%d, bits=8, sck=%d, mosi=%d)" % (self._id, self._baudrate, self._mode[0], self._mode[1], self._sck, self._mosi)
 
     def write(self, buf):
-        # only SPI mode 0, MSB first, reaches a screen as its bytes; any other mode is noise to it
+        # only SPI mode 0, MSB first, reaches a device as its bytes; any other mode is noise to it
         if self._mode == (0, 0, 0):
             _b.spi_write(self._sck, self._mosi, bytes(buf))
         return None
 
+    def _xfer(self, out):
+        # what the wired device (the Arducam camera) clocks back while the bytes go out; a device that only listens gives zeros
+        if self._mode == (0, 0, 0):
+            return bytes(_b.spi_transfer(self._sck, self._mosi, bytes(out)))
+        return bytes(len(out))
+
     def read(self, nbytes, write=0x00):
-        self.write(bytes([write]) * nbytes)
-        return bytes(nbytes)
+        return self._xfer(bytes([write]) * nbytes)
 
     def readinto(self, buf, write=0x00):
-        self.write(bytes([write]) * len(buf))
+        data = self._xfer(bytes([write]) * len(buf))
         for i in range(len(buf)):
-            buf[i] = 0
+            buf[i] = data[i]
 
     def write_readinto(self, write_buf, read_buf):
-        self.write(write_buf)
+        data = self._xfer(write_buf)
         for i in range(len(read_buf)):
-            read_buf[i] = 0
+            read_buf[i] = data[i]
 
 
 class SoftSPI(SPI):
@@ -828,6 +859,12 @@ ${ALPHA_TEXT_PY}
 
 
 ${EPAPER_SHOW_PY}
+
+
+CAMERA_I2C = 0x30  # the Arducam camera's OV2640, 0x60 to write
+
+
+${CAMERA_CAPTURE_PY}
 
 
 # ---- serial parts: real code over machine.UART (it runs on a Pico 2 as it is)

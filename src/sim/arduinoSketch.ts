@@ -37,6 +37,8 @@ import type { Lang } from "../i18n/lang";
 import { spareSerialPorts } from "../parts/serialPorts";
 import { SCREEN_COLOURS, SCREEN_SPECS, type ScreenType } from "./devices/screenMath";
 import { screenCpp, spiBeginCpp } from "./devices/screenCode";
+import { arducamCpp, arducamSpiBeginCpp } from "./devices/arducamCode";
+import { ARDUCAM_NOTES } from "../i18n/arducam";
 import { SCREEN_NOTES } from "../i18n/screens";
 
 /** A board pin a device uses: the board's pin id, the sketch's constant, the pin's mode. */
@@ -77,6 +79,8 @@ export type ConsoleDevice = (
   | { kind: "epaper"; name: string; din: ConsolePin; clk: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin; busy: ConsolePin }
   // A colour screen on the board's SPI port (R198): CS, DC and RST, and the backlight pin where it has one, are plain outputs.
   | { kind: "screen"; name: string; type: ScreenType; sck: ConsolePin; mosi: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin | null; backlight: ConsolePin | null }
+  // The Arducam Mini 2MP Plus (R203): SPI for the ArduChip and the picture, I²C for the sensor; CS is a plain output.
+  | { kind: "spicam"; name: string; sck: ConsolePin; mosi: ConsolePin; miso: ConsolePin; cs: ConsolePin }
   | { kind: "led"; name: string; pin: ConsolePin }
   | { kind: "buzzer"; name: string; pin: ConsolePin }
   | { kind: "pixels"; name: string; pin: ConsolePin; count: number }
@@ -283,6 +287,13 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: "epaper", name: next("epaper", true), din, clk, cs, dc, rst, busy });
         break;
       }
+      case "arducam-mini-2mp-plus": {
+        if (!has(id, "sck") || !has(id, "mosi") || !has(id, "miso") || !has(id, "cs") || !has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        devices.push({ kind: "spicam", name: next("camera", true), sck: take(id, "sck")!, mosi: take(id, "mosi")!, miso: take(id, "miso")!, cs: take(id, "cs")! });
+        break;
+      }
       case "st7735r-tft-128x160":
       case "st7789-tft-240x240":
       case "gc9a01-tft-round":
@@ -452,7 +463,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 
 export const isReadable = (d: ConsoleDevice): boolean =>
   d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "orientation" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "lidar" ||
-  d.kind === "tof" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" || d.kind === "motorEncoder" ||
+  d.kind === "tof" || d.kind === "spicam" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" || d.kind === "motorEncoder" ||
   (d.kind === "pin" && d.readable);
 
 /** The help text: the base list, with a line for each device that has its own command before the device names. */
@@ -587,7 +598,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "alpha" || d.kind === "imu" || d.kind === "orientation" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "driverServo");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "alpha" || d.kind === "imu" || d.kind === "orientation" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "spicam" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -1450,6 +1461,39 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         );
         break;
       }
+      case "spicam": {
+        addInclude("<SPI.h>");
+        ensureMode(d.cs, "OUTPUT");
+        funcs.push(...arducamCpp(n, d.cs.constName, ARDUCAM_NOTES[lang]), "");
+        // One SPI.begin() however many parts share the port; this one names MISO too, so it replaces a screen's (which leaves MISO out).
+        const line = arducamSpiBeginCpp(boardType, d.sck.constName, d.miso.constName, d.mosi.constName);
+        const at = setup.findIndex((x) => x.startsWith("SPI.begin("));
+        if (at < 0) setup.push(`// ${oneLine(c.cameraSpi)}`, line);
+        else if (setup[at].endsWith(", -1, " + d.mosi.constName + ");")) setup[at] = line;
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        setup.push(`digitalWrite(${d.cs.constName}, HIGH);`);
+        funcs.push(
+          `void read_${n}() {`,
+          `  bool jpeg = false;`,
+          `  long size = ${n}_capture(&jpeg);`,
+          `  if (size == -1) {`,
+          `    ${say(() => t.cameraNoSpi(n))}`,
+          `  } else if (size == -2) {`,
+          `    ${say(() => t.cameraNoSensor(n))}`,
+          `  } else if (size == -3) {`,
+          `    ${say(() => t.cameraNoFrame(n))}`,
+          `  } else if (size < 0) {`,
+          `    ${say(() => t.cameraEmpty(n))}`,
+          `  } else if (jpeg) {`,
+          `    ${say((v) => t.cameraPicture(n, v), "String(size)")}`,
+          `  } else {`,
+          `    ${say((v) => t.cameraNotJpeg(n, v), "String(size)")}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        break;
+      }
       case "screen": {
         addInclude("<SPI.h>");
         ensureMode(d.cs, "OUTPUT");
@@ -1479,7 +1523,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         if (!funcs.includes(PARSE_NUMBERS)) funcs.push(...parseNumbersFunc(c.parseNumbers));
         // One SPI.begin() however many screens there are: they share the port, each with its own CS.
         const begin = `// ${oneLine(c.screenSpi)}`;
-        if (!setup.includes(begin)) setup.push(begin, spiBeginCpp(boardType, d.sck.constName, d.mosi.constName));
+        if (!setup.includes(begin) && !setup.some((x) => x.startsWith("SPI.begin("))) setup.push(begin, spiBeginCpp(boardType, d.sck.constName, d.mosi.constName));
         setup.push(
           `digitalWrite(${d.cs.constName}, HIGH);`,
           ...(d.backlight ? [`digitalWrite(${d.backlight.constName}, HIGH);`] : []),

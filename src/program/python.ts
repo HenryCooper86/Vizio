@@ -21,6 +21,7 @@ import { climateMaths } from "../sim/py/common";
 import { oledScreen } from "../sim/oledScreens";
 import { BT_BAUD, ECHO_TIMEOUT_US, OLED_ADDRESS, SERVO_MAX_US, SERVO_MIN_US } from "../sim/sketchText";
 import { SCREEN_BACKGROUND, SCREEN_INK, TEXT_SIZE } from "../sim/devices/screenMath";
+import { ARDUCAM_SPI_HZ, arducamPython } from "../sim/devices/arducamCode";
 import { SCREEN_SPI_HZ, linuxChipSelect, screenPython } from "../sim/devices/screenCode";
 import type { Library, Written } from "./cpp";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
@@ -137,7 +138,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
   const orSilent = (body: string[], label: string, message = t.noAnswer, error = "OSError"): string[] => ["try:", ...indent(body), `except ${error}:`, ...indent([say(label, message)])];
 
   // ---- the buses
-  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver"].includes(j.kind));
+  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind));
   const api = micro ? "machine" : "smbus";
   if (plan.bus && onBus) {
     if (micro) {
@@ -147,7 +148,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       extras.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)));
       const controller = plan.bus.controller ?? "";
       extras.push(`I2C_BUS = ${plan.bus.bus ?? Number(/\d+$/.exec(controller)?.[0] ?? 0)}${hobot ? `  ${note(t.i2cBusLook(controller))}` : ""}`);
-      if (plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "clock", "lcd", "alpha", "servoDriver"].includes(j.kind))) {
+      if (plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "clock", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind))) {
         imports.add("from smbus2 import SMBus");
         needPip("smbus2");
         starts.push("try:", "    bus = SMBus(I2C_BUS)", "except OSError:", `    raise SystemExit(${pyString(t.i2cClosed)})`);
@@ -768,6 +769,42 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       functions.push([`def ${g}(pattern):`, ...indent([note(t.epaperSpi), ...bare(epaperPython("", (p, l) => set(of[p], l), level(j.busy)))])]);
       fn(`${f}()`, [t.epaperOnce], [`${g}("stripes")`]);
       tries.push(`${f}()`);
+    },
+    spicam(j, label) {
+      const f = named("take_picture");
+      imports.add("import time");
+      // A CS on CE0 or CE1 is the Linux SPI driver's: the port is opened on it and the program leaves the pin alone.
+      const ce = zero ? linuxChipSelect(plan.board.type, j.cs.sp.number) : null;
+      if (ce === null) output(j.cs, true);
+      let xfer: string[];
+      let i2cIo: string[];
+      if (micro) {
+        fromModule.add("Pin").add("SPI");
+        starts.push(note(t.cameraNotes.spi), `camera_spi = SPI(0, baudrate=${ARDUCAM_SPI_HZ}, sck=Pin(${pin(j.sck)}), mosi=Pin(${pin(j.mosi)}), miso=Pin(${pin(j.miso)}))`);
+        xfer = ["def camera_xfer(out):", "    back = bytearray(len(out))", `    ${set(j.cs, 0)}`, "    camera_spi.write_readinto(bytes(out), back)", `    ${set(j.cs, 1)}`, "    return back"];
+        i2cIo = ["def camera_i2c_write(data):", "    i2c.writeto(CAMERA_I2C, bytes(data))", "", "def camera_i2c_read(n):", "    return i2c.readfrom(CAMERA_I2C, n)"];
+      } else {
+        imports.add("import spidev");
+        imports.add("from smbus2 import i2c_msg");
+        needPip("spidev");
+        pin(j.sck);
+        pin(j.mosi);
+        pin(j.miso);
+        const spiBus = `SPI_BUS = 0  ${note(t.spiBusLook)}`;
+        if (!extras.includes(spiBus)) extras.push(spiBus);
+        starts.push(note(t.cameraNotes.spi), "camera_spi = spidev.SpiDev()");
+        xfer = ["def camera_xfer(out):", ...(ce === null ? [`    ${set(j.cs, 0)}`] : []), "    back = camera_spi.xfer2(list(out))", ...(ce === null ? [`    ${set(j.cs, 1)}`] : []), "    return back"];
+        i2cIo = ["def camera_i2c_write(data):", "    bus.i2c_rdwr(i2c_msg.write(CAMERA_I2C, list(data)))", "", "def camera_i2c_read(n):", "    msg = i2c_msg.read(CAMERA_I2C, n)", "    bus.i2c_rdwr(msg)", "    return list(msg)"];
+      }
+      helpers.push([...arducamPython(t.cameraNotes).slice(0, 2), ...xfer, "", ...i2cIo], arducamPython(t.cameraNotes).slice(2));
+      const opened = micro ? [] : [...(ce !== null ? [note(t.screenCe(ce))] : []), `camera_spi.open(SPI_BUS, ${ce ?? 0})`, `camera_spi.max_speed_hz = ${ARDUCAM_SPI_HZ}`, "camera_spi.mode = 0"];
+      if (opened.length) {
+        const g = named("open_camera");
+        fn(`${g}()`, [], orSilent(opened, label, t.spiClosed));
+        tries.push(`${g}()`);
+      }
+      fn(`${f}()`, [t.camera], ["try:", ...indent([`picture = camera_capture()`, say(label, t.cameraReading, "len(picture)")]), "except OSError as error:", ...indent([say(label, "{0}", "error")])]);
+      loop.push(`${f}()`);
     },
     screen(j, label) {
       const n = named("screen");

@@ -55,7 +55,7 @@ test.describe("the wiring guides", () => {
   test("the index lists every page, and the Chinese pages are a press away", async ({ page }) => {
     await page.goto("/wiring/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wiring guides");
-    await expect(page.locator('main a[href^="/wiring/"][href$=".html"]')).toHaveCount(770);
+    await expect(page.locator('main a[href^="/wiring/"][href$=".html"]')).toHaveCount(784);
     await page.locator("[data-other-lang]").click();
     await expect(page).toHaveURL(/\/wiring\/zh\/$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");

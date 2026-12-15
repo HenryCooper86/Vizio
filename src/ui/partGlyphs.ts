@@ -145,6 +145,8 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "cam-s100-mipi": [rect(2, 6, 13, 12, 2), p("M15 9h4l3-2v10l-3-2h-4"), p("M6 10h.01")],
   // RDK S100 GMSL camera: a sealed cube on its coax lead.
   "cam-gmsl": [rect(5, 2, 14, 13, 2), circle(12, 8.5, 3), p("M12 15v2a4 4 0 0 0 4 4h5")],
+  // Arducam Mini 2MP Plus: a small square camera board, the lens in its holder, the 8-pin header along the foot.
+  "cam-arducam": [rect(4, 2, 16, 20, 1.5), rect(7, 4.5, 10, 10, 1), circle(12, 9.5, 2.5), p("M7 19h.01M9 19h.01M11 19h.01M13 19h.01M15 19h.01M17 19h.01")],
   // Yahboom IMX219: a camera board on its bracket.
   "cam-imx219": [rect(4, 3, 16, 12, 1.5), circle(12, 9, 3), p("M8 15l-2.5 6M16 15l2.5 6")],
   // RealSense D457: the long bar with its row of apertures.

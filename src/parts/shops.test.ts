@@ -88,6 +88,7 @@ const JD_URLS: [string, string][] = [
   ["rdk-x3-camera-rs400w", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS400W&enc=utf-8"],
   ["rdk-x3-camera-rs800w", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS800W&enc=utf-8"],
   ["rdk-stereo-camera", "https://search.jd.com/Search?keyword=RDK%20%E5%8F%8C%E7%9B%AE%E6%91%84%E5%83%8F%E5%A4%B4%E6%A8%A1%E7%BB%84%20%E7%AB%8B%E4%BD%93%E7%9B%B8%E6%9C%BA&enc=utf-8"],
+  ["arducam-mini-2mp-plus", "https://search.jd.com/Search?keyword=" + encodeURIComponent("Arducam Mini 2MP Plus OV2640 SPI 摄像头模块") + "&enc=utf-8"],
   ["yahboom-imx219-camera", "https://search.jd.com/Search?keyword=%E4%BA%9A%E5%8D%9A%E6%99%BA%E8%83%BD%20IMX219%20%E6%91%84%E5%83%8F%E5%A4%B4%2077%E5%BA%A6&enc=utf-8"],
   ["realsense-d457", "https://search.jd.com/Search?keyword=Intel%20RealSense%20D457%20GMSL&enc=utf-8"],
   ["ld19-lidar", "https://search.jd.com/Search?keyword=LD19%20%E6%BF%80%E5%85%89%E9%9B%B7%E8%BE%BE%20DTOF%20360%E5%BA%A6&enc=utf-8"],

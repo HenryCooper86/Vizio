@@ -3,6 +3,7 @@
 
 import type { DeviceFactory } from "../types";
 import { a4988 } from "./a4988";
+import { arducam } from "./arducam";
 import { bme280 } from "./bme280";
 import { bh1750 } from "./bh1750";
 import { ds3231 } from "./ds3231";
@@ -51,6 +52,7 @@ import { ws2812b } from "./ws2812b";
 
 export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.freeze({
   "hc-sr04": hcSr04,
+  "arducam-mini-2mp-plus": arducam,
   "lcd-1602-i2c": lcd1602,
   "max7219-matrix": max7219,
   "max7219-digits": max7219Digits,

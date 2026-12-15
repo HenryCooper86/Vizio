@@ -417,6 +417,8 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
     imu: (j) => helperRead(j, "imu_accel"),
     climate: (j) => helperRead(j, "climate"),
     lux: (j) => helperRead(j, "lux"),
+    // The Arducam (R203): the console's own camera_capture() takes a picture; reading it is the proof.
+    spicam: (j) => helperRead(j, "camera_capture"),
     orientation: (j) => helperRead(j, "orientation"),
     tof: (j) => helperRead(j, "range_mm"),
     clock: (j) => helperRead(j, "rtc_time"),

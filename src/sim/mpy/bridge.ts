@@ -169,9 +169,31 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
       if (targets.length) {
         const js = toJs(bytes);
         const data = js instanceof Uint8Array ? js : byteList(bytes);
-        for (const d of targets) d.spiWrite!(data, board.now());
+        for (const d of targets) {
+          if (d.spiWrite) d.spiWrite(data, board.now());
+          else d.spiExchange?.(data, board.now());
+        }
       }
       activity();
+    },
+    /**
+     * machine.SPI's read(), readinto() and write_readinto(): the bytes go as in `spi_write`, and what the wired device
+     * clocks back (the Arducam camera's ArduChip, R203) comes back as a list the same length. A device that only listens,
+     * or no device, gives zeros.
+     */
+    spi_transfer(sck: number, mosi: number, bytes: unknown): number[] {
+      const onMosi = boardPin(mosi);
+      const onSck = boardPin(sck);
+      const targets = onMosi && onSck ? board.spiOn(onSck, onMosi) : [];
+      const js = toJs(bytes);
+      const data = js instanceof Uint8Array ? js : byteList(bytes);
+      let back: number[] | null = null;
+      for (const d of targets) {
+        if (d.spiExchange) back ??= d.spiExchange(data, board.now());
+        else d.spiWrite?.(data, board.now());
+      }
+      activity();
+      return back ?? Array.from({ length: data.length }, () => 0);
     },
     /** Text on the display at `addr` (the SSD1306): Vizio's text path, as the scripted shells use. */
     oled_text(addr: number, lines: unknown) {

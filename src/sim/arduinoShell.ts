@@ -46,6 +46,7 @@ import {
   isReadable,
 } from "./arduinoSketch";
 import { oledScreen } from "./oledScreens";
+import { ARDUCAM_SENSOR_ADDRESS, arducamCapture, isJpeg } from "./devices/arducamMath";
 import type { ConsoleDevice } from "./arduinoSketch";
 import { SCREEN_SPECS, colourOf, fillSteps, rectSteps, startSteps, textSteps, type ScreenStep } from "./devices/screenMath";
 
@@ -196,6 +197,25 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         const i2c = LUX_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
         const lux = i2c && luxReading({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
         return lux === null || lux === undefined ? t.noAnswer(n) : t.lux(n, lux.toFixed(1));
+      }
+      case "spicam": {
+        // The sketch's capture, step for step: it clocks the ArduChip with CS held low for each cycle and reaches the sensor on I²C.
+        const chip = chipOf(d.partId);
+        const cs = (v: 0 | 1) => board.write(d.cs.boardPin, level(v));
+        const i2c = board.i2cDevice(ARDUCAM_SENSOR_ADDRESS)?.i2c;
+        const r = arducamCapture({
+          spi(bytes) {
+            cs(0);
+            const back = chip?.spiExchange?.(bytes, board.now()) ?? bytes.map(() => 0);
+            cs(1);
+            return back;
+          },
+          i2cWrite: (bytes) => (i2c ? (i2c.write(bytes, board.now()), true) : false),
+          i2cRead: (count) => i2c?.read(count, undefined, board.now()) ?? [],
+          wait: (ms) => board.tick(ms),
+        });
+        if (!r.ok) return r.why === "spi" ? t.cameraNoSpi(n) : r.why === "sensor" ? t.cameraNoSensor(n) : r.why === "timeout" ? t.cameraNoFrame(n) : t.cameraEmpty(n);
+        return isJpeg(r.bytes) ? t.cameraPicture(n, String(r.bytes.length)) : t.cameraNotJpeg(n, String(r.bytes.length));
       }
       case "clock": {
         // The sketch sets the pointer to 00h and reads seven bytes from 0x68.

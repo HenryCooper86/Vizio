@@ -644,6 +644,133 @@
     "ports": null,
     "ties": null
   },
+  "arducam-mini-2mp-plus": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-miso"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "source": "https://docs.arducam.com/Arduino-SPI-camera/Legacy-SPI-camera/Hardware/Arducam-Shield-Mini-2MP-Plus/",
+            "value": 70
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://docs.arducam.com/Arduino-SPI-camera/Legacy-SPI-camera/Hardware/Arducam-Shield-Mini-2MP-Plus/",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://docs.arducam.com/Arduino-SPI-camera/Legacy-SPI-camera/Hardware/Arducam-Shield-Mini-2MP-Plus/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://docs.arducam.com/Arduino-SPI-camera/Legacy-SPI-camera/Hardware/Arducam-Shield-Mini-2MP-Plus/",
+            "value": 70
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "arduino-mega-2560-r3": {
     "pins": {
       "usb=false": [
