@@ -5,8 +5,9 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BH1750, BME280, DS3231, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
+  BH1750, BME280, DS3231, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
 } from "./common";
+import { oledScreen } from "../oledScreens";
 import { dhtDecode } from "../devices/dht22Math";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
@@ -440,16 +441,20 @@ export function micropythonBindings(board: SimBoard): Bindings {
     );
   }
 
-  const oled = wiredOfType(board, OLED)[0];
+  const oled = wiredOled(board)[0];
   if (oled && setupPinOf(oled, "sda") && setupPinOf(oled, "scl")) {
     natives.oled_text = oledTextNative(oled);
+    const size = oledScreen(oled.part.type);
+    const screen = size.micropython;
     src.push(
       "def oled_text(line1, line2='', line3='', line4=''):",
-      "    # needs ssd1306.py from the MicroPython drivers (copy it to the board)",
-      "    import ssd1306",
-      "    oled = ssd1306.SSD1306_I2C(128, 64, i2c)",
+      screen.module === "sh1106"
+        ? "    # needs sh1106.py (mpremote mip install github:robert-hh/SH1106): the SH1106 is not an SSD1306"
+        : "    # needs ssd1306.py from the MicroPython drivers (copy it to the board)",
+      `    import ${screen.module}`,
+      `    oled = ${screen.ctor}`,
       "    oled.fill(0)",
-      "    for row, text in enumerate((line1, line2, line3, line4)):",
+      `    for row, text in enumerate((line1, line2, line3, line4)${size.rows < 4 ? `[:${size.rows}]` : ""}):`,
       "        oled.text(text, 0, row * 16)",
       "    oled.show()",
       "",

@@ -87,7 +87,7 @@ describe("part shapes (R169)", () => {
       for (const f of shape.features) {
         const dims = Object.entries(f).filter(([k, v]) => ["w", "d", "h", "t", "diameter", "size"].includes(k) && typeof v === "number");
         for (const [k, v] of dims) expect(v as number, `${id} ${f.kind}.${k}`).toBeGreaterThan(0);
-        if (f.kind === "header") expect([2.54, 2.0, 1.27], `${id} header pitch`).toContain(f.pitch);
+        if (f.kind === "header") expect([2.54, 2.0, 1.27, 1.25], `${id} header pitch`).toContain(f.pitch);
       }
     }
   });

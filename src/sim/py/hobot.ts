@@ -17,7 +17,8 @@ import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled } from "./common";
+import { oledScreen } from "../oledScreens";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
@@ -424,18 +425,19 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  const oled = wiredOfType(board, OLED)[0];
+  const oled = wiredOled(board)[0];
   if (oled && onI2c(oled)) {
     natives.oled_text = oledTextNative(oled);
+    const screen = oledScreen(oled.part.type);
     src.push(
       "def oled_text(line1, line2='', line3='', line4=''):",
       "    # needs a driver library, for example: pip install luma.oled",
       "    from luma.core.interface.serial import i2c",
       "    from luma.core.render import canvas",
-      "    from luma.oled.device import ssd1306",
-      "    oled = ssd1306(i2c(port=I2C_BUS, address=0x3C))",
+      `    from luma.oled.device import ${screen.luma.cls}`,
+      `    oled = ${screen.luma.cls}(i2c(port=I2C_BUS, address=0x3C)${screen.luma.size})`,
       "    with canvas(oled) as draw:",
-      "        for row, text in enumerate([line1, line2, line3, line4]):",
+      `        for row, text in enumerate([line1, line2, line3, line4]${screen.rows < 4 ? `[:${screen.rows}]` : ""}):`,
       "            draw.text((0, row * 16), text, fill='white')",
       "",
     );

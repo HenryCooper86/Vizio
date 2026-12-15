@@ -110,9 +110,10 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
     case "oled":
       return (
         <>
-          <rect x={-48} y={-17} width={96} height={34} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
-          {v.lines.slice(0, 4).map((line, i) => (
-            <text key={i} x={-44} y={-9 + i * 8} fontSize={6.5} fontFamily={MONO} fill="#CFE8FF">{line.slice(0, 16)}</text>
+          {/* A smaller screen (R197) draws its own size: 6 px a character, 8 px a row; the 128x64's 16 x 4 is the default. */}
+          <rect x={-3 * (v.columns ?? 16)} y={-4 * (v.rows ?? 4) - 1} width={6 * (v.columns ?? 16)} height={8 * (v.rows ?? 4) + 2} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          {v.lines.slice(0, v.rows ?? 4).map((line, i) => (
+            <text key={i} x={-3 * (v.columns ?? 16) + 4} y={-4 * (v.rows ?? 4) + 7 + i * 8} fontSize={6.5} fontFamily={MONO} fill="#CFE8FF">{line.slice(0, v.columns ?? 16)}</text>
           ))}
         </>
       );

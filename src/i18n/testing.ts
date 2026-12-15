@@ -93,7 +93,7 @@ export const PART_TEXT_NAMES = [
   // the example projects' blurbs name boards and parts as printed
   "Arduino Uno R3", "Arduino Uno", "Arduino Nano", "ESP32 DevKitC", "Raspberry Pi Pico 2", "Raspberry Pi 5", "RDK X5",
   "RDK X3", "Camera Module 3", "LD19", "HC-SR04", "L298N", "NEMA 17", "OLED", "UART", "Echo",
-  "SSD1306 OLED", "SoftwareSerial", "Songle SRD-05VDC-SL-C", "HC-05",
+  "SSD1306 OLED", "SSD1306", "SSD1315", "ssd1306", "ssd1315", "sh1106", "MicroPython", "SH1106", "SH110X", "DisplayModule", "DM-OLED13-637", "U8g2", "luma.oled", "MX1.25", "SoftwareSerial", "Songle SRD-05VDC-SL-C", "HC-05",
   "NEMA", "Pololu", "A4988", "ESP32",
   // connectors, standards and silkscreen as printed
   "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "Mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",

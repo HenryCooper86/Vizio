@@ -256,6 +256,18 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "常见的 0.96 英寸 128x64 SSD1306 OLED 模块，4 个引脚，通过 I²C 通信，地址为 0x3C（个别为 0x3D）。大多数带 3.3 V 稳压器和 I²C 上拉电阻，可用 3.3 V 或 5 V 供电；请查看你手上的这块，因为有些板子只能用 3.3 V。SDA 和 SCL 接主板的 I²C 引脚（Uno 上是 A4 和 A5）。有些板子的 VCC 和 GND 位置相反，请按板上印的标记接线。",
   },
+  "ssd1306-oled-128x32-i2c": {
+    description:
+      "Waveshare 的 0.91 英寸 OLED 模块：128x32 像素，SSD1306 控制器，四个引脚，只支持 I²C，可用 3.3 V 或 5 V 供电（自带 3.3 V 稳压器）。地址是 SSD1306 的 0x3C（SA0 为高电平时是 0x3D），Waveshare 的页面没有写出这个地址。它的屏幕只有 0.96 英寸模块的一半高，所以程序必须把高度设为 32（只用控制器 64 行中的一半）。引脚按 Waveshare 的顺序排列：VCC、GND、SDA、SCL；请按板上印的标记接线。",
+  },
+  "sh1106-oled-i2c": {
+    description:
+      "DisplayModule 的 DM-OLED13-637：1.3 英寸 128x64 单色 OLED，SH1106 控制器，四个引脚，通过 I²C 通信，地址为 0x3C（数据手册允许把控制器的 D/C# 引脚接高电平，此时为 0x3D）。供电 2.8 V 到 5.5 V；模块自带稳压器和 I²C 上拉电阻。SH1106 不是 SSD1306：它的显存有 132 列，所以显示的 128 列从第 2 列开始，而且只有页寻址。请使用 SH1106 的驱动（U8g2 的 SH1106、Adafruit 的 SH110X、luma.oled 的 sh1106），否则用 SSD1306 驱动画面会偏两个像素。请按板上印的标记接线。",
+  },
+  "waveshare-oled-049-i2c": {
+    description:
+      "Waveshare 的 0.49 英寸 OLED 模块：64x32 像素，SSD1315 控制器（命令与 SSD1306 相同），15.5 x 13 mm 的小板，带四针 MX1.25 接口，只支持 I²C。它可用 3.3 V（Waveshare 的默认值）或 5 V 供电；板上有稳压器和电平转换开关，其 10 kΩ 上拉电阻接到 VCC，所以 SDA 和 SCL 空闲时的电平就是你给它供电的电压：3.3 V 主板请用 3.3 V 供电。它的 64 列位于控制器 128 列的中间，所以驱动必须加 32 列的偏移（MicroPython 的 ssd1306 对 64 宽的屏幕会这样做，luma.oled 的 ssd1315 也一样）。引脚按 Waveshare 的顺序排列：VCC、GND、SDA、SCL。地址默认是 SSD1315 的 0x3C（SA0 为高电平时是 0x3D）。",
+  },
   "lcd-1602-i2c": {
     description:
       "背面焊好 I²C 转接板的 16x2 字符液晶屏（HD44780 型），只需四根线：GND、VCC、SDA、SCL。工作电压为 5 V。转接板是 PCF8574 端口扩展芯片，地址为 0x27（PCF8574AT 的板子是 0x3F；焊盘 A0–A2 可以改地址）。请转动背面的蓝色电位器，直到字符显示出来。用 5 V 供电时，它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。",

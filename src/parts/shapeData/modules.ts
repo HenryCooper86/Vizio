@@ -41,6 +41,9 @@ const BH1750_DS = "https://wemos-docs.readthedocs.io/en/latest/_static/files/bh1
 const ADA_RTC_SHOP = "https://www.adafruit.com/product/3013";
 const DS3231_DS = "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf";
 const OLED_DRAW = "https://www.lcdwiki.com/res/MC096GX/MC096GX-size-EN.jpg";
+const SH1106_DS = "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf";
+const WS091_PAGE = "https://www.waveshare.com/0.91inch-oled-module.htm";
+const WS049_PAGE = "https://www.waveshare.com/0.49inch-OLED-Module.htm";
 const HC05_DIM = "https://components101.com/sites/default/files/inline-images/HC-05-Dimensions.png";
 const HC05_PROTO = "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/";
 const HC05_MOD = "https://asset.conrad.com/media10/add/160267/c1/-/en/002268248DS00/tehnicni-podatki-2268248-tru-components-tc-9072992-bluetooth-prenosni-modul-1-kos.pdf";
@@ -306,6 +309,56 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // Pins (R182): SCL and SDA are the third and fourth pins from the left in both orders; which of the first two is VCC differs
       // between makers, so those two are left unmapped.
       { kind: "header", source: OLED_DRAW, estimate: true, x: 9.84, y: 24.8, z: 1.2, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: [null, null, "scl", "sda"] },
+    ],
+  },
+
+  // ------------------------------------------------------------ SH1106 1.3 OLED (R197)
+  "sh1106-oled-i2c": {
+    // DisplayModule's DM-OLED13-637 module drawing (data sheet 4.2): 35.4 x 33.5 x 2.7 mm, active area 29.42 x 14.7, four holes, the four header pins at the top edge.
+    size: { source: SH1106_DS, estimate: true, w: 35.4, d: 33.5, h: 2.7 + 8.5 },
+    extraSources: [SH1106_DS],
+    features: [
+      // Outline: drawing. Hole centres 2.5 from the top edge and 2.99 from the sides (two dimensions read from the drawing) and, below, a mirror of them; diameter 3 read from "r 3": estimate. Thickness 1.2 from the side view (2.70 over all): estimate.
+      { kind: "pcb", source: SH1106_DS, estimate: true, x: 0, y: 0, w: 35.4, d: 33.5, t: 1.2, finish: "pcb-blue",
+        holes: [[2.99, 2.5, 3], [32.41, 2.5, 3], [2.99, 31.0, 3], [32.41, 31.0, 3]] },
+      // The glass: the panel drawing's 34.5 x 23 (panel size), flush with the bottom edge ("23.00" on the module drawing), centred across; 1.5 thick read as 2.70 - 1.20: estimate.
+      { kind: "box", source: SH1106_DS, estimate: true, x: 0.45, y: 10.5, z: 1.2, w: 34.5, d: 23, h: 1.5, finish: "black", label: "OLED" },
+      // Active area 29.42 x 14.7 (drawing), centred in the glass: its place is an estimate (the drawing gives 2.99 from the left edge and 13.89 for the pin group, not the rows).
+      { kind: "screen", source: SH1106_DS, x: 2.99, y: 14.65, z: 2.7, w: 29.42, d: 14.7 },
+      // Four header pins at the top edge, 13.89 from the left (drawing); 2.54 pitch, 2.5 from the top edge and the style are estimates. The pin order (GND, VCC_IN, SCL, SDA) is the data sheet's, but which end is pin 1 is not clear from the drawing, so no pins are mapped.
+      { kind: "header", source: SH1106_DS, estimate: true, x: 13.89, y: 2.5, z: 1.2, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // ------------------------------------------------------------ SSD1306 0.91 OLED, 128x32 (R197)
+  "ssd1306-oled-128x32-i2c": {
+    // Waveshare's page: module 36 x 12.5 mm, display area 22.38 x 5.58 mm, a PH2.0 4-pin connector; no drawing is on the page, so every place is an estimate.
+    size: { source: WS091_PAGE, w: 36, d: 12.5, h: 1.2 + 8.5 },
+    extraSources: [WS091_PAGE],
+    features: [
+      { kind: "pcb", source: WS091_PAGE, x: 0, y: 0, w: 36, d: 12.5, t: 1.2, finish: "pcb-blue" },
+      // The glass is not given on the page; the module's remaining length is taken for it (estimate), 1.45 thick as Adafruit's 0.91 inch panel: estimate.
+      { kind: "box", source: WS091_PAGE, estimate: true, x: 7, y: 0.5, z: 1.2, w: 29, d: 11.5, h: 1.45, finish: "black", label: "OLED" },
+      // Display area 22.38 x 5.58 (page); its place in the glass is an estimate.
+      { kind: "screen", source: WS091_PAGE, x: 10.4, y: 3.46, z: 2.65, w: 22.38, d: 5.58 },
+      // The PH2.0 connector (2.0 mm pitch, four pins) at the short end: its place and height are estimates; the wiki's order is VCC, GND, SDA, SCL, but which end is pin 1 is not drawn.
+      { kind: "header", source: WS091_PAGE, estimate: true, x: 2.0, y: 3.25, z: 1.2, pins: 4, rows: 1, pitch: 2.0, along: "y", style: "male-up" },
+    ],
+  },
+
+  // ------------------------------------------------------------ Waveshare 0.49 OLED, 64x32 (R197)
+  "waveshare-oled-049-i2c": {
+    // Waveshare's page: module 15.50 x 13.00 mm, display size 14.4 x 11.5 mm, pixel size 0.155 mm; an outline drawing is a picture on the page and could not be read, so places are estimates.
+    size: { source: WS049_PAGE, w: 15.5, d: 13, h: 1.2 + 8.5 },
+    extraSources: [WS049_PAGE],
+    features: [
+      { kind: "pcb", source: WS049_PAGE, x: 0, y: 0, w: 15.5, d: 13, t: 1.2, finish: "pcb-blue" },
+      // Display (glass) 14.4 x 11.5: page; centred across, at the top: estimate. 1.45 thick: estimate.
+      { kind: "box", source: WS049_PAGE, estimate: true, x: 0.55, y: 0, z: 1.2, w: 14.4, d: 11.5, h: 1.45, finish: "black", label: "OLED" },
+      // Active area: 64 x 32 pixels of 0.155 mm = 9.92 x 4.96 mm (page); its place in the glass is an estimate.
+      { kind: "screen", source: WS049_PAGE, estimate: true, x: 2.79, y: 3.3, z: 2.65, w: 9.92, d: 4.96 },
+      // The GH1.25 connector (schematic, four pins) along the bottom edge: place and height are estimates.
+      { kind: "header", source: WS049_PAGE, estimate: true, x: 5.4, y: 11.9, z: 1.2, pins: 4, rows: 1, pitch: 1.25, along: "x", style: "male-up" },
     ],
   },
 

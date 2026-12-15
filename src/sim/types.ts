@@ -27,7 +27,7 @@ export type SimVisual =
   | { kind: "led"; brightness: number } // an indicator LED, 0 (off) .. 1 (full)
   | { kind: "buzzer"; hz: number | null } // a passive buzzer: the square wave's frequency while it sounds, else null
   | { kind: "pixels"; colours: [number, number, number][] } // an addressable LED strip: one [r, g, b] (0..255 each) per LED
-  | { kind: "oled"; lines: string[] } // up to 4 lines of 16 characters (the character LCD shows its 2 here too)
+  | { kind: "oled"; lines: string[]; columns?: number; rows?: number } // up to 4 lines of 16 characters (the character LCD shows its 2 here too); `columns` and `rows` are a smaller screen's own (R197)
   | { kind: "matrix"; rows: number[] } // an 8x8 LED matrix: a byte a row, top first, bit 7 at the left
   | { kind: "lidar"; sweeping: boolean; angle: number } // the sweep's current angle, degrees
   | { kind: "sonar"; pinging: boolean; distanceCm: number | null }
