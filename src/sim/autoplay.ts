@@ -419,6 +419,9 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
     lux: (j) => helperRead(j, "lux"),
     // The Arducam (R203): the console's own camera_capture() takes a picture; reading it is the proof.
     spicam: (j) => helperRead(j, "camera_capture"),
+    // No shell command reads the gauge or the charger yet (R205); they are read over I²C by the program.
+    fuel: (j) => gap(j),
+    pd: (j) => gap(j),
     orientation: (j) => helperRead(j, "orientation"),
     tof: (j) => helperRead(j, "range_mm"),
     clock: (j) => helperRead(j, "rtc_time"),

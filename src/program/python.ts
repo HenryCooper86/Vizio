@@ -7,6 +7,8 @@
 import { pyString } from "../export/codeText";
 import type { CodeLanguage } from "../export/pinSetupModel";
 import { luxPython } from "../sim/devices/bh1750Math";
+import { gaugePython } from "../sim/devices/max17048Math";
+import { pdPython } from "../sim/devices/husb238Math";
 import { orientationPython } from "../sim/devices/bno085Math";
 import { CALIB_HIGH, CALIB_HIGH_LENGTH, CALIB_LOW, CALIB_LOW_LENGTH, CLIMATE_ADDRESSES, FORCED_CTRL_HUM, FORCED_CTRL_MEAS } from "../sim/devices/bme280Math";
 import { alphaPython, digits8Python, epaperPython, lcdPython, matrixPython, tm1637Python } from "../sim/devices/displayPython";
@@ -138,7 +140,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
   const orSilent = (body: string[], label: string, message = t.noAnswer, error = "OSError"): string[] => ["try:", ...indent(body), `except ${error}:`, ...indent([say(label, message)])];
 
   // ---- the buses
-  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind));
+  const onBus = plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "fuel", "pd", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind));
   const api = micro ? "machine" : "smbus";
   if (plan.bus && onBus) {
     if (micro) {
@@ -148,7 +150,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       extras.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)));
       const controller = plan.bus.controller ?? "";
       extras.push(`I2C_BUS = ${plan.bus.bus ?? Number(/\d+$/.exec(controller)?.[0] ?? 0)}${hobot ? `  ${note(t.i2cBusLook(controller))}` : ""}`);
-      if (plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "clock", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind))) {
+      if (plan.jobs.some((j) => ["imu", "climate", "lux", "fuel", "pd", "orientation", "clock", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind))) {
         imports.add("from smbus2 import SMBus");
         needPip("smbus2");
         starts.push("try:", "    bus = SMBus(I2C_BUS)", "except OSError:", `    raise SystemExit(${pyString(t.i2cClosed)})`);
@@ -383,6 +385,20 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       const m = named("measure_lux");
       functions.push([`def ${m}():`, ...indent([note(t.lux), ...bare(luxPython(api, ""))])]);
       fn(`${f}()`, [], orSilent([say(label, t.luxReading, `${m}()`)], label));
+      loop.push(`${f}()`);
+    },
+    fuel(_j, label) {
+      const f = named("read_battery");
+      const m = named("measure_battery");
+      functions.push([`def ${m}():`, ...indent([note(t.fuel), ...bare(gaugePython(api, ""))])]);
+      fn(`${f}()`, [], orSilent([`volts, percent = ${m}()`, say(label, t.fuelReading, "volts", "percent")], label));
+      loop.push(`${f}()`);
+    },
+    pd(_j, label) {
+      const f = named("read_charger");
+      const m = named("measure_charger");
+      functions.push([`def ${m}():`, ...indent([note(t.pd), ...bare(pdPython(api, ""))])]);
+      fn(`${f}()`, [], orSilent([`volts, amps = ${m}()`, "if volts is None:", ...indent([say(label, t.pdNone)]), "else:", ...indent([say(label, t.pdReading, "volts", "amps")])], label));
       loop.push(`${f}()`);
     },
     orientation(_j, label) {

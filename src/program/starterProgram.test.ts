@@ -425,7 +425,7 @@ describe("names are untrusted text", () => {
 describe("the words and the header", () => {
   it("has Chinese for everything but units and axes, with the same readings in each line", () => {
     const CJK = /[一-鿿]/;
-    const same = ["joystickX", "joystickY", "luxReading", "pip"];
+    const same = ["joystickX", "joystickY", "luxReading", "fuelReading", "pip"];
     const walk = (en: unknown, zh: unknown, path: string) => {
       if (typeof en === "string") {
         expect(zh, path).toBeTypeOf("string");

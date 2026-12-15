@@ -14397,6 +14397,876 @@
     "ports": null,
     "ties": null
   },
+  "husb238-pd": {
+    "pins": {
+      "volts=12,amps=1": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 12
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=12,amps=2": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 2000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 12
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=12,amps=3": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 3000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 12
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=15,amps=1": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 15
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=15,amps=2": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 2000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 15
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=15,amps=3": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 3000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 15
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=18,amps=1": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 18
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=18,amps=2": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 2000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 18
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=18,amps=3": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 3000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 18
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=20,amps=1": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 20
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=20,amps=2": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 2000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 20
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=20,amps=3": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 3000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 20
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=5,amps=1": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 5
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=5,amps=2": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 2000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 5
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=5,amps=3": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 3000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 5
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=9,amps=1": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 1000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 9
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=9,amps=2": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 2000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 9
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ],
+      "volts=9,amps=3": [
+        {
+          "group": "output",
+          "id": "vplus",
+          "kind": "power-out",
+          "label": "V+",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 3000
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout",
+            "value": 9
+          }
+        },
+        {
+          "group": "output",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "i2c",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "needs": [
+            "i2c-scl"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "i2c",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "needs": [
+            "i2c-sda"
+          ],
+          "side": "left",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "ili9341-tft-touch": {
     "pins": {
       "spiJumpers=false": [
@@ -16786,6 +17656,127 @@
         "out_minus"
       ]
     ]
+  },
+  "max17048-fuel-gauge": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/adafruit/Adafruit-MAX17048-PCB",
+            "value": 1.5
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-max17048-lipoly-liion-fuel-gauge-and-battery-monitor/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-max17048-lipoly-liion-fuel-gauge-and-battery-monitor/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/adafruit/Adafruit-MAX17048-PCB",
+            "value": 0.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "int",
+          "kind": "output",
+          "label": "INT",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "qstart",
+          "kind": "input",
+          "label": "QStart",
+          "minHigh": {
+            "source": "https://cdn.sparkfun.com/assets/3/e/b/0/b/MAX17048-MAX17049_Datasheet.pdf",
+            "value": 1.4
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "cellOnly": true,
+          "drawMa": {
+            "source": "https://cdn.sparkfun.com/assets/3/e/b/0/b/MAX17048-MAX17049_Datasheet.pdf",
+            "value": 0.04
+          },
+          "group": "battery",
+          "id": "bat",
+          "kind": "power-in",
+          "label": "Bat",
+          "maxInVolts": {
+            "source": "https://cdn.sparkfun.com/assets/3/e/b/0/b/MAX17048-MAX17049_Datasheet.pdf",
+            "value": 4.5
+          },
+          "minInVolts": {
+            "source": "https://cdn.sparkfun.com/assets/3/e/b/0/b/MAX17048-MAX17049_Datasheet.pdf",
+            "value": 2.5
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://cdn.sparkfun.com/assets/3/e/b/0/b/MAX17048-MAX17049_Datasheet.pdf",
+            "value": 0.023
+          }
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
   },
   "max7219-digits": {
     "pins": {
@@ -21121,6 +22112,537 @@
           "label": "GND",
           "required": true,
           "side": "bottom"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "pololu-s9v11f3s5": {
+    "pins": {
+      "output=3.3,input=cell": [
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2872",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2872",
+            "value": 1150
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.13
+          }
+        },
+        {
+          "group": "header",
+          "id": "en",
+          "kind": "input",
+          "label": "EN",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "minHigh": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.8
+          },
+          "pullUp": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "pg",
+          "kind": "output",
+          "label": "PG",
+          "side": "right"
+        }
+      ],
+      "output=3.3,input=mid": [
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2872",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 1500
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.13
+          }
+        },
+        {
+          "group": "header",
+          "id": "en",
+          "kind": "input",
+          "label": "EN",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "minHigh": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.8
+          },
+          "pullUp": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "pg",
+          "kind": "output",
+          "label": "PG",
+          "side": "right"
+        }
+      ],
+      "output=5,input=cell": [
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2872",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2872",
+            "value": 900
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 5
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.13
+          }
+        },
+        {
+          "group": "header",
+          "id": "en",
+          "kind": "input",
+          "label": "EN",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "minHigh": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.8
+          },
+          "pullUp": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "pg",
+          "kind": "output",
+          "label": "PG",
+          "side": "right"
+        }
+      ],
+      "output=5,input=mid": [
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2872",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 1500
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 5
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.13
+          }
+        },
+        {
+          "group": "header",
+          "id": "en",
+          "kind": "input",
+          "label": "EN",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "minHigh": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 0.8
+          },
+          "pullUp": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "pg",
+          "kind": "output",
+          "label": "PG",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "pololu-s9v11f5": {
+    "pins": {
+      "input=cell": [
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2836",
+            "value": 0.15
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2836",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2836",
+            "value": 800
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 5
+          }
+        }
+      ],
+      "input=high": [
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2836",
+            "value": 0.15
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2836",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2836",
+            "value": 1250
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 5
+          }
+        }
+      ],
+      "input=mid": [
+        {
+          "drawMa": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 0.2
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 16
+          },
+          "minInVolts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2836",
+            "value": 0.15
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "source": "https://www.pololu.com/product/2836",
+              "value": 0.85
+            },
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "vout",
+          "kind": "power-out",
+          "label": "VOUT",
+          "maxCurrentMa": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 1500
+          },
+          "required": true,
+          "side": "right",
+          "volts": {
+            "source": "https://www.pololu.com/product/2836",
+            "value": 5
+          }
         }
       ]
     },

@@ -62,6 +62,10 @@ export type PinDef = {
   }; // power-out / power-rail / motor-out: which input pins this output's current is drawn from
   usableFraction?: Figure; // battery + pin: share of the rated capacity a robot can use (0-1)
   powersPart?: boolean; // power-in/power-rail: feeding it powers the whole part
+  // power-in: the pin is the cell a gauge measures (the MAX17048's Bat), so
+  // "Connect it for me" feeds it only from a battery and never from a board's
+  // own rail, which would fit its voltage range but measure nothing (R205).
+  cellOnly?: boolean;
   required?: boolean; // must be connected for the part to work (rule 7)
   // required pins: the todo's fix for this pin, in place of the generic "Wire
   // X to …" step, when the maker's own instruction says more (the LD19's

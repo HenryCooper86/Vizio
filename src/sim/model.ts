@@ -105,6 +105,11 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
         if (np.ref.part !== boardId && !pinsOf.has(np.ref.part) && (POWER_TYPES.includes(t) || t === "bus-servo-adapter"))
           pinsOf.set(np.ref.part, []);
       }
+  // The cell a fuel gauge measures: a battery on a listed part's cell-only pin (R205).
+  for (const n of nets)
+    if (n.pins.some((np) => np.def.cellOnly && pinsOf.has(np.ref.part)))
+      for (const np of n.pins)
+        if (np.ref.part !== boardId && !pinsOf.has(np.ref.part) && POWER_TYPES.includes(typeOf(np.ref.part))) pinsOf.set(np.ref.part, []);
   for (let grew = true; grew; ) {
     grew = false;
     for (const n of nets) {

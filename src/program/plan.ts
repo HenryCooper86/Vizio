@@ -26,6 +26,8 @@ import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH } from "../sim/devices/bh1750Math";
 import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "../sim/devices/bno085Math";
 import { CLIMATE_ADDRESSES } from "../sim/devices/bme280Math";
 import { DS3231_ADDRESS } from "../sim/devices/ds3231Math";
+import { MAX17048_ADDRESS } from "../sim/devices/max17048Math";
+import { HUSB238_ADDRESS } from "../sim/devices/husb238Math";
 import { H_BRIDGES } from "../sim/devices/hBridge";
 import { PCA9685_ADDRESS } from "../sim/devices/pca9685Math";
 import { VL53L0X_ADDRESS } from "../sim/devices/vl53l0xMath";
@@ -74,6 +76,8 @@ export type Job = Base &
     | { kind: "imu"; address: number }
     | { kind: "climate" }
     | { kind: "lux" }
+    | { kind: "fuel" }
+    | { kind: "pd" }
     | { kind: "orientation" }
     | { kind: "tof" }
     | { kind: "clock" }
@@ -102,6 +106,9 @@ export type Job = Base &
   );
 export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 
+/** The regulators that get a reason in the list of what is left out (R205); other supplies are not listed. */
+const REGULATORS: ReadonlySet<string> = new Set(["pololu-s9v11f5", "pololu-s9v11f3s5"]);
+
 /** Why a part wired to the board is not in the program. */
 export type Reason =
   | { why: "problem" }
@@ -112,7 +119,7 @@ export type Reason =
   | { why: "sharedPin"; other: string }
   | { why: "consolePins" | "serialPin" | "serialBusy" | "serialFast" }
   | { why: "switchSide" | "shifterIdle" | "motorIdle" | "usbOnly" | "noBusServo" }
-  | { why: "radio" | "lidar" | "camera" | "hdmi" | "otherBoard" | "ownPart" | "unknown" };
+  | { why: "regulator" | "radio" | "lidar" | "camera" | "hdmi" | "otherBoard" | "ownPart" | "unknown" };
 
 /** The one I²C bus the program opens: its two board pins, and where Linux or MicroPython finds it. */
 export type Bus = { sda: Pin; scl: Pin; bus: number | null; controller: string | null };
@@ -301,6 +308,10 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return VL53L0X_ADDRESS;
       case "ds3231":
         return DS3231_ADDRESS;
+      case "max17048-fuel-gauge":
+        return MAX17048_ADDRESS;
+      case "husb238-pd":
+        return HUSB238_ADDRESS;
       case "pca9685":
         return PCA9685_ADDRESS;
       case "ssd1306-oled-i2c":
@@ -576,6 +587,14 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return [i2c("sda", "scl", () => ({ kind: "tof", id, holds: hold(id, "shdn", true, "enable") }))];
       case "ds3231":
         return [i2c("sda", "scl", () => ({ kind: "clock", id }))];
+      case "max17048-fuel-gauge":
+        return [i2c("sda", "scl", () => ({ kind: "fuel", id }))];
+      case "husb238-pd":
+        return [i2c("sda", "scl", () => ({ kind: "pd", id }))];
+      // A regulator only changes a voltage: the program has nothing to ask it.
+      case "pololu-s9v11f5":
+      case "pololu-s9v11f3s5":
+        return [{ why: "regulator" }];
       case "ssd1306-oled-i2c":
       case "ssd1306-oled-128x32-i2c":
       case "sh1106-oled-i2c":
@@ -712,7 +731,7 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
   const wired = d.parts.filter((p) => {
     if (p.id === boardId) return false;
     const category = getPart(p.type)?.category;
-    if (category === "Power") return false;
+    if (category === "Power") return p.type === "husb238-pd" || REGULATORS.has(p.type);
     return reach.has(p.id) || otherBoards.has(p.id) || (cabled.has(p.id) && (category === "Sensors" || category === "Displays"));
   });
   const isMotor = (p: PlacedPart) => getPart(p.type)?.category === "Motors" && !SERVOS.has(p.type);

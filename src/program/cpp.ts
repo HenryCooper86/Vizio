@@ -12,6 +12,8 @@ import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH, BH1750_COUNTS_PER_LUX, BH1750_OP }
 import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "../sim/devices/bno085Math";
 import { CLIMATE_ADDRESSES, FORCED_CTRL_HUM, FORCED_CTRL_MEAS } from "../sim/devices/bme280Math";
 import { DS3231_ADDRESS, DS3231_STATUS } from "../sim/devices/ds3231Math";
+import { MAX17048_ADDRESS, MAX17048_REG, MAX17048_VCELL_LSB } from "../sim/devices/max17048Math";
+import { HUSB238_ADDRESS, HUSB238_REG } from "../sim/devices/husb238Math";
 import { GPS_BAUD } from "../sim/devices/nmeaMath";
 import { PCA9685_ADDRESS } from "../sim/devices/pca9685Math";
 import { STEPS_PER_DETENT, quadratureTableText } from "../sim/devices/quadratureMath";
@@ -114,7 +116,7 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
   };
 
   // ---- the I²C bus
-  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind))) {
+  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "fuel", "pd", "orientation", "tof", "clock", "oled", "lcd", "alpha", "servoDriver", "spicam"].includes(j.kind))) {
     includes.add("<Wire.h>");
     if (esp) starts.push(`Wire.begin(${pin(plan.bus.sda)}, ${pin(plan.bus.scl)});`);
     else starts.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)), "Wire.begin();", note(t.i2cTimeout), "Wire.setWireTimeout(25000, true);");
@@ -303,6 +305,38 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
         "uint8_t high = Wire.read();",
         "uint8_t low = Wire.read();",
         ...say(label, t.luxReading, `(((unsigned int)high << 8) | low) / ${BH1750_COUNTS_PER_LUX}, 1`),
+      ]);
+      loop.push(`${f}();`);
+    },
+    fuel(_j, label) {
+      needRead();
+      const f = named("readBattery");
+      fn(`${f}()`, [t.fuel], [
+        "uint8_t d[4];",
+        `if (!readRegisters(${hex(MAX17048_ADDRESS)}, ${hex(MAX17048_REG.vcell)}, d, 4)) {`,
+        ...indent(say(label, t.noAnswer)),
+        "  return;",
+        "}",
+        ...say(label, t.fuelReading, `(((unsigned int)d[0] << 8) | d[1]) * ${MAX17048_VCELL_LSB}, 2`, "d[2] + d[3] / 256.0, 1"),
+      ]);
+      loop.push(`${f}();`);
+    },
+    pd(_j, label) {
+      needRead();
+      const f = named("readCharger");
+      fn(`${f}()`, [t.pd], [
+        "uint8_t status;",
+        `if (!readRegisters(${hex(HUSB238_ADDRESS)}, ${hex(HUSB238_REG.status0)}, &status, 1)) {`,
+        ...indent(say(label, t.noAnswer)),
+        "  return;",
+        "}",
+        "const int volts[] = {0, 5, 9, 12, 15, 18, 20};",
+        "const float amps[] = {0.5, 0.7, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 4, 4.5, 5};",
+        "if ((status >> 4) == 0 || (status >> 4) > 6) {",
+        ...indent(say(label, t.pdNone)),
+        "  return;",
+        "}",
+        ...say(label, t.pdReading, "volts[status >> 4]", "amps[status & 0x0F], 2"),
       ]);
       loop.push(`${f}();`);
     },
