@@ -10,6 +10,7 @@ vi.mock("../export/json", async (orig) => (loaded.push("json"), orig()));
 vi.mock("../export/png", async (orig) => (loaded.push("png"), orig()));
 vi.mock("../export/summary", async (orig) => (loaded.push("summary"), orig()));
 vi.mock("../export/diagramSvg", async (orig) => (loaded.push("diagramSvg"), orig()));
+vi.mock("../export/kicad", async (orig) => (loaded.push("kicad"), orig()));
 vi.mock("../picture/export", async (orig) => (loaded.push("picture"), orig()));
 vi.mock("../picture/PictureView", async (orig) => (loaded.push("pictureView"), orig()));
 

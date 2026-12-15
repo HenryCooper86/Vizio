@@ -356,3 +356,51 @@ const pinZh: PinSetupMessages = {
 export const pinSetupMessages: Record<Lang, PinSetupMessages> = { en: pinEn, zh: pinZh };
 
 export const exportMessages: Record<Lang, ExportMessages> = { en, zh };
+
+// The KiCad schematic export (src/export/kicad.ts): the note written on the
+// sheet and its title block (the Export menu's item is ui.ts's kicadExport,
+// kept out of this module so the menu loads none of it). Part names, pin
+// labels, port labels and cable names are passed in as printed.
+export interface KicadMessages {
+  /** The sheet note's line under the design's name. */
+  exported(date: string): string;
+  /** Pin numbers are Vizio's pin ids, so a footprint must be checked against them. */
+  pinNumbers: string;
+  /** How the sheet joins pins. */
+  labels: string;
+  /** Before the list of cables, when the design has any. */
+  cablesHead: string;
+  /** One cable: its type's name and its two ends ("<part> <port>"). */
+  cable(name: string, a: string, b: string): string;
+  /** After a cable whose lines Vizio joins at no pin. */
+  cableNoPins: string;
+  /** Placed parts Vizio has no data for, left off the sheet. */
+  leftOut(names: string[]): string;
+  /** The title block's comment. */
+  titleComment: string;
+}
+
+const kicadEn: KicadMessages = {
+  exported: (date) => `Exported from Vizio on ${date}`,
+  pinNumbers:
+    "Pin numbers are Vizio's pin ids, not footprint pad numbers. Check every pin against the part's datasheet when you give it a footprint.",
+  labels: "Pins are joined by net labels: labels with the same name are one net.",
+  cablesHead: "Cables (only their power and ground lines are joined here; their signal lines are not on this sheet):",
+  cable: (name, a, b) => `${name}: ${a} to ${b}`,
+  cableNoPins: " (joins no pin here)",
+  leftOut: (names) => `Left out, because Vizio has no data for them: ${names.join(", ")}`,
+  titleComment: "Exported from Vizio. Pin numbers are Vizio pin ids, not footprint pads.",
+};
+
+const kicadZh: KicadMessages = {
+  exported: (date) => `${date} 从 Vizio 导出`,
+  pinNumbers: "引脚编号是 Vizio 的引脚 ID，不是封装焊盘编号。给元件指定封装时，请对照元件的数据手册逐个检查引脚。",
+  labels: "引脚通过网络标签连接：名称相同的标签属于同一个网络。",
+  cablesHead: "线缆（这里只连接了它们的电源线和 GND 线；信号线不在这张原理图上）：",
+  cable: (name, a, b) => `${name}：${a} 到 ${b}`,
+  cableNoPins: "（这里没有连接任何引脚）",
+  leftOut: (names) => `已略去，因为 Vizio 没有这些元件的数据：${names.join("、")}`,
+  titleComment: "从 Vizio 导出。引脚编号是 Vizio 的引脚 ID，不是封装焊盘。",
+};
+
+export const kicadMessages: Record<Lang, KicadMessages> = { en: kicadEn, zh: kicadZh };

@@ -16,8 +16,9 @@ import { summaryHtml } from "../export/summary";
 import { CATALOG } from "../parts/catalog";
 import { checkModule, type Cases } from "./checks/messageTests";
 import { errorText } from "./errors";
-import { exportMessages } from "./export";
+import { exportMessages, kicadMessages } from "./export";
 import { PART_TEXT_NAMES, strayEnglish } from "./testing";
+import { UI } from "./ui";
 
 const EXTRA = [...PART_TEXT_NAMES, "Vizio"];
 const noEnglish = (text: string, where = "") => expect(strayEnglish(text, EXTRA), where).toEqual([]);
@@ -46,6 +47,26 @@ const cases: Cases<typeof exportMessages.zh> = {
 };
 
 checkModule("export", exportMessages.en, exportMessages.zh, cases, ["vizio", "bionicloud", "net"]);
+
+const kicadCases: Cases<typeof kicadMessages.zh> = {
+  exported: [["2026-12-15"]],
+  pinNumbers: "text",
+  labels: "text",
+  cablesHead: "text",
+  cable: [["3 针总线舵机线缆", "总线舵机转接板 舵机 1", "左髋舵机 总线 1"]],
+  cableNoPins: "text",
+  leftOut: [[["神秘盒子", "旧元件"]]],
+  titleComment: "text",
+};
+
+checkModule("kicad", kicadMessages.en, kicadMessages.zh, kicadCases);
+
+describe("kicad: the Export menu's item", () => {
+  it("is Chinese but for the file type", () => {
+    expect(UI.zh.kicadExport.menuItem).not.toBe(UI.en.kicadExport.menuItem);
+    expect(strayEnglish(UI.zh.kicadExport.menuItem, ["KiCad", "kicad", "sch"])).toEqual([]);
+  });
+});
 
 // A Chinese CSV starts with a byte order mark (covered in src/export/export.test.ts).
 const rows = (csv: string) => csv.replace(/^\uFEFF/, "").split("\r\n").map((r) => r.split(","));

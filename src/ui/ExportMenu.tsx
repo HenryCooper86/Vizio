@@ -1,6 +1,6 @@
 // The Export menu: downloads and the printable summary. Works in read-only mode.
 
-import { Braces, CodeXml, Download, FileImage, FileText, Frame, Image, List, QrCode, Spline, Table2, type LucideIcon } from "lucide-react";
+import { Braces, CircuitBoard, CodeXml, Download, FileImage, FileText, Frame, Image, List, QrCode, Spline, Table2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
@@ -55,7 +55,8 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const slug = slugOf(design.name);
-  const t = useUi().exportMenu;
+  const ui = useUi();
+  const t = ui.exportMenu;
   const hidden = useWarningsHidden();
   // Exports are written in the interface's language; file names stay English.
   const { lang } = useLang();
@@ -135,6 +136,15 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       run: guarded(async () => {
         const { pictureSvg } = await load(import("../picture/export"));
         downloadBlob(text(pictureSvg(design, lang), "image/svg+xml"), `${slug}-picture.svg`);
+      }),
+    },
+    // The design as a KiCad schematic, to go on to a circuit board.
+    {
+      icon: CircuitBoard,
+      label: ui.kicadExport.menuItem,
+      run: guarded(async () => {
+        const { kicadSchematic } = await load(import("../export/kicad"));
+        downloadBlob(text(kicadSchematic(design, lang), "application/x-kicad-schematic"), `${slug}.kicad_sch`);
       }),
     },
     {
