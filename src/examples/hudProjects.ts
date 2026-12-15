@@ -141,3 +141,74 @@ export function pi4ArGlasses(lang: Lang = "en"): Design {
   b.wire([pi, "pin5"], [imu, "scl"]);
   return b.design;
 }
+
+const SMART: Record<Lang, { regulator: string; cameraRegulator: string; screen: string; camera: string }> = {
+  en: { regulator: "5 V for the board", cameraRegulator: "3.3 V for the camera", screen: "Colour HUD", camera: "Rear camera" },
+  zh: { regulator: "主板 5 V 稳压", cameraRegulator: "摄像头 3.3 V 稳压", screen: "彩色抬头显示屏", camera: "后视摄像头" },
+};
+
+/**
+ * A smart helmet (R206), the parts of R203–R205 together: the ESP32-S3 draws on a 0.96 inch colour
+ * OLED for the visor, takes pictures from an Arducam rear camera, and reads the cell's charge from a
+ * MAX17048 fuel gauge. The screen and the camera share the board's SPI lines, each with its own chip
+ * select; the camera's sensor and the gauge share its I²C bus. A 1S LiPo on a TP4056 charger feeds a
+ * Pololu S9V11F5, which holds the board's 5 V steady while the cell runs down, and an S9V11F3S5 at
+ * 3.3 V for the camera: its 70 mA with the screen's would pass the board's 3.3 V budget, and at 5 V its
+ * signals would be too high for the board's pins. The gauge measures the cell itself on its Bat pin.
+ */
+export function s3SmartHelmet(lang: Lang = "en"): Design {
+  const b = start(EXAMPLE_TEXT[lang]["s3-smart-helmet"].title);
+
+  // The screen, the camera and the gauge in a column left of the board; the power along the bottom.
+  const screen = b.add("ssd1331-oled-96x64", 120, 0);
+  const camera = b.add("arducam-mini-2mp-plus", 120, 260);
+  const gauge = b.add("max17048-fuel-gauge", 120, 520);
+  const esp = b.add("esp32-s3-devkitc-1", 560, 60);
+  const cell = b.add("lipo-1s", 0, 840);
+  const charger = b.add("tp4056-module", 260, 800);
+  const regulator = b.add("pololu-s9v11f5", 520, 760);
+  const cameraRegulator = b.add("pololu-s9v11f3s5", 520, 900);
+  b.name(regulator, SMART[lang].regulator);
+  b.name(cameraRegulator, SMART[lang].cameraRegulator);
+  b.name(screen, SMART[lang].screen);
+  b.name(camera, SMART[lang].camera);
+  b.set(esp, "usb", false);
+
+  // The cell on the charger's B+ and B−; the charger's OUT feeds both regulators. The S9V11F5's 5 V goes to the board.
+  b.wire([cell, "plus"], [charger, "b_plus"]);
+  b.wire([cell, "minus"], [charger, "b_minus"]);
+  b.wire([charger, "out_plus"], [regulator, "vin"]);
+  b.wire([charger, "out_minus"], [regulator, "gnd"]);
+  b.wire([regulator, "vout"], [esp, "5v"]);
+  b.wire([regulator, "gnd"], [esp, "gnd1"]);
+
+  // The screen on the board's 3.3 V; SCK on GPIO15 and MOSI on GPIO16 (the S3 routes SPI to any pin), its own CS, D/C and reset.
+  b.wire([esp, "3v3_1"], [screen, "vcc"]);
+  b.wire([esp, "gnd2"], [screen, "gnd"]);
+  b.wire([esp, "gpio15"], [screen, "sck"]);
+  b.wire([esp, "gpio16"], [screen, "mosi"]);
+  b.wire([esp, "gpio4"], [screen, "cs"]);
+  b.wire([esp, "gpio5"], [screen, "dc"]);
+  b.wire([esp, "gpio6"], [screen, "rst"]);
+
+  // The camera's 3.3 V from its own regulator (Output 3.3 V, as shipped), fed from the charger; the same SPI lines
+  // plus MISO on GPIO17 and its own CS on GPIO7; its sensor on the I²C pins, GPIO8 and GPIO9.
+  b.wire([charger, "out_plus"], [cameraRegulator, "vin"]);
+  b.wire([charger, "out_minus"], [cameraRegulator, "gnd"]);
+  b.wire([cameraRegulator, "vout"], [camera, "vcc"]);
+  b.wire([cameraRegulator, "gnd"], [camera, "gnd"]);
+  b.wire([esp, "gpio15"], [camera, "sck"]);
+  b.wire([esp, "gpio16"], [camera, "mosi"]);
+  b.wire([esp, "gpio17"], [camera, "miso"]);
+  b.wire([esp, "gpio7"], [camera, "cs"]);
+  b.wire([esp, "gpio8"], [camera, "sda"]);
+  b.wire([esp, "gpio9"], [camera, "scl"]);
+
+  // The gauge measures the cell on Bat; its ground is the board's, and its I²C shares the bus with the camera's sensor.
+  b.wire([cell, "plus"], [gauge, "bat"]);
+  b.wire([esp, "gnd3"], [gauge, "gnd"]);
+  b.wire([esp, "3v3_2"], [gauge, "vin"]);
+  b.wire([esp, "gpio8"], [gauge, "sda"]);
+  b.wire([esp, "gpio9"], [gauge, "scl"]);
+  return b.design;
+}

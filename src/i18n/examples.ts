@@ -36,6 +36,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "c3-distance-gauge": { title: "Distance gauge", blurb: "An ESP32-C3-DevKitM-1 reads a VL53L0X distance sensor and shows the distance on an OLED display, both on its one I²C bus, with a light and a buzzer for when something is too close." },
     "s3-helmet-hud": { title: "Helmet HUD", blurb: "An ESP32-S3 reads a BNO085 head tracker and writes to a 0.49 inch OLED for a visor to reflect, and lights a 16-LED ring. A 1S LiPo on a TP4056 charger feeds two 5 V boosts, one for the board and one for the ring." },
     "pi4-ar-glasses": { title: "AR glasses", blurb: "A Raspberry Pi 4 sends its picture over micro-HDMI to a 0.71 inch micro OLED kit and reads a BNO085 head tracker on its I²C pins. The kit needs more current than the Pi's 5 V pins give, so it has its own 1S LiPo, TP4056 charger and 5 V boost." },
+    "s3-smart-helmet": { title: "Smart helmet", blurb: "An ESP32-S3 draws on a 0.96 inch colour OLED for the visor, takes pictures from an Arducam rear camera and reads the battery's charge from a MAX17048 fuel gauge. A 1S LiPo on a TP4056 charger feeds a Pololu regulator that holds the board at 5 V." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -64,6 +65,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "c3-distance-gauge": { title: "测距仪", blurb: "ESP32-C3-DevKitM-1 读取 VL53L0X 测距传感器，并把距离显示在 OLED 显示屏上，两者共用它唯一的 I²C 总线；物体过近时指示灯亮起、蜂鸣器发声。" },
     "s3-helmet-hud": { title: "头盔抬头显示", blurb: "ESP32-S3 读取 BNO085 头部姿态传感器，把内容写到 0.49 英寸 OLED 上，由面罩反射出来，并点亮 16 灯的灯环。1S 锂电池接在 TP4056 充电模块上，为两个 5 V 升压模块供电：一个给主板，一个给灯环。" },
     "pi4-ar-glasses": { title: "AR 眼镜", blurb: "树莓派 4 通过 Micro HDMI 把画面送到 0.71 英寸 micro OLED 套件，并通过 I²C 引脚读取 BNO085 头部姿态传感器。套件需要的电流超过树莓派 5 V 引脚能提供的，所以它有自己的 1S 锂电池、TP4056 充电模块和 5 V 升压模块。" },
+    "s3-smart-helmet": { title: "智能头盔", blurb: "ESP32-S3 在 0.96 英寸彩色 OLED 上绘制面罩画面，从 Arducam 后视摄像头拍照，并通过 MAX17048 电量计读取电池电量。1S 锂电池接在 TP4056 充电模块上，为 Pololu 稳压模块供电，让主板稳定在 5 V。" },
   },
 };
 

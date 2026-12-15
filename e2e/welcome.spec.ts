@@ -52,7 +52,7 @@ test("a section far down arrives when it is scrolled to, and again when it is sc
   await expect(step).toHaveAttribute("data-reveal", "");
   await step.scrollIntoViewIfNeeded();
   await expect.poll(() => step.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-  await expect(page.locator("[data-part-link]")).toHaveCount(94);
+  await expect(page.locator("[data-part-link]")).toHaveCount(101);
 });
 
 test("with reduced motion the whole page is there without scrolling", async ({ page }) => {

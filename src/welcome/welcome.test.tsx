@@ -154,13 +154,13 @@ describe("the overview page", () => {
     expect(arm.parts.filter((part) => part.type === "sg90"), "the robot arm example drives four servos").toHaveLength(4);
   });
 
-  it("says the same four cases, fifteen build features and fifteen more in Chinese", () => {
+  it("says the same four cases, sixteen build features and fifteen more in Chinese", () => {
     expect(WELCOME.zh.cases.items.map((c) => [c.clip, c.example])).toEqual(WELCOME.en.cases.items.map((c) => [c.clip, c.example]));
     for (const item of WELCOME.zh.cases.items) expect(item.points).toHaveLength(3);
     expect(WELCOME.zh.more.cards).toHaveLength(WELCOME.en.more.cards.length);
     expect(WELCOME.en.more.cards).toHaveLength(15);
     expect(WELCOME.zh.build.cards).toHaveLength(WELCOME.en.build.cards.length);
-    expect(WELCOME.en.build.cards).toHaveLength(15);
+    expect(WELCOME.en.build.cards).toHaveLength(16);
     expect(WELCOME.zh.limits.items).toHaveLength(WELCOME.en.limits.items.length);
   });
 
