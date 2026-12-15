@@ -81,3 +81,16 @@ export function isLight(c: string): boolean {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55;
 }
+
+/** The breadboard's look (R187): white plastic, dark holes, a red and a blue line along the rails. */
+export const BREAD = {
+  body: "#f3f1ea",
+  edge: "#d6d2c6",
+  groove: "#dedad0",
+  hole: "#4a4a48",
+  text: "#8b8f96",
+  plus: "#d2342b",
+  minus: "#2b5fd2",
+  /** A strip that joins pins the design keeps apart. */
+  join: "#e0241b",
+} as const;

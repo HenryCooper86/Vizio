@@ -137,6 +137,23 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
         downloadBlob(text(pictureSvg(design, lang), "image/svg+xml"), `${slug}-picture.svg`);
       }),
     },
+    // The same on a breadboard (R187).
+    {
+      icon: Image,
+      label: PICTURE[lang].exportBreadPng,
+      run: guarded(async () => {
+        const { picturePng } = await load(import("../picture/export"));
+        downloadBlob(await picturePng(design, lang, 2, "breadboard"), `${slug}-breadboard.png`);
+      }),
+    },
+    {
+      icon: Image,
+      label: PICTURE[lang].exportBreadSvg,
+      run: guarded(async () => {
+        const { pictureSvg } = await load(import("../picture/export"));
+        downloadBlob(text(pictureSvg(design, lang, "breadboard"), "image/svg+xml"), `${slug}-breadboard.svg`);
+      }),
+    },
     {
       icon: FileText,
       label: t.summary,

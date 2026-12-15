@@ -11,16 +11,16 @@ import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { PICTURE } from "../i18n/picture";
 import { LIGHT } from "../ui/palette";
-import { pictureModel, SIZES } from "./model";
+import { pictureModel, SIZES, type PictureView } from "./model";
 import { pictureNote, wrapLines } from "./note";
 import { PictureSvg } from "./PictureSvg";
 
 const PAPER = "#FFFFFF";
 const NOTE_SIZE = 2.5;
 
-/** The picture as an SVG document, its words in `lang`. */
-export function pictureSvg(d: Design, lang: Lang = "en"): string {
-  const picture = pictureModel(d, lang);
+/** The picture as an SVG document, its words in `lang`: the real parts, or on the breadboard (R187). */
+export function pictureSvg(d: Design, lang: Lang = "en", view: PictureView = "picture"): string {
+  const picture = pictureModel(d, lang, { view });
   const width = Math.max(picture.bounds.w, 60) - 2 * SIZES.margin;
   const note = wrapLines(pictureNote(picture, lang), Math.max(width, 120), NOTE_SIZE);
   return renderToStaticMarkup(
@@ -40,9 +40,9 @@ const FAIL = "Couldn't make the PNG. Try the SVG export instead.";
 const MAX_SIDE = 8000;
 
 /** The picture as a PNG, `scale` device pixels to each of the SVG's. Not testable in jsdom. */
-export async function picturePng(d: Design, lang: Lang = "en", scale = 2): Promise<Blob> {
+export async function picturePng(d: Design, lang: Lang = "en", scale = 2, view: PictureView = "picture"): Promise<Blob> {
   const fail = () => new CodedError("png-failed", FAIL);
-  const svg = pictureSvg(d, lang);
+  const svg = pictureSvg(d, lang, view);
   const m = /width="(\d+)" height="(\d+)"/.exec(svg);
   const w = Number(m?.[1] ?? 0);
   const ht = Number(m?.[2] ?? 0);

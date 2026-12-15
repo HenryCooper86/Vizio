@@ -550,6 +550,8 @@ export default function App({
   const [presenting, setPresenting] = useState(() => presentRequested(window.location.search));
   const [presentStep, setPresentStep] = useState(0);
   const [pointer, setPointer] = useStoredFlag("present-pointer");
+  // The Picture view's breadboard (R187); the same key as PictureView's BREAD_FLAG, which loads lazily.
+  const [breadboard, setBreadboard] = useStoredFlag("picture-breadboard");
   const stops = useMemo(() => presentStops(d.design), [d.design]);
   // Presenting took the page full screen: leaving full screen (Esc does) ends the presentation with it.
   const presentedFullscreen = useRef(false);
@@ -969,7 +971,7 @@ export default function App({
         <main className="main">
           {!narrow && (
             <div className="drawing-bar">
-              <h2><CircuitBoard aria-hidden size={20} />{picture ? PICTURE[lang].heading : ui.diagram.region}</h2>
+              <h2><CircuitBoard aria-hidden size={20} />{picture ? (breadboard ? PICTURE[lang].headingBread : PICTURE[lang].heading) : ui.diagram.region}</h2>
               <div className="drawing-tools">
                 {viewControls}
                 <StageTools {...stage} />
@@ -979,7 +981,7 @@ export default function App({
           <section className="diagram" aria-label={ui.diagram.region}>
             {picture ? (
               <Suspense fallback={null}>
-                <PictureView {...canvas} />
+                <PictureView {...canvas} breadboard={breadboard} onBreadboard={setBreadboard} />
               </Suspense>
             ) : (
               <Diagram {...canvas} />

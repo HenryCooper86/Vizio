@@ -6,9 +6,9 @@ import { cleanSpot } from "./pictureSpot";
 import { parseDesign } from "./schema";
 
 describe("a part's place in the picture", () => {
-  it("is whole millimetres and a quarter turn, or nothing", () => {
-    expect(cleanSpot({ x: 10.4, y: -0.2, turn: 2 })).toEqual({ x: 10, y: 0, turn: 2 });
-    expect(Object.is(cleanSpot({ x: -0.2, y: 0 })!.x, 0)).toBe(true);
+  it("is hundredths of a millimetre and a quarter turn, or nothing", () => {
+    expect(cleanSpot({ x: 10.456, y: -0.002, turn: 2 })).toEqual({ x: 10.46, y: 0, turn: 2 });
+    expect(Object.is(cleanSpot({ x: -0.002, y: 0 })!.x, 0)).toBe(true);
     expect(cleanSpot({ x: 1, y: 2, turn: 0 })).toEqual({ x: 1, y: 2 });
     expect(cleanSpot({ x: 1, y: 2, turn: 90 })).toEqual({ x: 1, y: 2 });
     for (const bad of [null, undefined, 3, "x", {}, { x: 1 }, { x: NaN, y: 0 }, { x: 1e9, y: 0 }, { x: "1", y: 2 }]) expect(cleanSpot(bad)).toBeNull();

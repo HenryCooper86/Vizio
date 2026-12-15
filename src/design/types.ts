@@ -23,6 +23,8 @@ export type PlacedPart = {
   joint?: JointId;
   /** Where the maker put this part in the Picture view (R186). Absent: Vizio lays it out. */
   picture?: PictureSpot;
+  /** Where the maker put this part in the Picture view's breadboard (R187). Absent: Vizio lays it out. */
+  breadboard?: PictureSpot;
 };
 export type Design = {
   schema: 2;

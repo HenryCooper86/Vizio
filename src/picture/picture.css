@@ -11,19 +11,28 @@
 .picture-canvas [data-picture-more]:focus { outline: none; }
 .picture-canvas [data-picture-more]:focus-visible rect { stroke: var(--accent); stroke-width: 0.6; }
 .picture-canvas [data-wire]:hover [data-hit], .picture-canvas [data-cable]:hover [data-hit] { stroke: var(--accent); stroke-opacity: 0.25; }
-/* Turn and Tidy up, in the corner the warnings and a part's card leave free. */
-.picture-tools {
-  position: absolute; bottom: 10px; left: 10px; z-index: 1; display: flex; gap: 2px;
+/* Parts or breadboard, then Turn and Tidy up, in the corner the warnings and a part's card leave free. */
+.picture-bar { position: absolute; bottom: 10px; left: 10px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 20px); }
+.picture-tools, .picture-views {
+  display: flex; gap: 2px;
   padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel);
 }
-.picture-tools .icon-btn {
+.picture-views .icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.picture-tools .icon-btn, .picture-views .icon-btn {
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 8px;
   border: 0; background: transparent; font-size: 12px;
 }
-.picture-tools .icon-btn:hover:not(:disabled) { background: var(--panel-2); }
-.app.is-presenting .picture-tools { display: none; }
+.picture-tools .icon-btn:hover:not(:disabled), .picture-views .icon-btn:hover:not([aria-pressed="true"]) { background: var(--panel-2); }
+.app.is-presenting .picture-bar { display: none; }
 /* The live wires' key has that corner while the console runs. */
-.picture-stage:has([data-live-legend]) .picture-tools { bottom: 52px; }
+.picture-stage:has([data-live-legend]) .picture-bar { bottom: 52px; }
+/* What the breadboard does that the design doesn't say (R187). */
+.picture-alert {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1; max-width: min(560px, 60%);
+  display: flex; gap: 8px; align-items: flex-start; padding: 7px 11px;
+  border: 1px solid var(--warning); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12.5px; line-height: 1.4;
+}
+.picture-alert svg { flex: none; color: var(--warning); margin-top: 1px; }
 /* The note under the picture: one line that says what matters, the rest behind it. */
 .picture-note {
   flex: none; max-height: 40%; overflow-y: auto;
@@ -36,5 +45,6 @@
 /* The toggle while the picture shows (this sheet loads with the view). */
 .view-controls [data-picture-btn][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 @media (max-width: 759px), (pointer: coarse) {
-  .picture-tools .icon-btn { min-height: 44px; }
+  .picture-tools .icon-btn, .picture-views .icon-btn { min-height: 44px; }
+  .picture-alert { top: auto; bottom: 66px; max-width: calc(100% - 20px); }
 }

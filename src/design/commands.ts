@@ -114,27 +114,32 @@ export function movePart(d: Design, partId: string, to: { x: number; y: number }
   });
 }
 
+/** The Picture view's two drawings, each with its own places: the real parts (R186) and the breadboard (R187). */
+export type PictureLayout = "picture" | "breadboard";
+
 /**
- * Puts parts where the maker wants them in the Picture view (R186), whose
- * places are apart from the diagram's. Parts not in `spots` keep what they have.
+ * Puts parts where the maker wants them in the Picture view (R186) or on its
+ * breadboard (R187), whose places are apart from the diagram's and from each
+ * other's. Parts not in `spots` keep what they have.
  */
-export function placeInPicture(d: Design, spots: ReadonlyMap<string, PictureSpot>): Design {
+export function placeInPicture(d: Design, spots: ReadonlyMap<string, PictureSpot>, view: PictureLayout = "picture"): Design {
   let changed = false;
   const parts = d.parts.map((p) => {
     const spot = cleanSpot(spots.get(p.id));
-    if (!spot || (p.picture && sameSpot(p.picture, spot))) return p;
+    const was = p[view];
+    if (!spot || (was && sameSpot(was, spot))) return p;
     changed = true;
-    return { ...p, picture: spot };
+    return { ...p, [view]: spot };
   });
   return changed ? touch(d, { parts }) : d;
 }
 
-/** Gives the Picture view's layout back to Vizio. */
-export function tidyPicture(d: Design): Design {
-  if (!d.parts.some((p) => p.picture)) return d;
+/** Gives the Picture view's layout, or its breadboard's, back to Vizio. */
+export function tidyPicture(d: Design, view: PictureLayout = "picture"): Design {
+  if (!d.parts.some((p) => p[view])) return d;
   return touch(d, {
     parts: d.parts.map((p) => {
-      const { picture: _gone, ...rest } = p;
+      const { [view]: _gone, ...rest } = p;
       return rest;
     }),
   });
@@ -201,7 +206,7 @@ export function duplicatePart(d: Design, partId: string): { design: Design; part
   if (!p || d.parts.length >= MAX_PARTS) return { design: d, partId: null };
   const def = getPart(p.type);
   // A copy is another servo, not the same joint again; the Picture view finds it a place of its own.
-  const { joint: _joint, picture: _picture, ...rest } = p;
+  const { joint: _joint, picture: _picture, breadboard: _breadboard, ...rest } = p;
   const copy: PlacedPart = {
     ...rest,
     id: crypto.randomUUID(),

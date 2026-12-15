@@ -46,6 +46,7 @@ const body = {
         color: z.unknown().optional(),
         joint: z.unknown().optional(),
         picture: z.unknown().optional(),
+        breadboard: z.unknown().optional(),
       }),
     )
     .max(MAX_PARTS),
@@ -126,11 +127,12 @@ export function parseDesign(raw: unknown): Design {
     pinsByPart.set(p.id, new Set(resolved.map((x) => x.id)));
     portPinsByPart.set(p.id, new Set(resolved.filter((x) => x.port).map((x) => x.id)));
     portsByPart.set(p.id, new Set((def.ports ?? []).map((x) => x.id)));
-    const { note: rawNote, color: rawColor, joint: rawJoint, picture: rawSpot, ...kept } = p;
+    const { note: rawNote, color: rawColor, joint: rawJoint, picture: rawSpot, breadboard: rawBread, ...kept } = p;
     const picture = cleanSpot(rawSpot);
+    const breadboard = cleanSpot(rawBread);
     const joint = takesJoint(p.type) && isJointId(rawJoint) ? rawJoint : null;
     const note = cleanNote(rawNote);
-    return { ...kept, name: p.name || def.name, settings, ...(note ? { note } : {}), ...(isPartAccent(rawColor) ? { color: rawColor } : {}), ...(joint ? { joint } : {}), ...(picture ? { picture } : {}) };
+    return { ...kept, name: p.name || def.name, settings, ...(note ? { note } : {}), ...(isPartAccent(rawColor) ? { color: rawColor } : {}), ...(joint ? { joint } : {}), ...(picture ? { picture } : {}), ...(breadboard ? { breadboard } : {}) };
   });
 
   const wireIds = new Set<string>();

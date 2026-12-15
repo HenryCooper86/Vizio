@@ -22,6 +22,7 @@ import type { Drawing } from "../ui/surface";
 import type { End } from "../ui/touchTargets";
 import { LiveMarks, midpoint } from "../ui/WireView";
 import { INK, JUMPER, mix } from "./finishes";
+import { BreadboardBase, BreadboardMarks } from "./BreadboardBase";
 import { PartPicture } from "./PartPicture";
 import { PX_PER_MM, SIZES, type PicPad, type PicPart, type PicPin, type Picture, type PicWire, type Point, type Rect } from "./model";
 
@@ -285,6 +286,7 @@ export function PictureLayers({ picture, design, lang, palette, paper, screen }:
   const named = screen && namedPin(picture, screen);
   return (
     <g fontFamily={FONT}>
+      {picture.breadboard && <BreadboardBase />}
       <g data-layer="parts">
         {picture.parts.map((p) => (
           <PartUnder key={p.id} p={p} lang={lang} palette={palette} paper={paper} screen={screen} />
@@ -305,6 +307,14 @@ export function PictureLayers({ picture, design, lang, palette, paper, screen }:
       <g data-layer="wires">
         {picture.wires.map((w) => {
           const color = wireColor(w, palette);
+          // Two pins in one strip of the breadboard: the strip joins them, so there is no jumper to draw (R187).
+          if (w.strip)
+            return (
+              <g key={w.id} data-picture-wire={w.id} data-wire={screen ? w.id : undefined} data-wire-type={w.type} data-strip="" data-selected={picked === w.id ? "true" : undefined} opacity={dim(w.id)}>
+                <line x1={r2(w.a.at.x)} y1={r2(w.a.at.y)} x2={r2(w.b.at.x)} y2={r2(w.b.at.y)} stroke={color} strokeWidth={0.5} strokeDasharray="0.9 0.7" strokeLinecap="round" />
+                {screen && <line data-hit="" x1={r2(w.a.at.x)} y1={r2(w.a.at.y)} x2={r2(w.b.at.x)} y2={r2(w.b.at.y)} stroke="transparent" strokeWidth={2.4} />}
+              </g>
+            );
           return (
             <g key={w.id} data-picture-wire={w.id} data-wire={screen ? w.id : undefined} data-wire-type={w.type} data-selected={picked === w.id ? "true" : undefined} opacity={dim(w.id)}>
               <Line id={w.id} points={w.points} color={color} width={3.2} wide={9} screen={screen}>
@@ -344,6 +354,7 @@ export function PictureLayers({ picture, design, lang, palette, paper, screen }:
           );
         })}
       </g>
+      {picture.breadboard && <BreadboardMarks bread={picture.breadboard} parts={picture.parts} />}
       {named && <NameTag {...named} palette={palette} zoom={screen.zoom} />}
     </g>
   );

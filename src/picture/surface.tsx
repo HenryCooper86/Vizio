@@ -11,14 +11,15 @@ import type { Lang } from "../i18n/lang";
 import { PICTURE } from "../i18n/picture";
 import type { Drawing, Surface } from "../ui/surface";
 import { endOf, type End, type Point } from "../ui/touchTargets";
-import { pictureModel, pictureParts, pictureSpots, PX_PER_MM as K, type Rect } from "./model";
+import { PLUGS, snapToHoles } from "./breadboard";
+import { pictureModel, pictureParts, pictureSpots, PX_PER_MM as K, type PictureView, type Rect } from "./model";
 import { PictureLayers } from "./PictureSvg";
 
 const px = (r: Rect) => ({ x: r.x * K, y: r.y * K, w: r.w * K, h: r.h * K });
 
-function PictureScreen({ drawing, open, onMore }: { drawing: Drawing; open: ReadonlySet<string>; onMore(part: string): void }) {
+function PictureScreen({ drawing, open, onMore, view }: { drawing: Drawing; open: ReadonlySet<string>; onMore(part: string): void; view: PictureView }) {
   const { design, lang, palette, dragging, connecting, selection, dropTarget, pending } = drawing;
-  const picture = useMemo(() => pictureModel(design, lang, { open, simple: dragging }), [design, lang, open, dragging]);
+  const picture = useMemo(() => pictureModel(design, lang, { open, simple: dragging, view }), [design, lang, open, dragging, view]);
   const [hover, setHover] = useState<{ part: string; pin: string } | null>(null);
   useEffect(() => setHover(null), [design.id]);
   const onPointerOver = (e: PointerEvent) => {
@@ -48,15 +49,19 @@ function PictureScreen({ drawing, open, onMore }: { drawing: Drawing; open: Read
   );
 }
 
-/** The surface for the Picture view. `open`: the parts whose long pin list is unfolded. */
-export function pictureSurface(open: ReadonlySet<string>, onMore: (part: string) => void): Surface {
-  const partOf = (d: Design, id: string, lang: Lang) => pictureParts(d, lang, open).find((p) => p.id === id);
+/** The surface for the Picture view, or its breadboard (R187). `open`: the parts whose long pin list is unfolded. */
+export function pictureSurface(open: ReadonlySet<string>, onMore: (part: string) => void, view: PictureView = "picture"): Surface {
+  const partOf = (d: Design, id: string, lang: Lang) => pictureParts(d, lang, open, view).find((p) => p.id === id);
   const scaled = (p: Point): Point => ({ x: p.x * K, y: p.y * K });
   return {
     snap: K, // a millimetre
     limits: { min: 0.1, max: 8, fit: 1.6 },
     focusZoom: 2,
-    label: (d, lang) => (d.parts.length ? PICTURE[lang].label(d.parts.length, d.wires.length) : PICTURE[lang].empty),
+    label: (d, lang) => {
+      if (!d.parts.length) return PICTURE[lang].empty;
+      if (view === "picture") return PICTURE[lang].label(d.parts.length, d.wires.length);
+      return PICTURE[lang].labelBread(d.parts.length, d.wires.length, pictureModel(d, lang, { open, view }).breadboard!.plugged.length);
+    },
     endPoint: (d, e: End, lang) => {
       const p = partOf(d, e.ref.part, lang);
       if (!p) return null;
@@ -67,7 +72,7 @@ export function pictureSurface(open: ReadonlySet<string>, onMore: (part: string)
       const more = p.list?.more?.rect;
       return more ? scaled({ x: more.x + more.w / 2, y: more.y + more.h / 2 }) : null;
     },
-    extent: (d, lang) => (d.parts.length ? px(pictureModel(d, lang, { open }).bounds) : null),
+    extent: (d, lang) => (d.parts.length || view === "breadboard" ? px(pictureModel(d, lang, { open, view }).bounds) : null),
     partBox: (d, id, lang) => {
       const p = partOf(d, id, lang);
       return p ? px(p.block) : null;
@@ -77,22 +82,28 @@ export function pictureSurface(open: ReadonlySet<string>, onMore: (part: string)
       return p ? scaled(p.centre) : null;
     },
     move: (d, id, to, lang) => {
-      const spots = pictureSpots(d, lang);
+      const spots = pictureSpots(d, lang, view);
       const was = spots.get(id);
-      const at = { x: Math.round(to.x / K), y: Math.round(to.y / K) };
+      let at = { x: to.x / K, y: to.y / K };
+      // On the breadboard a part that plugs in drops into the holes when its pins come near them.
+      const p = view === "breadboard" ? partOf(d, id, lang) : undefined;
+      if (p && PLUGS.has(p.type) && !p.list?.pads.some((x) => x.kind === "pin"))
+        at = snapToHoles(at, p.pins.map((q) => ({ x: q.at.x - p.centre.x, y: q.at.y - p.centre.y })));
+      // Whole hundredths of a millimetre keep a hole's place exact; whole millimetres are enough off the board.
+      at = at.x === to.x / K && at.y === to.y / K ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: Math.round(at.x * 100) / 100, y: Math.round(at.y * 100) / 100 };
       if (!was || (was.x === at.x && was.y === at.y)) return d;
-      return placeInPicture(d, spots.set(id, { ...was, ...at }));
+      return placeInPicture(d, spots.set(id, { ...was, ...at }), view);
     },
-    layers: (drawing) => <PictureScreen drawing={drawing} open={open} onMore={onMore} />,
+    layers: (drawing) => <PictureScreen drawing={drawing} open={open} onMore={onMore} view={view} />,
   };
 }
 
 /** One part a quarter turn clockwise, everything else where it is. */
-export function turnInPicture(d: Design, id: string, lang: Lang): Design {
-  const spots = pictureSpots(d, lang);
+export function turnInPicture(d: Design, id: string, lang: Lang, view: PictureView = "picture"): Design {
+  const spots = pictureSpots(d, lang, view);
   const was = spots.get(id);
   if (!was) return d;
   const turn = (((was.turn ?? 0) + 1) % 4) as 0 | 1 | 2 | 3;
   const { turn: _old, ...at } = was;
-  return placeInPicture(d, spots.set(id, turn ? { ...at, turn } : at));
+  return placeInPicture(d, spots.set(id, turn ? { ...at, turn } : at), view);
 }
