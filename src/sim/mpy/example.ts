@@ -3,6 +3,7 @@
 // using the helpers in vizio.py (./shims.ts). Comments follow the language,
 // as the pin setup code's do; code and printed labels are ASCII.
 
+import { OLED_TYPES } from "../oledScreens";
 import type { SetupPin } from "../../export/pinSetupModel";
 import { CONSOLE } from "../../i18n/console";
 import type { Lang } from "../../i18n/lang";
@@ -122,7 +123,7 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     before.push(`gps.use(UART(${gpsUart}, 9600, rx=Pin(${gpsRx.name})))`, "");
     reads.push(`print("gps", gps.position())`);
   }
-  if (hasI2c && wired(board, "ssd1306-oled-i2c").length) {
+  if (hasI2c && OLED_TYPES.some((type) => wired(board, type).length)) {
     imports.add("oled_text");
     before.push(`# ${m.oled}`, `oled_text(i2c, "Hello", "from Vizio")`, "");
   }

@@ -6,6 +6,7 @@
 // top. Text it prints sits in program memory (F()), as the Uno has 2 KB of RAM.
 
 import { cString } from "../export/codeText";
+import { oledScreen } from "../sim/oledScreens";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH, BH1750_COUNTS_PER_LUX, BH1750_OP } from "../sim/devices/bh1750Math";
 import { CLIMATE_ADDRESSES, FORCED_CTRL_HUM, FORCED_CTRL_MEAS } from "../sim/devices/bme280Math";
 import { DS3231_ADDRESS, DS3231_STATUS } from "../sim/devices/ds3231Math";
@@ -535,13 +536,35 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       ]);
       loop.push(`${f}();`);
     },
-    oled(_j, label) {
-      library("Adafruit SSD1306", "<Adafruit_SSD1306.h>");
-      library("Adafruit GFX Library", "<Adafruit_GFX.h>");
+    oled(j, label) {
+      const screen = oledScreen(j.type);
       needAnswers();
       const n = named("display");
       const f = named("showDisplay");
-      globals.push(`Adafruit_SSD1306 ${n}(128, 64, &Wire, -1);`, `bool ${n}Ready = false;`);
+      if (screen.arduino.lib === "u8g2") {
+        // The SH1106 (132 columns of RAM, page addressing only) and the 0.49 inch module (64 columns in the middle of 128) need a driver
+        // that knows their offsets: U8g2 does (R197). Its default address is 0x3C written 8-bit.
+        library("U8g2", "<U8g2lib.h>");
+        globals.push(`${screen.arduino.ctor} ${n}(U8G2_R0, U8X8_PIN_NONE);`, `bool ${n}Ready = false;`);
+        starts.push(`${n}Ready = answers(${hex(OLED_ADDRESS)}) && ${n}.begin();`);
+        fn(`${f}()`, [t.oled], [
+          `if (!${n}Ready) {`,
+          ...indent(say(label, t.noAnswer)),
+          "  return;",
+          "}",
+          `${n}.clearBuffer();`,
+          `${n}.setFont(u8g2_font_8x13_tf);`,
+          `${n}.drawStr(0, 13, "Hello!");`,
+          `${n}.setCursor(0, 29);`,
+          `${n}.print(turn);`,
+          `${n}.sendBuffer();`,
+        ]);
+        loop.push(`${f}();`);
+        return;
+      }
+      library("Adafruit SSD1306", "<Adafruit_SSD1306.h>");
+      library("Adafruit GFX Library", "<Adafruit_GFX.h>");
+      globals.push(`Adafruit_SSD1306 ${n}(${screen.width}, ${screen.height}, &Wire, -1);`, `bool ${n}Ready = false;`);
       starts.push(`${n}Ready = answers(${hex(OLED_ADDRESS)}) && ${n}.begin(SSD1306_SWITCHCAPVCC, ${hex(OLED_ADDRESS)}, true, false);`);
       fn(`${f}()`, [t.oled], [
         `if (!${n}Ready) {`,
@@ -641,5 +664,5 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
 
 // A library that needs another one included first comes after it.
 const INCLUDE_ORDER = [
-  "<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>", "<Adafruit_NeoPixel.h>", "<SCServo.h>", "<VL53L0X.h>",
+  "<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>", "<U8g2lib.h>", "<Adafruit_NeoPixel.h>", "<SCServo.h>", "<VL53L0X.h>",
 ];

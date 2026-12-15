@@ -11,6 +11,7 @@ import { CLIMATE_ADDRESSES } from "./devices/bme280Math";
 import { BH1750_OP, LUX_ADDRESSES } from "./devices/bh1750Math";
 import { DS3231_ADDRESS } from "./devices/ds3231Math";
 import { ledCount } from "./devices/ws2812b";
+import { isOledType, oledScreen } from "./oledScreens";
 import { GPS_BAUD } from "./devices/nmeaMath";
 import { quadratureTableText } from "./devices/quadratureMath";
 import { H_BRIDGES } from "./devices/hBridge";
@@ -62,7 +63,7 @@ export type ConsoleDevice = (
   | { kind: "motorEncoder"; name: string; clk: ConsolePin; dt: ConsolePin }
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
-  | { kind: "oled"; name: string }
+  | { kind: "oled"; name: string; type: string } // `type`: which OLED, for its size and library (R197)
   | { kind: "lcd"; name: string }
   | { kind: "matrix"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
   | { kind: "led"; name: string; pin: ConsolePin }
@@ -223,12 +224,15 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         break;
       }
       case "ssd1306-oled-i2c":
+      case "ssd1306-oled-128x32-i2c":
+      case "sh1106-oled-i2c":
+      case "waveshare-oled-049-i2c":
       case "mpu6050-gy521": {
         if (!has(id, "sda") || !has(id, "scl")) break;
         take(id, "sda");
         take(id, "scl");
-        const oled = part.type === "ssd1306-oled-i2c";
-        devices.push({ kind: oled ? "oled" : "imu", name: next(oled ? "oled" : "imu", true) });
+        const oled = isOledType(part.type);
+        devices.push(oled ? { kind: "oled", name: next("oled", true), type: part.type } : { kind: "imu", name: next("imu", true) });
         break;
       }
       case "lcd-1602-i2c": {
@@ -1368,20 +1372,43 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         break;
       }
       case "oled": {
+        const screen = oledScreen(d.type);
+        const g = `${n}Display`;
+        // The text goes in rows of `columns` characters, `rows` of them, each 16 pixels down (R197: a smaller glass holds fewer).
+        if (screen.arduino.lib === "u8g2") {
+          // The SH1106 and the 0.49 inch module need a driver that knows their column offset: U8g2's.
+          addInclude("<U8g2lib.h>");
+          globals.push(`${screen.arduino.ctor} ${g}(U8G2_R0, U8X8_PIN_NONE);`);
+          setup.push(`${g}.begin();`, `${g}.setFont(u8g2_font_8x13_tf);`);
+          setCases.push(
+            `if (name == ${q}) {`,
+            `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
+            `  ${g}.clearBuffer();`,
+            `  // ${oneLine(c.oledRows)}`,
+            `  for (int row = 0; row < ${screen.rows}; row++) {`,
+            `    if ((int)arg.length() <= row * ${screen.columns}) break;`,
+            `    ${g}.drawStr(0, ${OLED_ROW_PX} * row + 13, arg.substring(row * ${screen.columns}, (row + 1) * ${screen.columns}).c_str());`,
+            `  }`,
+            `  ${g}.sendBuffer();`,
+            `  ${say(() => t.oledShown(n))}`,
+            `  return 1;`,
+            `}`,
+          );
+          break;
+        }
         addInclude("<Adafruit_GFX.h>");
         addInclude("<Adafruit_SSD1306.h>");
-        const g = `${n}Display`;
-        globals.push(`Adafruit_SSD1306 ${g}(128, 64, &Wire, -1);`);
+        globals.push(`Adafruit_SSD1306 ${g}(${screen.width}, ${screen.height}, &Wire, -1);`);
         setup.push(`${g}.begin(SSD1306_SWITCHCAPVCC, 0x${OLED_ADDRESS.toString(16)});`, `${g}.setTextSize(1);`, `${g}.setTextColor(SSD1306_WHITE);`);
         setCases.push(
           `if (name == ${q}) {`,
           `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
           `  ${g}.clearDisplay();`,
           `  // ${oneLine(c.oledRows)}`,
-          `  for (int row = 0; row < ${OLED_ROWS}; row++) {`,
-          `    if ((int)arg.length() <= row * ${OLED_COLUMNS}) break;`,
+          `  for (int row = 0; row < ${screen.rows}; row++) {`,
+          `    if ((int)arg.length() <= row * ${screen.columns}) break;`,
           `    ${g}.setCursor(0, ${OLED_ROW_PX} * row);`,
-          `    ${g}.print(arg.substring(row * ${OLED_COLUMNS}, (row + 1) * ${OLED_COLUMNS}));`,
+          `    ${g}.print(arg.substring(row * ${screen.columns}, (row + 1) * ${screen.columns}));`,
           `  }`,
           `  ${g}.display();`,
           `  ${say(() => t.oledShown(n))}`,
@@ -1522,7 +1549,7 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
   while (k < headLines.length && headLines[k].startsWith("//")) k++;
   const out: string[] = [...headLines.slice(0, k)];
   const neo = body.includes.includes("<Adafruit_NeoPixel.h>");
-  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SCServo.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
+  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SCServo.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>", "<U8g2lib.h>"].filter((x) => body.includes.includes(x));
   const neoLines = neo ? NEO_GUARD(oneLine(t.comments.pixelsMissing)) : [];
   if (k > 0 && headLines[k] === "" && (incs.length || neo)) {
     out.push("", ...incs.map(include), ...neoLines);

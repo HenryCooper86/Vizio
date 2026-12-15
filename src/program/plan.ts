@@ -82,7 +82,7 @@ export type Job = Base &
     | { kind: "led"; pin: Pin }
     | { kind: "buzzer"; pin: Pin }
     | { kind: "pixels"; pin: Pin; count: number }
-    | { kind: "oled" }
+    | { kind: "oled"; type: string } // `type`: which OLED (R197), for its size and driver
     | { kind: "lcd" }
     | { kind: "matrix"; din: Pin; cs: Pin; clk: Pin }
   );
@@ -288,6 +288,9 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
       case "pca9685":
         return PCA9685_ADDRESS;
       case "ssd1306-oled-i2c":
+      case "ssd1306-oled-128x32-i2c":
+      case "sh1106-oled-i2c":
+      case "waveshare-oled-049-i2c":
         return OLED_ADDRESS;
       case "lcd-1602-i2c":
         return LCD_ADDRESS;
@@ -530,7 +533,10 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
       case "ds3231":
         return [i2c("sda", "scl", () => ({ kind: "clock", id }))];
       case "ssd1306-oled-i2c":
-        return [i2c("sda", "scl", () => ({ kind: "oled", id }))];
+      case "ssd1306-oled-128x32-i2c":
+      case "sh1106-oled-i2c":
+      case "waveshare-oled-049-i2c":
+        return [i2c("sda", "scl", () => ({ kind: "oled", id, type: part.type }))];
       case "lcd-1602-i2c":
         return [i2c("sda", "scl", () => ({ kind: "lcd", id }))];
       case "pca9685": {

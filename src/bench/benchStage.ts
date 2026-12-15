@@ -751,9 +751,10 @@ export class BenchStage {
         this.box(g, w, d, h, x, y, 0, this.mat("#123d6b"));
         const canvas = document.createElement("canvas");
         canvas.width = 256;
-        canvas.height = 128;
+        // The glass keeps its own proportions (a 128x32 is 4:1, not 2:1), R197; a 2:1 glass is the 256 x 128 it always was.
+        canvas.height = Math.max(32, Math.round((256 * d) / w));
         const tex = new CanvasTexture(canvas);
-        const glass = new Mesh(new PlaneGeometry(w * 0.85, w * 0.45), new MeshStandardMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.8 }));
+        const glass = new Mesh(new PlaneGeometry(w * 0.85, Math.min(d * 0.9, (w * 0.85 * canvas.height) / 256)), new MeshStandardMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.8 }));
         glass.position.set(x + w / 2, y + d * 0.55, h + 0.05);
         g.add(glass);
         this.live.screens.set(id, { tex, canvas, last: "\u0000" });
@@ -777,21 +778,23 @@ export class BenchStage {
     sc.tex.needsUpdate = true;
   }
 
-  private drawScreen(id: string, lines: string[]) {
+  private drawScreen(id: string, lines: string[], columns = 16, rows = 4) {
     const sc = this.live.screens.get(id);
     if (!sc) return;
     // A matrix's face with nothing running: its 64 LEDs, all dark.
     if (sc.canvas.height === sc.canvas.width) return this.drawMatrix(id, matrixDots(undefined));
-    const key = lines.join("\n");
+    const key = `${columns}x${rows}\n${lines.join("\n")}`;
     if (key === sc.last) return;
     sc.last = key;
     const g = sc.canvas.getContext("2d");
     if (!g) return;
     g.fillStyle = "#000";
-    g.fillRect(0, 0, 256, 128);
+    g.fillRect(0, 0, sc.canvas.width, sc.canvas.height);
     g.fillStyle = "#9ad8ff";
-    g.font = "22px ui-monospace, Menlo, monospace";
-    lines.slice(0, 4).forEach((l, i) => g.fillText(l.slice(0, 16), 8, 28 + i * 28));
+    // 16 characters across the glass at 22 px; a narrower screen's fewer characters are larger (R197).
+    const k = 16 / columns;
+    g.font = `${22 * k}px ui-monospace, Menlo, monospace`;
+    lines.slice(0, rows).forEach((l, i) => g.fillText(l.slice(0, columns), 8, 28 * k + i * 28 * k));
     sc.tex.needsUpdate = true;
   }
 
@@ -848,7 +851,7 @@ export class BenchStage {
     for (const id of this.live.screens.keys()) {
       const v = visuals?.get(id);
       if (v?.kind === "matrix") this.drawMatrix(id, matrixDots(v));
-      else this.drawScreen(id, v?.kind === "oled" ? v.lines : []);
+      else this.drawScreen(id, v?.kind === "oled" ? v.lines : [], v?.kind === "oled" ? v.columns : undefined, v?.kind === "oled" ? v.rows : undefined);
     }
   }
 

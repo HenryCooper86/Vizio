@@ -42512,6 +42512,84 @@
     "ports": null,
     "ties": null
   },
+  "sh1106-oled-i2c": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 50
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 2.8
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 45
+          }
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "soil-moisture-capacitive": {
     "pins": {
       "(no settings)": [
@@ -42560,6 +42638,75 @@
           },
           "required": true,
           "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ssd1306-oled-128x32-i2c": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.waveshare.com/wiki/0.91inch_OLED_Module",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://www.waveshare.com/wiki/0.91inch_OLED_Module",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "estimate": true,
+            "source": "https://files.waveshare.com/upload/2/2a/0.91inch_OLED_Module_Schematic.pdf",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "estimate": true,
+            "source": "https://files.waveshare.com/upload/2/2a/0.91inch_OLED_Module_Schematic.pdf",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
         }
       ]
     },
@@ -43313,6 +43460,71 @@
           ],
           "required": true,
           "side": "left",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "waveshare-oled-049-i2c": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.waveshare.com/wiki/0.49inch_OLED_Module",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://www.waveshare.com/wiki/0.49inch_OLED_Module",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
           "tolerant5V": true
         }
       ]

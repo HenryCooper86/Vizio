@@ -65,6 +65,9 @@ import { led5mm } from "./defs/led-5mm";
 import { buzzerKy006 } from "./defs/buzzer-ky006";
 import { sg90 } from "./defs/sg90";
 import { ssd1306OledI2c } from "./defs/ssd1306-oled-i2c";
+import { ssd1306Oled128x32I2c } from "./defs/ssd1306-oled-128x32-i2c";
+import { sh1106OledI2c } from "./defs/sh1106-oled-i2c";
+import { waveshareOled049I2c } from "./defs/waveshare-oled-049-i2c";
 import { sts3215 } from "./defs/sts3215";
 import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
@@ -130,6 +133,9 @@ export const CATALOG: PartDef[] = [
   realsenseD457,
   ld19Lidar,
   ssd1306OledI2c,
+  ssd1306Oled128x32I2c,
+  sh1106OledI2c,
+  waveshareOled049I2c,
   lcd1602I2c,
   max7219Matrix,
   aaPack4,

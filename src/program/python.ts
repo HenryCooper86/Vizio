@@ -17,6 +17,7 @@ import { STEPS_PER_DETENT, quadratureTableText } from "../sim/devices/quadrature
 import { STS_BAUD } from "../sim/devices/sts3215";
 import { VL53L0X_NO_TARGET } from "../sim/devices/vl53l0xMath";
 import { climateMaths } from "../sim/py/common";
+import { oledScreen } from "../sim/oledScreens";
 import { BT_BAUD, ECHO_TIMEOUT_US, OLED_ADDRESS, SERVO_MAX_US, SERVO_MIN_US } from "../sim/sketchText";
 import type { Library, Written } from "./cpp";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
@@ -681,19 +682,22 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       }
       loop.push(`${f}()`);
     },
-    oled(_j, label) {
+    oled(j, label) {
+      const screen = oledScreen(j.type);
       const n = named("display");
       const f = named("show_display");
       starts.push(`${n} = None`);
       if (micro) {
-        library("ssd1306", t.mip("ssd1306"));
-        imports.add("import ssd1306");
-        starts.push("try:", `    ${n} = ssd1306.SSD1306_I2C(128, 64, i2c)`, "except OSError:", "    pass");
+        // The SH1106's driver is not in micropython-lib; the 0.49 inch module uses ssd1306's centred columns for a 64 wide screen (R197).
+        const mp = screen.micropython;
+        library(mp.module, t.mip(mp.mip));
+        imports.add(`import ${mp.module}`);
+        starts.push("try:", `    ${n} = ${mp.ctor}`, "except OSError:", "    pass");
         fn(`${f}()`, [t.oled], [`if ${n} is None:`, `    ${say(label, t.noAnswer)}`, "    return", `${n}.fill(0)`, `${n}.text("Hello!", 0, 0)`, `${n}.text(str(turn), 0, 16)`, `${n}.show()`]);
       } else {
-        imports.add("from luma.core.interface.serial import i2c").add("from luma.core.render import canvas").add("from luma.oled.device import ssd1306");
+        imports.add("from luma.core.interface.serial import i2c").add("from luma.core.render import canvas").add(`from luma.oled.device import ${screen.luma.cls}`);
         needPip("luma.oled");
-        starts.push("try:", `    ${n} = ssd1306(i2c(port=I2C_BUS, address=${hex(OLED_ADDRESS)}))`, "except Exception:", "    pass");
+        starts.push("try:", `    ${n} = ${screen.luma.cls}(i2c(port=I2C_BUS, address=${hex(OLED_ADDRESS)})${screen.luma.size})`, "except Exception:", "    pass");
         fn(`${f}()`, [t.oled], [`if ${n} is None:`, `    ${say(label, t.noAnswer)}`, "    return", `with canvas(${n}) as draw:`, '    draw.text((0, 0), "Hello!", fill="white")', '    draw.text((0, 16), str(turn), fill="white")']);
       }
       loop.push(`${f}()`);

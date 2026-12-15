@@ -155,19 +155,21 @@ class DHT22:
 `;
 
 /**
- * /lib/ssd1306.py: the calls of MicroPython's ssd1306 driver that the starter
- * program makes (R192), so it runs here as the maker would run it with the
- * driver copied to the board. The panel's pixels can't be modelled, so show()
- * hands the text to the display through the vizio_board module, a line for
- * each 16 pixels down, as the console's oled_text does.
+ * /lib/ssd1306.py and /lib/sh1106.py: the calls of MicroPython's ssd1306 driver
+ * and of Robert Hammelrath's sh1106 driver that the starter program makes
+ * (R192, R197), so it runs here as the maker would run it with the driver
+ * copied to the board. The panel's pixels can't be modelled, so show() hands
+ * the text to the display through the vizio_board module, a line for each 16
+ * pixels down and a character for each 8 across, as the console's oled_text
+ * does; a screen holds width / 8 characters on height / 16 rows.
  */
-export const SSD1306_PY = `# ssd1306 for Vizio's simulated Pico 2: SSD1306_I2C(width, height, i2c, addr=0x3C)
-# with fill(), text(), show() and poweroff()/poweron(), as MicroPython's driver.
+const oledShim = (module: string, header: string, cls: string, init: string) => `# ${module} for Vizio's simulated Pico 2: ${header}
+# with fill(), text(), show() and poweroff()/poweron(), as the maker's driver.
 import vizio_board as _b
 
 
-class SSD1306_I2C:
-    def __init__(self, width, height, i2c, addr=0x${OLED_ADDRESS.toString(16).toUpperCase()}, external_vcc=False):
+class ${cls}:
+    def __init__(self, ${init}):
         self.width = width
         self.height = height
         self.i2c = i2c
@@ -184,10 +186,10 @@ class SSD1306_I2C:
         line = self._rows.get(row, "")
         col = x // 8
         line = (line + " " * col)[:col] + str(s)
-        self._rows[row] = line[:16]
+        self._rows[row] = line[: self.width // 8]
 
     def show(self):
-        rows = [self._rows.get(r, "") for r in range(4)]
+        rows = [self._rows.get(r, "") for r in range(self.height // 16)]
         while rows and rows[-1] == "":
             rows.pop()
         _b.oled_text(self.addr, rows)
@@ -198,6 +200,21 @@ class SSD1306_I2C:
     def poweron(self):
         self.show()
 `;
+
+export const SSD1306_PY = oledShim(
+  "ssd1306",
+  "SSD1306_I2C(width, height, i2c, addr=0x3C)",
+  "SSD1306_I2C",
+  `width, height, i2c, addr=0x${OLED_ADDRESS.toString(16).toUpperCase()}, external_vcc=False`,
+);
+
+/** SH1106_I2C(width, height, i2c, res=None, addr=0x3c, rotate=0, external_vcc=False, delay=0), robert-hh's driver. */
+export const SH1106_PY = oledShim(
+  "sh1106",
+  "SH1106_I2C(width, height, i2c, res=None, addr=0x3C)",
+  "SH1106_I2C",
+  `width, height, i2c, res=None, addr=0x${OLED_ADDRESS.toString(16).toUpperCase()}, rotate=0, external_vcc=False, delay=0`,
+);
 
 /**
  * /lib/vl53l0x.py: the one call of the VL53L0X driver the starter program
@@ -915,5 +932,6 @@ export const SHIM_FILES: Readonly<Record<string, string>> = Object.freeze({
   "/lib/dht.py": DHT_PY,
   "/lib/_vizio_time.py": VIZIO_TIME_PY,
   "/lib/ssd1306.py": SSD1306_PY,
+  "/lib/sh1106.py": SH1106_PY,
   "/lib/vl53l0x.py": VL53L0X_PY,
 });

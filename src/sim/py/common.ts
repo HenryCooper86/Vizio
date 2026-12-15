@@ -1,6 +1,7 @@
 // Board lookups the two Python bindings share: which board pin a language
 // number reaches, and which simulated devices are wired.
 
+import { isOledType } from "../oledScreens";
 import type { SetupPin } from "../../export/pinSetupModel";
 import type { Device, SimBoard, SimDevice } from "../types";
 import { CLIMATE_ADDRESSES, readClimate } from "../devices/bme280Math";
@@ -42,6 +43,11 @@ export function onboardPin(boardType: string, n: number): string | null {
 }
 
 /** Every wired part of `type` (simulated or not) with the board pins it reaches. */
+/** The OLEDs wired to the board (R197): the 0.96 inch SSD1306, the 0.91 inch 128x32, the SH1106 and the 0.49 inch module. */
+export function wiredOled(board: SimBoard): SimDevice[] {
+  return board.devices.filter((d) => isOledType(d.part.type) && d.pins.length > 0);
+}
+
 export function wiredOfType(board: SimBoard, type: string): SimDevice[] {
   return board.devices.filter((d) => d.part.type === type && d.pins.length > 0);
 }

@@ -28,9 +28,6 @@ import {
   hardwareSerial,
   MATRIX_INTENSITY,
   LCD_ROWS,
-  OLED_ADDRESS,
-  OLED_COLUMNS,
-  OLED_ROWS,
   PWM_HZ,
   SERVO_MAX_US,
   SERVO_MIN_US,
@@ -44,6 +41,7 @@ import {
   helpLines,
   isReadable,
 } from "./arduinoSketch";
+import { oledScreen } from "./oledScreens";
 import type { ConsoleDevice } from "./arduinoSketch";
 
 const isNumber = (s: string) => /^[+-]?\d+$/.test(s);
@@ -371,8 +369,9 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       }
       case "oled": {
         if (!arg.length) return bad(t.hintText);
-        // The sketch prints the text in rows of 16 characters, at most 4 rows, and says "shown" whatever the display did.
-        board.i2cDevice(OLED_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${OLED_COLUMNS}}`, "g")) ?? [arg]).slice(0, OLED_ROWS));
+        // The sketch prints the text in rows of the glass's width (16 characters on the 128-wide ones), at most its rows (4 on a 128x64), and says "shown" whatever the display did.
+        const screen = oledScreen(d.type);
+        board.i2cDevice(screen.address)?.showText?.((arg.match(new RegExp(`.{1,${screen.columns}}`, "g")) ?? [arg]).slice(0, screen.rows));
         return [t.oledShown(n)];
       }
       case "lcd": {

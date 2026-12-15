@@ -67,6 +67,9 @@ const LOOK_BY_TYPE: Record<string, Look> = {
   "nema17-stepper": "motor",
   "ws2812b-strip": "strip",
   "ssd1306-oled-i2c": "screen",
+  "ssd1306-oled-128x32-i2c": "screen",
+  "sh1106-oled-i2c": "screen",
+  "waveshare-oled-049-i2c": "screen",
   "lcd-1602-i2c": "screen",
   "max7219-matrix": "screen",
 };

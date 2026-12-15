@@ -6,6 +6,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Three small OLED screens for HUDs: the SH1106 1.3 inch (DisplayModule), the SSD1306 0.91 inch 128x32 and Waveshare's 0.49 inch (SSD1315, 64x32). Each is simulated in the console, with its own text size and the right driver in the starter program and the Python and Arduino helpers.
 - You can edit in the Picture view. Drag the real parts, draw wires from pin to pin, delete, undo and use a part's card there, with a mouse, a finger or the keyboard. Every pin can be reached: on the part where a maker's document places it, else on a named pin list beside it. Turn 90° (R) turns a part, Shift with an arrow nudges it, and Tidy up lays the picture out again. The layout is saved with the design and apart from the diagram's.
 - Connect it for me adds the parts a wiring needs: a level shifter for a 5 V sensor on a 3.3 V board, a battery for a servo, a driver and a supply for a motor. The card names them first, with the cells a battery pack needs, and a box leaves them out. The parts and their wires are one undo step, and the diagram moves to show them all.
 - 536 of the 574 wiring guides are now complete (330 before). Each says which other part you need, what it does and why, in the checks' own words.

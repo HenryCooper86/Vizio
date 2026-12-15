@@ -43,6 +43,12 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   // SSD1306 OLED: a small board that is nearly all screen, four header pins on top.
   "part-lcd": [rect(2, 6, 20, 12, 1.5), rect(4.5, 8.5, 15, 7, 0.5), p("M7 11h2M11 11h2M15 11h2M7 13.5h2M11 13.5h2")],
   "part-led-matrix": [rect(3, 3, 18, 18, 2), circle(8, 8, 1.2), circle(12, 8, 1.2), circle(16, 8, 1.2), circle(8, 12, 1.2), circle(12, 12, 1.2), circle(16, 12, 1.2), circle(8, 16, 1.2), circle(12, 16, 1.2), circle(16, 16, 1.2)],
+  // The 128x32 OLED (R197): the same board squeezed to a strip, pins on top.
+  "part-oled-strip": [rect(2, 9, 20, 9, 1.5), rect(4.5, 11.5, 15, 4, 0.5), p("M8 9V6.5M10.7 9V6.5M13.3 9V6.5M16 9V6.5")],
+  // The 1.3 inch SH1106 OLED: a taller screen on a nearly square board, pins below.
+  "part-oled-large": [rect(3, 3, 18, 15, 2), rect(5.5, 5.5, 13, 8, 0.5), p("M8 18v3M10.7 18v3M13.3 18v3M16 18v3")],
+  // The Waveshare 0.49 inch OLED: a small square board with its connector below.
+  "part-oled-tiny": [rect(5, 5, 14, 12, 1.5), rect(7.5, 7.5, 9, 4.5, 0.5), p("M9 17v3.5h6V17")],
   "part-oled": [rect(3, 6, 18, 14, 2), rect(6, 10, 12, 7, 0.5), p("M8 6V3.5M10.7 6V3.5M13.3 6V3.5M16 6V3.5")],
   // Relay module: the relay's block on its board, screw terminals at one end.
   // NRF24L01: a small board with its zig-zag antenna trace at one end and the header dots at the other.
