@@ -3,7 +3,9 @@
 // device, whatever library the shell's printed source uses to do it.
 
 import type { SimDevice } from "../types";
-import { NONE, asInt, asStr, fn, parseArgs, str, type PyValue } from "./eval";
+import { EPAPER_PATTERNS } from "../devices/epaper";
+import { segmentText } from "../sketchText";
+import { NONE, PyError, asInt, asStr, fn, parseArgs, str, type PyValue } from "./eval";
 
 /** `oled_text(line1, line2='', line3='', line4='')` onto the SSD1306. */
 export const oledTextNative = (oled: SimDevice): PyValue =>
@@ -28,5 +30,23 @@ export const matrixRowsNative = (matrix: SimDevice): PyValue =>
     const bytes = rows && rows.k === "list" ? rows.v.map((v: PyValue) => asInt(v, "matrix_rows") & 0xff) : [];
     for (const [reg, value] of [[0x0f, 0], [0x09, 0], [0x0b, 7], [0x0a, 1], [0x0c, 1]]) matrix.device?.setRegister?.(reg, value);
     for (let row = 0; row < 8; row++) matrix.device?.setRegister?.(row + 1, bytes[row] ?? 0);
+    return NONE;
+  });
+
+/** `tm1637_text(text)`, `digits_text(text)` and `alpha_text(text)`: the text as the code's own font lays it out, onto the segment display (R199). */
+export const segmentTextNative = (name: string, display: SimDevice): PyValue =>
+  fn(name, (a, k) => {
+    const [text] = parseArgs(name, a, k, ["text"], 1);
+    display.device?.showText?.([segmentText(asStr(text, name))]);
+    return NONE;
+  });
+
+/** `epaper_show(pattern='stripes')`: reset, the whole picture into the RAM and a refresh, as the shown code clocks it out; BUSY stays high for the refresh. */
+export const epaperShowNative = (epaper: SimDevice): PyValue =>
+  fn("epaper_show", (a, k) => {
+    const [pattern] = parseArgs("epaper_show", a, k, ["pattern"]);
+    const name = pattern ? asStr(pattern, "epaper_show") : "stripes";
+    if (!Object.hasOwn(EPAPER_PATTERNS, name)) throw new PyError("ValueError", "pattern is white, black, stripes or box");
+    epaper.device?.drawPattern?.(name);
     return NONE;
   });

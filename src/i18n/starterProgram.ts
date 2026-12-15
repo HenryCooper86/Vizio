@@ -123,6 +123,16 @@ export interface StarterMessages {
   lcdNibble: string;
   lcdStart: string;
   matrix: string;
+  tmBits: string;
+  tmFont: string;
+  digitsCodeB: string;
+  alpha: string;
+  alphaFont: string;
+  alphaRam: string;
+  epaperOnce: string;
+  epaperSpi: string;
+  epaperInit: string;
+  epaperWait: string;
   quadrature: string;
   pollEncoder: string;
   pressSwitch: string;
@@ -283,6 +293,16 @@ const en: StarterMessages = {
   lcdNibble: "The display takes four bits each time E falls",
   lcdStart: "The display's own start-up sequence",
   matrix: "The MAX7219 takes a register number and a value, and keeps them when CS goes high",
+  tmBits: "TM1637: not I2C. A frame starts when DIO falls while CLK is high and ends when DIO rises while CLK is high; each byte goes low bit first, then a ninth clock for the chip's ACK",
+  tmFont: "Segments of ASCII 32 to 95 (bit 0 is segment a, bit 6 g, bit 7 the point), from Adafruit's LED Backpack library's seven-segment font",
+  digitsCodeB: "Code B decoding for all 8 digits: the low four bits pick 0-9, -, E, H, L, P or blank, bit 7 is the point; digit 1 is the rightmost",
+  alpha: "The backpack is at I2C address 0x70; the jumpers A0 to A2 add 1, 2 and 4 to it",
+  alphaFont: "Segments of ASCII 32 to 95 as 14-segment words (bit 14 is the point), from Adafruit's LED Backpack library's alphanumeric font",
+  alphaRam: "HT16K33: 0x21 oscillator on, 0x81 display on, 0xEF full brightness; RAM address 0 takes four 16-bit words, low byte first",
+  epaperOnce: "The picture is drawn once: a refresh takes about 2 seconds, the panel keeps the picture with no power, and refreshing it again and again wears it",
+  epaperSpi: "SSD1680 over software SPI, mode 0 (CLK idles low, most significant bit first); DC low sends a command, DC high sends data",
+  epaperInit: "Hardware reset, SW reset, 250 gate lines, data entry mode 3, the RAM window, the picture into the BW RAM (0 is black), then display update 0xF7 and master activation",
+  epaperWait: "BUSY is high while the chip works: do not send anything until it is low",
   quadrature: "The encoder's two pins change in turn; this table says which way for each change. Four changes are one click",
   pollEncoder: "Look at the encoder's pins and count",
   pressSwitch: "Pressing the knob joins SW to GND",
@@ -451,6 +471,16 @@ const zh: StarterMessages = {
   lcdNibble: "显示屏在 E 的每个下降沿读取四位数据",
   lcdStart: "显示屏自己的上电初始化步骤",
   matrix: "MAX7219 接收一个寄存器编号和一个数值，在 CS 变高时生效",
+  tmBits: "TM1637：不是 I2C。CLK 为高时 DIO 变低表示一帧开始，CLK 为高时 DIO 变高表示一帧结束；每个字节先发低位，之后再来第 9 个时钟，用于芯片的 ACK",
+  tmFont: "ASCII 32 到 95 的段码（第 0 位是 a 段，第 6 位是 g 段，第 7 位是小数点），取自 Adafruit LED Backpack 库的七段字库",
+  digitsCodeB: "8 位全部用 Code B 译码：低 4 位选 0-9、-、E、H、L、P 或空白，第 7 位是小数点；第 1 位是最右边那位",
+  alpha: "背板的 I2C 地址是 0x70；A0 到 A2 跳线分别给它加 1、2、4",
+  alphaFont: "ASCII 32 到 95 的 14 段字码（第 14 位是小数点），取自 Adafruit LED Backpack 库的字母数字字库",
+  alphaRam: "HT16K33：0x21 打开振荡器，0x81 打开显示，0xEF 最大亮度；RAM 地址 0 起写入四个 16 位字，低字节在前",
+  epaperOnce: "画面只画一次：刷新一次约需 2 秒，屏幕断电后仍保留画面，而且反复刷新会损耗它",
+  epaperSpi: "SSD1680，软件 SPI，模式 0（CLK 空闲为低，先发最高位）；DC 为低发命令，DC 为高发数据",
+  epaperInit: "硬件复位、软件复位、250 行栅极、数据输入模式 3、RAM 窗口，把画面写入 BW RAM（0 为黑），再设显示更新 0xF7 并执行主激活",
+  epaperWait: "芯片工作时 BUSY 为高电平：在它变低之前不要发送任何东西",
   quadrature: "编码器的两个引脚轮流变化；这个表给出每次变化对应的方向。四次变化是一格",
   pollEncoder: "查看编码器的引脚并计数",
   pressSwitch: "按下旋钮时 SW 会连到 GND",

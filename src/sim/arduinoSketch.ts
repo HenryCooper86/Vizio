@@ -24,7 +24,7 @@ import { throughShifters, withThroughPartners } from "./shifters";
 import { behindDrivers, driversOnBus } from "./servoDrivers";
 import {
   BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, IMU_ADDRESS, LCD_ADDRESS, MATRIX_INTENSITY, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
-  climateMathsCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, megaSerial, readRegistersCpp, servoDriverCpp,
+  climateMathsCpp, alphaCpp, alphaSetupCpp, digits8Cpp, digits8SetupCpp, epaperCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, megaSerial, tm1637Cpp, readRegistersCpp, servoDriverCpp,
 } from "./sketchText";
 import { cString, oneLine } from "../export/codeText";
 import type { SetupPin } from "../export/pinSetupModel";
@@ -65,6 +65,10 @@ export type ConsoleDevice = (
   | { kind: "oled"; name: string }
   | { kind: "lcd"; name: string }
   | { kind: "matrix"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
+  | { kind: "digits8"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
+  | { kind: "tm1637"; name: string; clk: ConsolePin; dio: ConsolePin }
+  | { kind: "alpha"; name: string }
+  | { kind: "epaper"; name: string; din: ConsolePin; clk: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin; busy: ConsolePin }
   | { kind: "led"; name: string; pin: ConsolePin }
   | { kind: "buzzer"; name: string; pin: ConsolePin }
   | { kind: "pixels"; name: string; pin: ConsolePin; count: number }
@@ -241,6 +245,30 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
       case "max7219-matrix": {
         if (!has(id, "din") || !has(id, "cs") || !has(id, "clk")) break;
         devices.push({ kind: "matrix", name: next("matrix", true), din: take(id, "din")!, cs: take(id, "cs")!, clk: take(id, "clk")! });
+        break;
+      }
+      case "max7219-digits": {
+        if (!has(id, "din") || !has(id, "cs") || !has(id, "clk")) break;
+        devices.push({ kind: "digits8", name: next("digits", true), din: take(id, "din")!, cs: take(id, "cs")!, clk: take(id, "clk")! });
+        break;
+      }
+      case "tm1637-display": {
+        if (!has(id, "clk") || !has(id, "dio")) break;
+        devices.push({ kind: "tm1637", name: next("tm1637", true), clk: take(id, "clk")!, dio: take(id, "dio")! });
+        break;
+      }
+      case "ht16k33-alphanumeric": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        devices.push({ kind: "alpha", name: next("alpha", true) });
+        break;
+      }
+      case "epaper-2in13-v4": {
+        const pins = (["din", "clk", "cs", "dc", "rst", "busy"] as const).map((pin) => take(id, pin));
+        if (pins.some((x) => !x)) break;
+        const [din, clk, cs, dc, rst, busy] = pins as ConsolePin[];
+        devices.push({ kind: "epaper", name: next("epaper", true), din, clk, cs, dc, rst, busy });
         break;
       }
       case "bme280": {
@@ -497,7 +525,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "imu" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "driverServo");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "alpha" || d.kind === "imu" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -1362,6 +1390,83 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `  // ${oneLine(c.matrixRows)}`,
           `  for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, ${n}_hex(arg.charAt(row * 2)) * 16 + ${n}_hex(arg.charAt(row * 2 + 1)));`,
           `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "digits8": {
+        ensureMode(d.din, "OUTPUT");
+        ensureMode(d.cs, "OUTPUT");
+        ensureMode(d.clk, "OUTPUT");
+        funcs.push(...digits8Cpp(n, { din: d.din.constName, cs: d.cs.constName, clk: d.clk.constName }, { send: oneLine(c.matrixSend), codeB: oneLine(c.digitsCodeB) }), "");
+        setup.push(...digits8SetupCpp(n));
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintDigits8))} return 1; }`,
+          `  ${n}_show(arg);`,
+          `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "tm1637": {
+        ensureMode(d.clk, "OUTPUT");
+        ensureMode(d.dio, "OUTPUT");
+        funcs.push(...tm1637Cpp(n, { clk: d.clk.constName, dio: d.dio.constName }, { bits: oneLine(c.tmBits), font: oneLine(c.tmFont) }), "");
+        setup.push(`${n}_show("");`);
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintTm1637))} return 1; }`,
+          `  ${n}_show(arg);`,
+          `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "alpha": {
+        funcs.push(...alphaCpp(n, { font: oneLine(c.alphaFont), ram: oneLine(c.alphaRam) }), "");
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        setup.push(...alphaSetupCpp(n));
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintAlpha))} return 1; }`,
+          `  ${n}_show(arg);`,
+          `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "epaper": {
+        for (const p of [d.din, d.clk, d.cs, d.dc, d.rst]) ensureMode(p, "OUTPUT");
+        ensureMode(d.busy, "INPUT");
+        funcs.push(
+          ...epaperCpp(
+            n,
+            { din: d.din.constName, clk: d.clk.constName, cs: d.cs.constName, dc: d.dc.constName, rst: d.rst.constName, busy: d.busy.constName },
+            { spi: oneLine(c.epaperSpi), init: oneLine(c.epaperInit), wait: oneLine(c.epaperWait) },
+          ),
+          "",
+          `void read_${n}() {`,
+          `  if (digitalRead(${d.busy.constName}) == HIGH) {`,
+          `    ${say(() => t.epaperBusy(n))}`,
+          `  } else {`,
+          `    ${say(() => t.epaperReady(n))}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        setup.push(`digitalWrite(${d.cs.constName}, HIGH);`, `digitalWrite(${d.rst.constName}, HIGH);`);
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { read_${n}(); return 1; }`,
+          `  uint8_t mode = arg == "white" ? 0 : arg == "black" ? 1 : arg == "stripes" ? 2 : arg == "box" ? 3 : 255;`,
+          `  if (mode == 255) { ${say(() => t.badValue(n, t.hintEpaper))} return 1; }`,
+          `  ${n}_show(mode);`,
+          `  ${say(() => t.epaperRefreshing(n))}`,
           `  return 1;`,
           `}`,
         );

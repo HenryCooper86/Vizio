@@ -15,7 +15,7 @@
 // missing name raises.
 
 import { nmeaPython } from "../devices/nmeaMath";
-import { lcdPython, matrixPython } from "../devices/displayPython";
+import { alphaPython, digits8Python, epaperPython, lcdPython, matrixPython, tm1637Python } from "../devices/displayPython";
 import { servoDriverPython } from "../devices/pca9685Math";
 import { VL53L0X_ADDRESS, rangePython } from "../devices/vl53l0xMath";
 import { OLED_ADDRESS } from "../sketchText";
@@ -44,6 +44,41 @@ export const MATRIX_ROWS_PY = [
   "    for pin in (din, cs, clk):",
   "        pin.init(Pin.OUT)",
   ...matrixPython("    "),
+].join("\n");
+
+/** `tm1637_text(clk, dio, text)` in vizio.py: the TM1637's frames clocked out of two pins (one copy, displayPython.ts). */
+export const TM1637_TEXT_PY = [
+  "def tm1637_text(clk, dio, text):",
+  "    # TM1637 4-digit display on two Pins: up to 4 characters, a . lights the point of the one before it",
+  "    for pin in (clk, dio):",
+  "        pin.init(Pin.OUT)",
+  ...tm1637Python("    "),
+].join("\n");
+
+/** `digits_text(din, cs, clk, text)` in vizio.py: the MAX7219 8-digit module in Code B, three Pins. */
+export const DIGITS_TEXT_PY = [
+  "def digits_text(din, cs, clk, text):",
+  "    # MAX7219 8-digit module on three Pins: up to 8 characters from 0-9 - E H L P and a space, a . lights the point of the one before it",
+  "    for pin in (din, cs, clk):",
+  "        pin.init(Pin.OUT)",
+  ...digits8Python("    "),
+].join("\n");
+
+/** `alpha_text(i2c, text)` in vizio.py: Adafruit's quad alphanumeric backpack (HT16K33 at 0x70) over the I2C. */
+export const ALPHA_TEXT_PY = [
+  "def alpha_text(i2c, text):",
+  "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70): up to 4 characters, a . lights the point of the one before it",
+  ...alphaPython("machine", "    "),
+].join("\n");
+
+/** `epaper_show(din, clk, cs, dc, rst, busy, pattern)` in vizio.py: the 2.13 inch e-paper's whole update clocked out of six Pins, waiting on BUSY. */
+export const EPAPER_SHOW_PY = [
+  "def epaper_show(din, clk, cs, dc, rst, busy, pattern='stripes'):",
+  "    # 2.13 inch e-paper: pattern is 'white', 'black', 'stripes' or 'box'; the picture changes only when the refresh ends, about 2 seconds",
+  "    for pin in (din, clk, cs, dc, rst):",
+  "        pin.init(Pin.OUT)",
+  "    busy.init(Pin.IN)",
+  ...epaperPython("    "),
 ].join("\n");
 
 /** `range_mm(i2c)` in vizio.py: the VL53L0X's single-shot range (one copy, vl53l0xMath.ts), taking the I2C as the other I2C helpers do. */
@@ -695,6 +730,18 @@ ${LCD_TEXT_PY}
 
 
 ${MATRIX_ROWS_PY}
+
+
+${TM1637_TEXT_PY}
+
+
+${DIGITS_TEXT_PY}
+
+
+${ALPHA_TEXT_PY}
+
+
+${EPAPER_SHOW_PY}
 
 
 # ---- serial parts: real code over machine.UART (it runs on a Pico 2 as it is)

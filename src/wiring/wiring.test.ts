@@ -43,7 +43,7 @@ describe("the pairs", () => {
     // alone: it takes a cable, or sits between two other parts.
     const paged = parts.filter((part) => all.some((p) => p.part.id === part.id));
     for (const part of parts) for (const board of boards) expect(wiringOf(part, board) !== null, `${part.id} on ${board.id}`).toBe(paged.includes(part));
-    expect(paged).toHaveLength(41);
+    expect(paged).toHaveLength(45);
     expect(all).toHaveLength(paged.length * boards.length);
     expect(new Set(all.map((p) => p.slug)).size).toBe(all.length);
     for (const p of all) expect(p.slug).toMatch(/^[a-z0-9-]+-on-[a-z0-9-]+$/);
@@ -308,7 +308,7 @@ describe("the files of a build", () => {
       // A page a phone on a slow line still opens at once.
       expect(Buffer.byteLength(body), path).toBeLessThan(80_000);
     }
-    expect(bytes).toBeLessThan(45e6);
+    expect(bytes).toBeLessThan(48e6);
   }, 120_000);
 
   it("styles with the site's tokens only: no colour of its own", () => {

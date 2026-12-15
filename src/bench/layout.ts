@@ -69,6 +69,10 @@ const LOOK_BY_TYPE: Record<string, Look> = {
   "ssd1306-oled-i2c": "screen",
   "lcd-1602-i2c": "screen",
   "max7219-matrix": "screen",
+  "max7219-digits": "screen",
+  "tm1637-display": "screen",
+  "ht16k33-alphanumeric": "screen",
+  "epaper-2in13-v4": "screen",
 };
 
 export const ROW_MAX = 240;

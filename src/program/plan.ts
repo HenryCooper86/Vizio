@@ -30,6 +30,7 @@ import { VL53L0X_ADDRESS } from "../sim/devices/vl53l0xMath";
 import { ledCount } from "../sim/devices/ws2812b";
 import { behindDrivers } from "../sim/servoDrivers";
 import { throughShifters } from "../sim/shifters";
+import { HT16K33_ADDRESS } from "../sim/devices/ht16k33";
 import { IMU_ADDRESS, LCD_ADDRESS, OLED_ADDRESS, megaSerial } from "../sim/sketchText";
 
 /** A board pin a job uses. `through` is the level shifter its signal passes, if one does. */
@@ -85,6 +86,10 @@ export type Job = Base &
     | { kind: "oled" }
     | { kind: "lcd" }
     | { kind: "matrix"; din: Pin; cs: Pin; clk: Pin }
+    | { kind: "digits8"; din: Pin; cs: Pin; clk: Pin }
+    | { kind: "tm1637"; clk: Pin; dio: Pin }
+    | { kind: "alpha" }
+    | { kind: "epaper"; din: Pin; clk: Pin; cs: Pin; dc: Pin; rst: Pin; busy: Pin }
   );
 export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 
@@ -291,6 +296,8 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return OLED_ADDRESS;
       case "lcd-1602-i2c":
         return LCD_ADDRESS;
+      case "ht16k33-alphanumeric":
+        return HT16K33_ADDRESS;
       default:
         return null;
     }
@@ -573,6 +580,25 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         const cs = out(id, "cs");
         const clk = out(id, "clk", true);
         return [din && cs && clk ? { kind: "matrix", id, din, cs, clk } : missing(id, ...(["din", "cs", "clk"] as const).filter((p) => !at(id, p)))];
+      }
+      case "max7219-digits": {
+        const din = out(id, "din", true);
+        const cs = out(id, "cs");
+        const clk = out(id, "clk", true);
+        return [din && cs && clk ? { kind: "digits8", id, din, cs, clk } : missing(id, ...(["din", "cs", "clk"] as const).filter((p) => !at(id, p)))];
+      }
+      case "tm1637-display": {
+        const clk = out(id, "clk");
+        const dio = out(id, "dio");
+        return [clk && dio ? { kind: "tm1637", id, clk, dio } : missing(id, ...(["clk", "dio"] as const).filter((p) => !at(id, p)))];
+      }
+      case "ht16k33-alphanumeric":
+        return [i2c("sda", "scl", () => ({ kind: "alpha", id }))];
+      case "epaper-2in13-v4": {
+        const [din, clk, cs, dc, rst] = (["din", "clk", "cs", "dc", "rst"] as const).map((pin) => out(id, pin));
+        const busy = input(id, "busy");
+        if (din && clk && cs && dc && rst && busy) return [{ kind: "epaper", id, din, clk, cs, dc, rst, busy }];
+        return [missing(id, ...(["din", "clk", "cs", "dc", "rst", "busy"] as const).filter((p) => !at(id, p)))];
       }
       case "gps-neo6m": {
         const rx = at(id, "txd");

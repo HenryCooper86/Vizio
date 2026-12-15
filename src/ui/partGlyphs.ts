@@ -43,6 +43,14 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   // SSD1306 OLED: a small board that is nearly all screen, four header pins on top.
   "part-lcd": [rect(2, 6, 20, 12, 1.5), rect(4.5, 8.5, 15, 7, 0.5), p("M7 11h2M11 11h2M15 11h2M7 13.5h2M11 13.5h2")],
   "part-led-matrix": [rect(3, 3, 18, 18, 2), circle(8, 8, 1.2), circle(12, 8, 1.2), circle(16, 8, 1.2), circle(8, 12, 1.2), circle(12, 12, 1.2), circle(16, 12, 1.2), circle(8, 16, 1.2), circle(12, 16, 1.2), circle(16, 16, 1.2)],
+  // Segment displays (the TM1637, MAX7219 and HT16K33 modules): a board with a digit 8 drawn in its seven segments.
+  "part-digits": [rect(2, 5, 20, 14, 1.5), p("M9 8.5h4M9 12h4M9 15.5h4M8.5 9v2.5M13.5 9v2.5M8.5 12.5V15M13.5 12.5V15")],
+  // The 4-digit TM1637 module: two digits and the colon between them (the module's own look).
+  "part-digits-4": [rect(2, 7, 20, 10, 1.5), p("M5.5 9.5h3M5.5 12h3M5.5 14.5h3M5 10v2M9 10v2M5 12.5v2M9 12.5v2"), circle(12, 10.7, 0.6), circle(12, 13.3, 0.6), p("M15.5 9.5h3M15 10v2M19 10v2M15.5 12h3M15 12.5v2M19 12.5v2M15.5 14.5h3")],
+  // The alphanumeric backpack: one 14-segment letter, its cross in the middle.
+  "part-alpha": [rect(2, 4, 20, 16, 1.5), p("M8 7h8M8 17h8M7.5 7.5v4M16.5 7.5v4M7.5 12.5v4M16.5 12.5v4M8 12h8M12 8v8")],
+  // An e-paper display: a board with a thin white panel and its ribbon, a line of text on the panel.
+  "part-epaper": [rect(2, 4, 20, 16, 1.5), rect(5, 6.5, 14, 11, 0.5), p("M7.5 10h9M7.5 13h6M7.5 15.5h8")],
   "part-oled": [rect(3, 6, 18, 14, 2), rect(6, 10, 12, 7, 0.5), p("M8 6V3.5M10.7 6V3.5M13.3 6V3.5M16 6V3.5")],
   // Relay module: the relay's block on its board, screw terminals at one end.
   // NRF24L01: a small board with its zig-zag antenna trace at one end and the header dots at the other.

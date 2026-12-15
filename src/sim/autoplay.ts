@@ -236,6 +236,23 @@ function arduinoParts(d: Design, boardId: string, plan: ProgramPlan): Parts | nu
         else p.gaps.push({ id: j.id, why: "noCommand" });
         break;
       }
+      case "digits8":
+      case "tm1637":
+      case "alpha": {
+        const s = of(j.id, j.kind)[0];
+        // The starter program counts: the loop's turn on the digits, "VIZ" and a digit on the alphanumeric display.
+        const text = (n: number) => (j.kind === "alpha" ? `VIZ${n % 10}` : j.kind === "tm1637" ? String(n % 10000) : String(n));
+        if (s) p.every.push((n) => [`${s.name} ${text(n)}`]);
+        else p.gaps.push({ id: j.id, why: "noCommand" });
+        break;
+      }
+      case "epaper": {
+        // Drawn once, as the starter program does: a refresh takes about 2 seconds and wears the panel.
+        const s = of(j.id, "epaper")[0];
+        if (s) p.once.push(line(`${s.name} stripes`));
+        else p.gaps.push({ id: j.id, why: "noCommand" });
+        break;
+      }
       case "bluetooth": {
         const s = of(j.id, "bluetooth")[0];
         if (s) p.every.push((n) => [`${s.name} Hello from Vizio, line ${n}`]);
@@ -525,6 +542,26 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
     matrix(j) {
       const h = helper("matrix_rows");
       if (h) p.every.push((n) => [`${h}([${checker(n).join(", ")}])`]);
+      else gap(j);
+    },
+    digits8(j) {
+      const h = helper("digits_text");
+      if (h) p.every.push((n) => [`${h}("${n}")`]);
+      else gap(j);
+    },
+    tm1637(j) {
+      const h = helper("tm1637_text");
+      if (h) p.every.push((n) => [`${h}("${n % 10000}")`]);
+      else gap(j);
+    },
+    alpha(j) {
+      const h = helper("alpha_text");
+      if (h) p.every.push((n) => [`${h}("VIZ${n % 10}")`]);
+      else gap(j);
+    },
+    epaper(j) {
+      const h = helper("epaper_show");
+      if (h) p.once.push(line(`${h}("stripes")`));
       else gap(j);
     },
   };

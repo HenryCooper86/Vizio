@@ -29,6 +29,8 @@ export type SimVisual =
   | { kind: "pixels"; colours: [number, number, number][] } // an addressable LED strip: one [r, g, b] (0..255 each) per LED
   | { kind: "oled"; lines: string[] } // up to 4 lines of 16 characters (the character LCD shows its 2 here too)
   | { kind: "matrix"; rows: number[] } // an 8x8 LED matrix: a byte a row, top first, bit 7 at the left
+  | { kind: "digits"; cells: number[]; segments: 7 | 14; level: number } // a segment display, leftmost digit first: 7 segments (bit 0 a .. bit 6 g, bit 7 the point; TM1637, MAX7219) or 14 (HT16K33, bits 0-13 a..n, bit 14 the point); level 0..1 is its brightness, 0 off
+  | { kind: "epaper"; busy: boolean; cols: number; ink: number[]; refreshes: number } // a 250 x 122 e-paper turned on its side, as `cols` x (ink.length / cols) cells of 0..1 black; the picture only changes when a refresh ends
   | { kind: "lidar"; sweeping: boolean; angle: number } // the sweep's current angle, degrees
   | { kind: "sonar"; pinging: boolean; distanceCm: number | null }
   | { kind: "button"; pressed: boolean }
@@ -199,7 +201,10 @@ export interface Device {
   /**
    * The shells' plain text path to a display (the SSD1306): show these lines,
    * at most 4, each cut to 16 characters. Drawing bytes sent over I²C are not
-   * rendered.
+   * rendered. A segment display (the TM1637, the MAX7219 digits, the HT16K33
+   * backpack) takes the first line as a library's print() would show it, the
+   * way its `begin()` leaves the chip (on, bright): a `.` after a character
+   * lights that character's point.
    */
   showText?(lines: string[]): void;
   /**
@@ -208,6 +213,13 @@ export interface Device {
    * sends what its sketch sends without clocking 16 edges a packet.
    */
   setRegister?(address: number, data: number): void;
+  /**
+   * The shells' path to an e-paper panel: send a whole picture, named, as the
+   * code that clocks it out would (reset, clear the RAM, write the frame, start
+   * a refresh), without clocking 32 000 bits a pin at a time. The refresh
+   * still takes its time, and BUSY goes high for it.
+   */
+  drawPattern?(pattern: string): void;
   /**
    * The shells' path to an addressable LED strip (the WS2812B). Its one-wire
    * bit stream is not a pin `Drive`, so, as the OLED takes `showText`, the

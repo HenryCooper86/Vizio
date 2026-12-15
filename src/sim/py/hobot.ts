@@ -16,8 +16,10 @@ import { VIZIO_UNDERSTOOD } from "./vizio";
 import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
-import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { lcdTextNative, matrixRowsNative, oledTextNative, segmentTextNative } from "./displayHelpers";
+import { alphaPython } from "../devices/displayPython";
+import { addPinDisplays } from "./pinDisplays";
+import { BH1750, BME280, DHT22, DS3231, HCSR04, HT16K33, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
@@ -474,6 +476,31 @@ export function hobotBindings(board: SimBoard): Bindings {
       "",
     );
   }
+
+  const alpha = wiredOfType(board, HT16K33)[0];
+  if (alpha && onI2c(alpha)) {
+    imports.add("from smbus2 import SMBus");
+    natives.alpha_text = segmentTextNative("alpha_text", alpha);
+    src.push(
+      "def alpha_text(text):",
+      "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70): up to 4 characters, a . lights the point of the one before it; no library beyond smbus2",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...alphaPython("smbus", "        "),
+      "",
+    );
+  }
+
+  // The TM1637, the 8-digit MAX7219 and the e-paper: channels the setup code made, or ones the helper sets up itself.
+  const beforeDisplays = src.length;
+  addPinDisplays(board, natives, src, {
+    open: (pins) => ({
+      head: pins.filter((p) => p.pin.mode !== (p.input ? "input" : "output")).map((p) => `    GPIO.setup(${p.pin.name}, GPIO.${p.input ? "IN" : "OUT"})`),
+      indent: "    ",
+      write: (pin, level) => `GPIO.output(${pins.find((p) => p.role === pin)!.pin.name}, ${level})`,
+      read: (role) => `GPIO.input(${pins.find((p) => p.role === role)!.pin.name})`,
+    }),
+  });
+  if (src.length > beforeDisplays) imports.add("import time");
 
   const pca = wiredOfType(board, PCA9685)[0];
   if (pca && onI2c(pca)) {

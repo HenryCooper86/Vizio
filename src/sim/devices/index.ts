@@ -30,7 +30,10 @@ import { potentiometer } from "./potentiometer";
 import { power } from "./power";
 import { lcd1602 } from "./lcd1602";
 import { limitSwitch } from "./limitSwitch";
-import { max7219 } from "./max7219";
+import { max7219, max7219Digits } from "./max7219";
+import { epaper } from "./epaper";
+import { ht16k33 } from "./ht16k33";
+import { tm1637 } from "./tm1637";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
 import { rotaryEncoder } from "./rotaryEncoder";
@@ -47,6 +50,10 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "hc-sr04": hcSr04,
   "lcd-1602-i2c": lcd1602,
   "max7219-matrix": max7219,
+  "max7219-digits": max7219Digits,
+  "tm1637-display": tm1637,
+  "ht16k33-alphanumeric": ht16k33,
+  "epaper-2in13-v4": epaper,
   "push-button-6mm": pushButton,
   "limit-switch": limitSwitch,
   tcrt5000,

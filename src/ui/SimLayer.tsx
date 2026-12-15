@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import type { Design } from "../design/types";
+import { cellsText } from "../sim/devices/digitsMath";
 import { pixel } from "../sim/scene";
 import type { CameraFrame, SimVisual } from "../sim/types";
 import { partBox } from "./layout";
@@ -52,6 +53,42 @@ function Thumbnail({ frame, x, y }: { frame: CameraFrame; x: number; y: number }
     }
   }
   return <g data-sim-thumb="">{rects}</g>;
+}
+
+/**
+ * The segments of one digit in a box 0..1 across and 0..2 down, as line
+ * segments [x1, y1, x2, y2]: the seven (bit 0 a to bit 6 g) and the fourteen
+ * of Adafruit's alphanumeric digits (bit 0 a to 5 f, 6 g1, 7 g2, 8 h, 9 j, 10 k,
+ * 11 l, 12 m, 13 n).
+ */
+const SEGMENT_LINES: Record<7 | 14, [number, number, number, number][]> = {
+  7: [[0.1, 0, 0.9, 0], [1, 0.1, 1, 0.9], [1, 1.1, 1, 1.9], [0.1, 2, 0.9, 2], [0, 1.1, 0, 1.9], [0, 0.1, 0, 0.9], [0.1, 1, 0.9, 1]],
+  14: [
+    [0.1, 0, 0.9, 0], [1, 0.1, 1, 0.9], [1, 1.1, 1, 1.9], [0.1, 2, 0.9, 2], [0, 1.1, 0, 1.9], [0, 0.1, 0, 0.9], [0.05, 1, 0.45, 1], [0.55, 1, 0.95, 1],
+    [0.1, 0.1, 0.42, 0.9], [0.5, 0.1, 0.5, 0.9], [0.9, 0.1, 0.58, 0.9], [0.58, 1.1, 0.9, 1.9], [0.5, 1.1, 0.5, 1.9], [0.42, 1.1, 0.1, 1.9],
+  ],
+};
+
+/** A segment display's digits, leftmost first, lit segments in the part's glow colour and unlit ones faint; the brightness is the lit ones' opacity. */
+function Digits({ cells, segments, level, color }: { cells: number[]; segments: 7 | 14; level: number; color: string }) {
+  const pitch = Math.min(12, 86 / Math.max(1, cells.length));
+  const w = pitch * 0.62;
+  const h = w * 1.7;
+  const x0 = -(cells.length * pitch) / 2 + (pitch - w) / 2;
+  const point = segments === 7 ? 7 : 14;
+  return (
+    <g data-sim-digits={cellsText(cells, segments)}>
+      {cells.map((cell, i) => (
+        <g key={i} transform={`translate(${x0 + i * pitch} ${-h / 2}) scale(${w} ${h / 2})`}>
+          {SEGMENT_LINES[segments].map(([a, b, c, d], bit) => {
+            const lit = ((cell >> bit) & 1) === 1 && level > 0;
+            return <line key={bit} x1={a} y1={b} x2={c} y2={d} stroke={lit ? color : "#3A4354"} strokeOpacity={lit ? 0.35 + 0.65 * level : 0.5} strokeWidth={0.16} strokeLinecap="round" />;
+          })}
+          {((cell >> point) & 1) === 1 && level > 0 ? <circle cx={1.25} cy={2} r={0.14} fill={color} fillOpacity={0.35 + 0.65 * level} /> : null}
+        </g>
+      ))}
+    </g>
+  );
 }
 
 /** One badge's drawing, in badge-local coordinates: origin at the badge's centre. */
@@ -129,6 +166,27 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           )}
         </g>
       );
+    case "digits":
+      return (
+        <>
+          <rect x={-48} y={-17} width={96} height={34} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          <Digits cells={v.cells} segments={v.segments} level={v.level} color={color} />
+        </>
+      );
+    case "epaper": {
+      // The picture as the panel holds it, black on paper white, turned on its side; a refresh in progress says so.
+      const rows = Math.floor(v.ink.length / v.cols);
+      return (
+        <g data-sim-epaper={`${v.refreshes}${v.busy ? " busy" : ""}`}>
+          <rect x={-52} y={-32} width={104} height={64} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          <rect x={-50} y={-30} width={v.cols * 2} height={rows * 2} fill="#F4F1E8" />
+          {v.ink.map((level, i) =>
+            level > 0 ? <rect key={i} x={-50 + (i % v.cols) * 2} y={-30 + Math.floor(i / v.cols) * 2} width={2} height={2} fill="#161616" fillOpacity={level} /> : null,
+          )}
+          <text x={-50} y={29} fontSize={7} fontFamily={MONO} fill="#CFE8FF">{v.busy ? "BUSY" : "ready"}</text>
+        </g>
+      );
+    }
     case "lidar":
       return (
         <>
@@ -440,6 +498,10 @@ const widthOf = (v: SimVisual): number => {
       return 104;
     case "matrix":
       return 48;
+    case "digits":
+      return 104;
+    case "epaper":
+      return 112;
     case "pixels":
       return Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16);
     case "driver":
@@ -475,7 +537,7 @@ const widthOf = (v: SimVisual): number => {
   }
 };
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
-const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" ? 42 : H);
+const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" ? 42 : v.kind === "digits" ? 42 : v.kind === "epaper" ? 74 : H);
 
 /** How long a sonar's rings stay after its last ping: one beat, so a sensor read every few tenths ripples steadily instead of flickering. */
 export const PING_HOLD_MS = BEAT_S * 1000;
@@ -524,7 +586,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
             <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} fillOpacity={0.88} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
-            <g transform={v.kind === "oled" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+            <g transform={v.kind === "oled" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" || v.kind === "digits" || v.kind === "epaper" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>
           </g>

@@ -8326,6 +8326,119 @@
     "ports": null,
     "ties": null
   },
+  "epaper-2in13-v4": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT_Manual",
+            "value": 8
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT_Manual",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT_Manual",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT_Manual",
+            "value": 0.00001
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "din",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "clk",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "DC",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "busy",
+          "kind": "output",
+          "label": "BUSY",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "esp32-c3-devkitm-1": {
     "pins": {
       "usb=false": [
@@ -13836,6 +13949,78 @@
     "ports": null,
     "ties": null
   },
+  "ht16k33-alphanumeric": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "ir-obstacle-ky032": {
     "pins": {
       "(no settings)": [
@@ -15644,6 +15829,101 @@
         "out_minus"
       ]
     ]
+  },
+  "max7219-digits": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 330
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/1509/1638/files/8-Bit_7-Segment_LED_Display_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+            "value": 80
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "din",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "estimate": true,
+              "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "estimate": true,
+              "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "clk",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "estimate": true,
+              "source": "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
   },
   "max7219-matrix": {
     "pins": {
@@ -43159,6 +43439,80 @@
             "followsPin": "vcc"
           },
           "side": "bottom"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "tm1637-display": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+            "value": 27
+          }
+        },
+        {
+          "group": "header",
+          "id": "dio",
+          "kind": "input",
+          "label": "DIO",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://akizukidenshi.com/goodsaffix/TM1637_V2.4_EN.PDF",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "clk",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://akizukidenshi.com/goodsaffix/TM1637_V2.4_EN.PDF",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left"
         }
       ]
     },

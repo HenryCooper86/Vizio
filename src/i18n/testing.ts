@@ -75,7 +75,7 @@ export const PART_TEXT_NAMES = [
   "ST-3215-C018", "IMX708", "IMX219", "GC4663", "SC230AI", "GS130W", "RDK X5 Camera Module",
   "Yahboom RDK MIPI HD Camera Module", "X3 Pi CSI Adapter", "BOB-12009", "BSS138", "MOSFET", "LM393",
   "LM2596S", "MAX96712", "ES1XC1Y", "Seeed Mini-Fakra 4-in-1 Cable", "STS3215", "TB6612FNG", "TCRT5000",
-  "MPU-6050", "Bosch", "BME280", "BH1750", "GY-302", "DS3231", "CR1220", "RTC", "Maxim", "ROHM", "AZ-Delivery", "ADDR", "Vin", "NXP", "PCA9685", "PWM/servo", "DRV8833", "DRV8825", "PCF8574AT", "PCF8574", "HD44780", "MAX7219", "CLK", "DFRobot", "Gravity", "SEN0193", "PH2.0", "KY-018", "KY-032", "MG90S", "6LR61", "PP3", "N20", "SLP", "VL53L0X", "HC-SR501", "DHT22", "AM2302", "NEO-6M", "u-blox", "GPS", "KY-023", "KY-040", "TxD", "RxD", "VRx", "VRy", "SHDN", "GPIO", "WS2812B", "NeoPixel", "RGB", "DIN", "KY-006", "LEDs", "LED", "tone()", "Python", "nRF24L01+",
+  "MPU-6050", "Bosch", "BME280", "BH1750", "GY-302", "DS3231", "CR1220", "RTC", "Maxim", "ROHM", "AZ-Delivery", "ADDR", "Vin", "NXP", "PCA9685", "PWM/servo", "DRV8833", "DRV8825", "PCF8574AT", "PCF8574", "HD44780", "MAX7219", "Grove", "Code B", "VHi", "STEMMA QT", "SSD1680", "CLK", "DFRobot", "Gravity", "SEN0193", "PH2.0", "KY-018", "KY-032", "MG90S", "6LR61", "PP3", "N20", "SLP", "VL53L0X", "HC-SR501", "DHT22", "AM2302", "NEO-6M", "u-blox", "GPS", "KY-023", "KY-040", "TxD", "RxD", "VRx", "VRy", "SHDN", "GPIO", "WS2812B", "NeoPixel", "RGB", "DIN", "KY-006", "LEDs", "LED", "tone()", "Python", "nRF24L01+",
   // the 3D view's arm model and physics engine
   "SO-ARM100", "The Robot Studio", "MuJoCo Menagerie", "MuJoCo",
   // The second 3D robot and its licence (R158): product and licence names.
