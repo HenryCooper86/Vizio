@@ -1,6 +1,7 @@
 // The pin table, parts list, power budget and (with a board placed) the console and the 3D view, as
 // tabs at every width. The height is resizable by drag or keyboard, the tab and collapsed state are remembered.
 
+import { warmSim3d } from "../sim3d/warm";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
@@ -336,7 +337,11 @@ export function BottomPanel(p: Props) {
               aria-selected={tab === t.id}
               aria-controls={tab === t.id || t.id === "console" || t.id === "sim3d" ? `${id}-panel-${t.id}` : undefined}
               tabIndex={(focusTab ?? tab) === t.id ? 0 : -1}
-              onFocus={() => setFocusTab(t.id)}
+              onFocus={() => {
+                setFocusTab(t.id);
+                if (t.id === "sim3d") warmSim3d();
+              }}
+              onPointerEnter={t.id === "sim3d" ? warmSim3d : undefined}
               onBlur={() => setFocusTab(null)}
               onClick={() => select(t.id)}
             >

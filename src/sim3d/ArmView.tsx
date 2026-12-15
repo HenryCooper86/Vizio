@@ -11,6 +11,7 @@ import type { Lang } from "../i18n/lang";
 import { useTheme } from "../ui/ThemeProvider";
 import { ROBOTS, toDegrees, type RobotId } from "./arm";
 import { jointLabel } from "./jointNames";
+import { MOVED_MS, movedJoints } from "./link";
 import { startPhysics, type PhysicsHandle } from "./client";
 import { SPEEDS, type SceneShape } from "./protocol";
 import { DUO_VIEW, G2_VIEW, LITE3_VIEW, X30_VIEW, ASIMOV_VIEW, CRX_VIEW, FR3_VIEW, GO2_VIEW, LARGE_VIEW, S18_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
@@ -26,6 +27,12 @@ type Props = {
   /** The tab is showing: draw. */
   active: boolean;
   lang: Lang;
+  /** The part that drives each joint (the diagram's servo), in joint order; null where none does. */
+  jointParts?: readonly (string | null)[];
+  /** The joint the diagram's selected part drives, or -1: its row and its link are marked. */
+  selectedJoint?: number;
+  /** The parts the view is pointing at (a joint that just moved, or one a row is over): the diagram marks them. */
+  onMarkParts?(parts: string[]): void;
   /** Notes shown beside the drawing, under the joint readout. */
   children?: ReactNode;
 };
@@ -80,7 +87,7 @@ const VIEWS: Record<RobotId, ViewSetup> = {
   "agibot-g2": G2_VIEW,
 };
 
-export default function ArmView({ robot, targets, live, active, lang, children }: Props) {
+export default function ArmView({ robot, targets, live, active, lang, jointParts = [], selectedJoint = -1, onMarkParts, children }: Props) {
   const m = SIM3D[lang];
   const { theme } = useTheme();
   const root = useRef<HTMLDivElement>(null);
@@ -112,6 +119,11 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   const hoverFrame = useRef(0);
   /** The drawing is short enough that the robot's parts are hard to hit. */
   const [small, setSmall] = useState(false);
+  /** Joints whose target just changed (their row and link are marked for MOVED_MS), and the row the pointer or focus is on. */
+  const [moving, setMoving] = useState<ReadonlySet<number>>(new Set());
+  const [overRow, setOverRow] = useState(-1);
+  const lastTargets = useRef<number[] | null>(null);
+  const movedTimers = useRef(new Map<number, number>());
   const speedId = useId();
   const running = live && !paused;
   const latest = useRef({ targets, running, speed, held, contacts: options.contacts });
@@ -220,7 +232,42 @@ export default function ArmView({ robot, targets, live, active, lang, children }
 
   useEffect(() => {
     physics.current?.setTargets(targets);
-  }, [targets]);
+    // Which servos were just told something new: their rows, links and diagram parts are marked for a moment.
+    const moved = phase === "ready" ? movedJoints(lastTargets.current, targets) : [];
+    lastTargets.current = targets;
+    if (moved.length === 0) return;
+    const bodies = shape.current?.jointBodies ?? [];
+    stage.current?.flash(moved.map((i) => bodies[i]).filter((b): b is number => typeof b === "number" && b >= 0));
+    setMoving((was) => new Set([...was, ...moved]));
+    for (const i of moved) {
+      window.clearTimeout(movedTimers.current.get(i));
+      movedTimers.current.set(
+        i,
+        window.setTimeout(() => {
+          movedTimers.current.delete(i);
+          setMoving((was) => {
+            const next = new Set(was);
+            next.delete(i);
+            return next;
+          });
+        }, MOVED_MS),
+      );
+    }
+  }, [targets, phase]);
+  useEffect(() => () => movedTimers.current.forEach((t) => window.clearTimeout(t)), []);
+
+  // The joint pointed at (a row under the pointer or focus, else the diagram's selected servo) is tinted in 3D; the parts
+  // of every marked joint go to the diagram.
+  const pointedJoint = overRow >= 0 ? overRow : selectedJoint;
+  useEffect(() => {
+    const bodies = shape.current?.jointBodies ?? [];
+    stage.current?.point(phase === "ready" && pointedJoint >= 0 ? (bodies[pointedJoint] ?? null) : null);
+  }, [pointedJoint, phase]);
+  const markedParts = [...new Set([...moving, ...(overRow >= 0 ? [overRow] : [])].map((i) => jointParts[i]).filter((x): x is string => !!x))].sort().join(",");
+  useEffect(() => {
+    onMarkParts?.(markedParts ? markedParts.split(",") : []);
+  }, [markedParts, onMarkParts]);
+  useEffect(() => () => onMarkParts?.([]), [onMarkParts]);
   useEffect(() => {
     physics.current?.setRunning(running);
   }, [running]);
@@ -436,7 +483,16 @@ export default function ArmView({ robot, targets, live, active, lang, children }
         <table className="sim3d-readout" aria-label={m.readout}>
           <tbody>
             {ROBOTS[robot].joints.map((j, i) => (
-              <tr key={j.id}>
+              <tr
+                key={j.id}
+                className={[moving.has(i) ? "is-moving" : "", pointedJoint === i ? "is-pointed" : ""].filter(Boolean).join(" ") || undefined}
+                data-joint-part={jointParts[i] ?? undefined}
+                data-moving={moving.has(i) ? "yes" : undefined}
+                onPointerEnter={() => setOverRow(i)}
+                onPointerLeave={() => setOverRow(-1)}
+                onFocus={() => setOverRow(i)}
+                onBlur={() => setOverRow(-1)}
+              >
                 <th scope="row">
                   <span className="sim3d-id">{j.id}</span> {jointLabel(robot, i, m)}
                 </th>

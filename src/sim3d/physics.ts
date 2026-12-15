@@ -8,6 +8,7 @@
 // then posts the bodies' poses. Reset deletes the MjData and makes a fresh
 // one. Every embind object made here is deleted when it is done with.
 
+import { SERVO_RATE, slew } from "./link";
 import { DEFAULT_ROBOT, ROBOTS, type ArmJoint, type RobotId } from "./arm";
 import { GEOM_KINDS, HIDDEN_GROUP, MAX_CONTACTS, SPEEDS, type FromPhysics, type GeomShape, type JointAxis, type MeshShape, type SceneShape, type ToPhysics } from "./protocol";
 
@@ -112,6 +113,8 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
   let targets: number[] | null = null;
   /** Joints set by hand: a number overrides that joint's target. */
   let held: (number | null)[] = [];
+  /** What each actuator is told now: it moves toward its target at a servo's speed (R193), not in one jump. */
+  let command: (number | null)[] = [];
   let speed = 1;
   let showContacts = false;
   /** The body being pulled, the grabbed point in its frame, where it is pulled to, the mass the pull is scaled by, and the point's last place (for damping). */
@@ -131,16 +134,22 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     if (!mj || !model) return;
     data?.delete();
     data = new mj.MjData(model);
-    applyTargets();
+    // A reset starts where the targets are, not sweeping toward them.
+    command = [];
+    applyTargets(0);
     mj.mj_forward(model, data);
   }
 
-  function applyTargets() {
+  /** Sets each actuator's command: `travel` seconds of motion toward its target at SERVO_RATE, or straight there for 0 or a first command. */
+  function applyTargets(travel = dt) {
     if (!data) return;
     const ctrl = data.ctrl;
     actuators.forEach((a, i) => {
       const want = held[i] ?? targets?.[i];
-      if (a >= 0 && typeof want === "number" && Number.isFinite(want)) ctrl[a] = want;
+      if (a < 0 || typeof want !== "number" || !Number.isFinite(want)) return;
+      const now = command[i];
+      command[i] = typeof now === "number" && travel > 0 ? slew(now, want, SERVO_RATE, travel) : want;
+      ctrl[a] = command[i]!;
     });
   }
 
@@ -189,8 +198,8 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
 
   function steps(n: number) {
     if (!mj || !model || !data) return;
-    applyTargets();
     for (let i = 0; i < n; i++) {
+      applyTargets();
       applyPull();
       mj.mj_step(model, data);
     }
@@ -236,8 +245,8 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
 
   async function start(robot: RobotId) {
     joints = ROBOTS[robot].joints;
-    const engine = await deps.load();
-    const { files, main } = await deps.files(robot);
+    // The engine and the model's files arrive together, not one after the other.
+    const [engine, { files, main }] = await Promise.all([deps.load(), deps.files(robot)]);
     if (dead) return;
     mj = engine;
     const made = new Set<string>();
@@ -288,7 +297,6 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
         return;
       case "targets":
         targets = msg.ctrl.slice(0, joints.length);
-        applyTargets();
         return;
       case "run":
         running = msg.on;
@@ -311,7 +319,6 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
         return;
       case "hold":
         held = msg.ctrl.slice(0, joints.length).map((x) => (typeof x === "number" && Number.isFinite(x) ? x : null));
-        applyTargets();
         return;
       case "pull": {
         if (!model || !data) return;

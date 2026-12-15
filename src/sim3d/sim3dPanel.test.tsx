@@ -57,6 +57,41 @@ const panel = (design = rdkX5Vision(), visuals: ReadonlyMap<string, SimVisual> |
   <Sim3DPanel design={design} visuals={visuals} lang={lang} active live />
 );
 
+describe("the 3D tab and the diagram (R193)", () => {
+  it("marks the servo of a joint whose target just changed, and of a row the pointer is on; a selected servo marks its row", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    FakeWorker.made = [];
+    const d = esp32BusArm();
+    const servos = d.parts.filter((p) => p.type === "sts3215");
+    const byId = (id: number) => servos.find((p) => (p.settings as { id?: number }).id === id)!;
+    const marked = vi.fn();
+    const ui = (visuals: ReadonlyMap<string, SimVisual> | null, selected: string | null = null) => (
+      <Sim3DPanel design={d} visuals={visuals} lang="en" active live selectedPart={selected} onMarkParts={marked} />
+    );
+    const r = render(ui(null));
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
+    const rows = () => screen.getAllByRole("row");
+    expect(rows()[0].getAttribute("data-joint-part")).toBe(byId(1).id);
+    expect(rows()[0].getAttribute("data-moving")).toBeNull();
+    // Servo 2 is told a new position: its row is marked, and its part goes to the diagram.
+    r.rerender(ui(new Map<string, SimVisual>([[byId(2).id, { kind: "busServo", angle: (2600 * 360) / 4096, id: 2 }]])));
+    await waitFor(() => expect(rows()[1].getAttribute("data-moving")).toBe("yes"));
+    expect(rows()[0].getAttribute("data-moving")).toBeNull();
+    expect(marked).toHaveBeenLastCalledWith([byId(2).id]);
+    // A row under the pointer marks its part too.
+    fireEvent.pointerEnter(rows()[4]);
+    expect(marked).toHaveBeenLastCalledWith([byId(2).id, byId(5).id].sort());
+    fireEvent.pointerLeave(rows()[4]);
+    // The part selected in the diagram marks its joint's row.
+    r.rerender(ui(null, byId(3).id));
+    await waitFor(() => expect(rows()[2].className).toContain("is-pointed"));
+    r.unmount();
+    expect(marked).toHaveBeenLastCalledWith([]);
+  });
+});
+
 describe("the 3D tab", () => {
   it("without an arm says what it needs, and on an Uno that its Serial Monitor can't move one; nothing heavy loads", () => {
     vi.stubGlobal("Worker", FakeWorker);
@@ -372,7 +407,7 @@ describe("the 3D tab", () => {
           const texts: string[] = [];
           const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           while (walk.nextNode()) texts.push(walk.currentNode.textContent ?? "");
-          expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio"]), id).toEqual([]);
+          expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio", "servo"]), id).toEqual([]);
         }
       }
       // The Asimov 1's missing joints are named by ID.

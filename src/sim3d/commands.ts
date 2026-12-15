@@ -5,13 +5,25 @@
 import { JOINT_IDS, type JointId } from "../design/joint";
 import type { Design } from "../design/types";
 import { consoleDevices } from "../sim/arduinoSketch";
-import { armIn } from "./arm";
+import { armIn, defaultRobotFor } from "./arm";
 import { boardLanguage } from "../export/pinSetupModel";
 
 /** The Serial Monitor's command (ESP32 boards): `servo <id> <pos>`. */
 export const SERIAL_MONITOR_MOVE = "servo 1 3000";
 /** The Python REPLs' (Pico 2, Pi 5, RDK boards): `vizio.bus_servo(id).move(pos)`; real MicroPython needs the import, the scripted REPLs accept it. */
 export const PYTHON_MOVE = ["import vizio", "vizio.bus_servo(1).move(3000)"];
+/**
+ * Where the hint sends the next two joints (R193), so the first lines raise the arm and swing it round instead of
+ * folding it: the SO-ARM100's shoulder lift 2600 is −41° and its elbow 1700 is 55° (the middle of each range is
+ * 2048), an arm held up and forward. Only the joints the design has a servo for get a line.
+ */
+export const POSE_STEPS: Readonly<Record<number, number>> = { 2: 2600, 3: 1700 };
+
+const poseIds = (design: Design): number[] => {
+  const arm = armIn(design);
+  // Only for the SO-ARM100, whose joints 2 and 3 these numbers are for; a humanoid or a dog opens on another robot.
+  return arm.kind === "arm" && !arm.hobby && defaultRobotFor(design) === "so-arm100" ? Object.keys(POSE_STEPS).map(Number).filter((id) => arm.parts[id]) : [];
+};
 
 export type MoveHelp =
   /** Lines to type into the console. */
@@ -58,7 +70,18 @@ export function moveHelp(design: Design): MoveHelp[] {
     const key = lang === "arduino" ? (p.type.startsWith("esp32") ? "esp32" : "avr") : "python";
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(key === "avr" ? { kind: "avr" } : { kind: "code", lines: key === "esp32" ? [SERIAL_MONITOR_MOVE] : PYTHON_MOVE });
+    const ids = poseIds(design);
+    out.push(
+      key === "avr"
+        ? { kind: "avr" }
+        : {
+            kind: "code",
+            lines:
+              key === "esp32"
+                ? [SERIAL_MONITOR_MOVE, ...ids.map((id) => `servo ${id} ${POSE_STEPS[id]}`)]
+                : [...PYTHON_MOVE, ...ids.map((id) => `vizio.bus_servo(${id}).move(${POSE_STEPS[id]})`)],
+          },
+    );
   }
   return out;
 }

@@ -112,6 +112,24 @@ describe("the physics worker's logic, with the real MuJoCo", () => {
     expect(last.xquat).toHaveLength(9 * 4);
   });
 
+  it("a joint turns toward a new target at a servo's speed, not in one jump (R193)", async () => {
+    const h = await started();
+    const mid = ARM_JOINTS.map((j) => stepsToJoint(2048, j));
+    h.physics.handle({ type: "targets", ctrl: mid });
+    h.physics.handle({ type: "run", on: true });
+    h.advance(1000);
+    // The shoulder pan is told to go 1.4 rad: at 270°/s (4.7 rad/s) the command takes 0.3 s to arrive.
+    const far = [...mid];
+    far[0] = 1.4;
+    h.physics.handle({ type: "targets", ctrl: far });
+    h.advance(100);
+    const early = h.frames().at(-1)!.qpos[0];
+    expect(early).toBeGreaterThan(0.02);
+    expect(early).toBeLessThan(0.8);
+    h.advance(2000);
+    expect(h.frames().at(-1)!.qpos[0]).toBeCloseTo(1.4, 1);
+  });
+
   it("catches up on at most MAX_CATCH_UP_S of a long gap", async () => {
     const h = await started();
     h.physics.handle({ type: "run", on: true });
