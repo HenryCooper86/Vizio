@@ -14,7 +14,7 @@ import { pinLabelText } from "./partText";
 const FIXED = new Set([
   "mAh", "kHz", "MHz", "GHz", "hPa",
   "USB", "CSV", "PNG", "SVG", "JSON", "HTML", "GND", "Vizio", "PWM", "I2C", "SPI", "UART",
-  "GPIO", "MIPI", "CSI", "GMSL", "PoE", "RDK", "LiPo", "NiMH",
+  "GPIO", "MIPI", "CSI", "GMSL", "PoE", "RDK", "LiPo", "NiMH", "HDMI", "LVDS",
 ]);
 
 const WORD = /[A-Za-z]+/g;
@@ -96,7 +96,9 @@ export const PART_TEXT_NAMES = [
   "SSD1306 OLED", "SSD1306", "SSD1315", "ssd1306", "ssd1315", "sh1106", "MicroPython", "SH1106", "SH110X", "DisplayModule", "DM-OLED13-637", "U8g2", "luma.oled", "MX1.25", "SoftwareSerial", "Songle SRD-05VDC-SL-C", "HC-05",
   "NEMA", "Pololu", "A4988", "ESP32",
   // connectors, standards and silkscreen as printed
-  "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "Mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
+  "micro-USB", "Mini-B", "Micro HDMI", "micro OLED",
+  // the HDMI micro OLED kit (R201): its maker, products and panel as printed
+  "DisplayModule", "DM-OLEDC070-661", "DM-ADTTR-028-1", "ECX335SN-6", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "Mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
   "IEEE", "RGB", "FPS", "VREF", "40PIN", "24PIN", "15PIN", "UART ~ SERVO", "USB ~ SERVO",
   "CAM0", "CAM1", "CAM2", "PCM0", "VSYS", "VBUS",
   // the to-do fix's slot for the pin list

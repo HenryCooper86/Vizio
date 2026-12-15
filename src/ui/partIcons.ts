@@ -41,6 +41,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "tm1637-display": "part-digits-4",
   "ht16k33-alphanumeric": "part-alpha",
   "epaper-2in13-v4": "part-epaper",
+  "micro-oled-hdmi-kit": "glasses",
   "hc05-bluetooth": "bluetooth",
   "nrf24l01": "part-radio",
   "relay-module-5v-1ch": "part-relay",

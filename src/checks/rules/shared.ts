@@ -7,7 +7,7 @@ import { pick } from "../../i18n/lang";
 import { partText, pinLabelText } from "../../i18n/partText";
 import { sharedMessages, type SharedMessages } from "../../i18n/checks/shared";
 import { CATALOG, allParts, getPart } from "../../parts/catalog";
-import { cableTypeFor, takesPower } from "../../parts/ports";
+import { cableTypeFor, sameVideoWay, takesPower } from "../../parts/ports";
 import { usbSerialPins } from "../../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type {
@@ -306,6 +306,7 @@ export function socketsFor(
     if (list && !list.includes(def.id)) return;
     for (const q of def.ports ?? []) {
       if (!cableTypeFor(port.type, q.type)) continue;
+      if (sameVideoWay(port, q)) continue;
       if (q.worksWith && !q.worksWith.includes(own)) continue;
       // A list already says where it goes; without one, power decides.
       const far = portRole(def, q.id);

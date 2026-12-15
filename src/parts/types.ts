@@ -142,6 +142,10 @@ export type PortDef = {
   // it is and what plugs into it, for that warning's copy ("Each GMSL socket
   // carries …", "Use a GMSL camera that draws …").
   socketNoun?: { kind: string; takes: string };
+  // A video socket: "out" sends a picture (a board's HDMI port), "in" takes
+  // one (a display's HDMI input). A cable between two outs or two ins is a
+  // plug-fit warning even when the plugs fit (ruling R201).
+  video?: "out" | "in";
 };
 
 export type SettingDef =

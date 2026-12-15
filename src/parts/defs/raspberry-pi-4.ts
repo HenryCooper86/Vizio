@@ -16,6 +16,9 @@ const PAD_DOC =
 // The Pi 4's own datasheet (Release 1.1, March 2024): DC characteristics
 // (Table 3), power requirement (4.1), alternate functions (Table 5), the
 // pinout (Figure 3) and the camera/USB notes (5.2, 5.3).
+// The getting-started page: the display outputs table (R201).
+const SETUP =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/getting-started/setting-up.adoc";
 const DATASHEET =
   "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-datasheet.pdf";
 const BRIEF =
@@ -250,6 +253,11 @@ const HEADER_PINS = headerPins({
 const PORTS: PortDef[] = [
   { id: "usb", label: "USB-C power", type: "usb-c" },
   { id: "cam", label: "CAMERA (CSI)", type: "csi-15" },
+  // "The Pi4B has 2x micro-HDMI ports" (DATASHEET, 5.4), "Two micro-HDMI
+  // ports" and "the port marked HDMI0" for the primary monitor (SETUP). They
+  // carry no power line (R201).
+  { id: "hdmi0", label: "HDMI0", type: "micro-hdmi", video: "out" },
+  { id: "hdmi1", label: "HDMI1", type: "micro-hdmi", video: "out" },
 ];
 
 // The ports' power and ground lines, after the header so its pins keep their
@@ -282,7 +290,7 @@ export const raspberryPi4: PartDef = {
   name: "Raspberry Pi 4 Model B",
   category: "Boards",
   description:
-    "Raspberry Pi 4 Model B (any memory size) with its 40-pin GPIO header, its USB-C power port and its 15-pin camera socket (CAMERA). Its GPIO pins are 3.3 V and not 5 V tolerant. The Bluetooth chip holds the main serial port, so the pin setup code turns Bluetooth off (dtoverlay=disable-bt) to put that port on GPIO14 and GPIO15.",
+    "Raspberry Pi 4 Model B (any memory size) with its 40-pin GPIO header, its USB-C power port, its 15-pin camera socket (CAMERA) and its two micro-HDMI ports (HDMI0 and HDMI1). Its GPIO pins are 3.3 V and not 5 V tolerant. The Bluetooth chip holds the main serial port, so the pin setup code turns Bluetooth off (dtoverlay=disable-bt) to put that port on GPIO14 and GPIO15.",
   keywords: [
     "raspberry",
     "pi",
@@ -303,6 +311,7 @@ export const raspberryPi4: PartDef = {
     POWER_DOC,
     PAD_DOC,
     DATASHEET,
+    SETUP,
     BRIEF,
     MECHANICAL,
     MECHANICAL_DXF,

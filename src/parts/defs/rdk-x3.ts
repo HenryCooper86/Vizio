@@ -222,6 +222,10 @@ const HEADER_PINS = headerPins({
 const PORTS: PortDef[] = [
   { id: "usb", label: "USB-C power", type: "usb-c" },
   { id: "cam", label: "MIPI CSI", type: "csi-24" },
+  // "one HDMI display interface (Interface 9), supporting a maximum
+  // resolution of 1080p" (HW_INTRO); the schematic's "HDMI_19plug type A".
+  // No power line (R201).
+  { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
 ];
 
 // The ports' power and ground lines, after the header so its pins keep their
@@ -259,7 +263,7 @@ export const rdkX3: PartDef = {
   name: "RDK X3",
   category: "Boards",
   description:
-    "D-Robotics RDK X3 development board (2.0 hardware, Sunrise 3 chip; 2GB or 4GB) with its 40-pin header, its USB-C power port (5 V, 3 A adapter) and its 24-pin MIPI CSI camera socket. Its GPIO pins are 3.3 V and not 5 V tolerant. The price is the 2GB board.",
+    "D-Robotics RDK X3 development board (2.0 hardware, Sunrise 3 chip; 2GB or 4GB) with its 40-pin header, its USB-C power port (5 V, 3 A adapter), its 24-pin MIPI CSI camera socket and its HDMI port. Its GPIO pins are 3.3 V and not 5 V tolerant. The price is the 2GB board.",
   keywords: [
     "d-robotics",
     "rdk",

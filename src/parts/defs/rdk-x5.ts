@@ -236,6 +236,9 @@ const PORTS: PortDef[] = [
   { id: "cam1", label: "CAM1", type: "csi-22" },
   { id: "cam2", label: "CAM2", type: "csi-22" },
   { id: "poe", label: "PoE", type: "poe-header" },
+  // "HDMI Display Interface", "a maximum resolution of 1080p" (HW_INTRO); the
+  // schematic's "HDMI Type-A" receptacle. No power line (R201).
+  { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
 ];
 
 // The ports' power and ground lines, after the header so its pins keep their
@@ -276,7 +279,7 @@ export const rdkX5: PartDef = {
   name: "RDK X5",
   category: "Boards",
   description:
-    "D-Robotics RDK X5 development board (Sunrise 5 chip; 4GB or 8GB) with its 40-pin header, its USB-C power port (5 V, 5 A adapter), its two 22-pin MIPI camera sockets (CAM1 and CAM2) and its 4-pin PoE header. Its GPIO pins are 3.3 V and not 5 V tolerant. The price is the 4GB board.",
+    "D-Robotics RDK X5 development board (Sunrise 5 chip; 4GB or 8GB) with its 40-pin header, its USB-C power port (5 V, 5 A adapter), its two 22-pin MIPI camera sockets (CAM1 and CAM2), its 4-pin PoE header and its HDMI port. Its GPIO pins are 3.3 V and not 5 V tolerant. The price is the 4GB board.",
   keywords: [
     "d-robotics",
     "rdk",

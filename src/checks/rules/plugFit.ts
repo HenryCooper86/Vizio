@@ -1,7 +1,9 @@
-// Rule 9: a cable between ports that don't take the same plug, between two
-// power inputs (two boards' power sockets, or an S100's DC jack and its
-// camera board's, R19), or between a plug that fits and an accessory its
-// maker lists for other boards only. One warning per cable, in that order.
+// Rule 9: a cable between two video sockets that both send or both take a
+// picture (two boards' HDMI ports, R201), between ports that don't take the
+// same plug, between two power inputs (two boards' power sockets, or an
+// S100's DC jack and its camera board's, R19), or between a plug that fits
+// and an accessory its maker lists for other boards only. One warning per
+// cable, in that order.
 // A fix names only sockets that exist: a bridge on the diagram or in the
 // catalog, a free socket on either part, or a catalog part with a socket the
 // plug can be cabled to.
@@ -10,7 +12,7 @@ import { pick } from "../../i18n/lang";
 import { partText, portTypeLabel } from "../../i18n/partText";
 import { plugFitMessages } from "../../i18n/checks/plugFit";
 import { allParts, getPart } from "../../parts/catalog";
-import { PORT_TYPE_LABEL, cableTypeFor, takesPower } from "../../parts/ports";
+import { PORT_TYPE_LABEL, cableTypeFor, sameVideoWay, takesPower } from "../../parts/ports";
 import {
   defaultSettings,
   resolvePins,
@@ -48,6 +50,7 @@ const isBoard = (type: string) => getPart(type)?.category === "Boards";
 /** A bridge's port can take `end`: the plug fits and its maker allows it. */
 const takes = (p: PortDef, end: End) =>
   Boolean(cableTypeFor(p.type, end.port.type)) &&
+  !sameVideoWay(p, end.port) &&
   (!p.worksWith || p.worksWith.includes(end.type));
 
 /** Port index pairs (i, j) of `def` where port i takes `a` and port j takes `b`. */
@@ -124,6 +127,7 @@ function freePortFor(
     (p) =>
       p.id !== onto.port.id &&
       cableTypeFor(p.type, from.port.type) &&
+      !sameVideoWay(p, from.port) &&
       !(fromTakesPower && powerInput(ctx, { ...onto, port: p })) &&
       !ctx.design.cables.some((c) =>
         [c.a, c.b].some((e) => e.part === onto.part && e.port === p.id),
@@ -239,6 +243,24 @@ function straightInto(
   return undefined;
 }
 
+/**
+ * Two video sockets that both send a picture (two boards' HDMI ports) or
+ * both take one (two displays' inputs): nothing is shown. The fix names a
+ * catalog socket that goes the other way and takes the plug, a display's
+ * input for a board's output (R201).
+ */
+function sameWay(ctx: RuleContext, a: End, b: End): Pick<Warning, "what" | "why" | "fix"> {
+  const m = msgs(ctx);
+  const out = a.port.video === "out";
+  const plug = isBoard(a.type) || !isBoard(b.type) ? a : b;
+  const to = socketsFor(plug.type, plug.port).find((x) => x.port.video && x.port.video !== plug.port.video);
+  return {
+    what: m.sameWayWhat(endLabel(ctx, a), endLabel(ctx, b), out),
+    why: m.sameWayWhy(out),
+    fix: m.sameWayFix(out, to && words(ctx).possessive(to.def.name, partText(ctx.lang, to.def.id).port(to.port.id))),
+  };
+}
+
 const powerInput = (ctx: RuleContext, e: End) =>
   takesPower(pinsOfPart(ctx, e.part), getPart(e.type)?.ties, e.port.id);
 
@@ -304,7 +326,9 @@ export const plugFit: Rule = (ctx) => {
     if (!a || !b) continue;
 
     let text: Pick<Warning, "what" | "why" | "fix"> | undefined;
-    if (!cableTypeFor(a.port.type, b.port.type)) {
+    if (sameVideoWay(a.port, b.port)) {
+      text = sameWay(ctx, a, b);
+    } else if (!cableTypeFor(a.port.type, b.port.type)) {
       text = doesntFit(ctx, a, b);
     } else if (powerInput(ctx, a) && powerInput(ctx, b)) {
       text = bothInputs(ctx, a, b);

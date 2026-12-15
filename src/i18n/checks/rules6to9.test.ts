@@ -225,6 +225,9 @@ const plugCases: Cases<typeof plugFitMessages.zh> = {
     { args: ["camera", MOD], absent: ["camera"] },
     { args: ["accessory", MOD], absent: ["accessory"] },
   ],
+  sameWayWhat: [[P("Raspberry Pi 5", "HDMI0"), P("Raspberry Pi 4", "HDMI0"), true], [P("Micro OLED HDMI Kit (0.71-inch)", "Micro HDMI 输入"), P("Micro OLED HDMI Kit (0.71-inch) 2", "Micro HDMI 输入"), false]],
+  sameWayWhy: [[true], [false]],
+  sameWayFix: [[true, P("Micro OLED HDMI Kit (0.71-inch)", "Micro HDMI 输入")], [true], [false, P("Raspberry Pi 5", "HDMI0")], [false]],
 };
 
 checkModule("outputs-fighting", outputsFightingMessages.en, outputsFightingMessages.zh, fightingCases);

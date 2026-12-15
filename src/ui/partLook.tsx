@@ -32,6 +32,8 @@ const PORT_KIND: Readonly<Record<PortType, Category>> = {
   "s100-camera-b2b": "Helpers",
   "gmsl-mini-fakra": "Sensors",
   "fakra-c": "Sensors",
+  "micro-hdmi": "Displays",
+  hdmi: "Displays",
 };
 
 /** The colour of a port type's outline and of its cables. */

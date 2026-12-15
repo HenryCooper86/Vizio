@@ -245,6 +245,11 @@ const PORTS: PortDef[] = [
   { id: "usb", label: "USB-C power", type: "usb-c" },
   { id: "cam0", label: "CAM/DISP 0", type: "csi-22" },
   { id: "cam1", label: "CAM/DISP 1", type: "csi-22" },
+  // "Two micro-HDMI ports for dual display support", and "plug your primary
+  // monitor into the port marked HDMI0" (SETUP); "Dual 4Kp60 HDMI® display
+  // output" (BRIEF). They carry no power line (R201).
+  { id: "hdmi0", label: "HDMI0", type: "micro-hdmi", video: "out" },
+  { id: "hdmi1", label: "HDMI1", type: "micro-hdmi", video: "out" },
 ];
 
 // The ports' power and ground lines, after the header so its pins keep their
@@ -284,7 +289,7 @@ export const raspberryPi5: PartDef = {
   name: "Raspberry Pi 5",
   category: "Boards",
   description:
-    "Raspberry Pi 5 (any memory size) with its 40-pin GPIO header, its USB-C power port and its two 22-pin camera/display sockets (CAM/DISP 0 and 1). Its GPIO pins are 3.3 V and not 5 V tolerant.",
+    "Raspberry Pi 5 (any memory size) with its 40-pin GPIO header, its USB-C power port, its two 22-pin camera/display sockets (CAM/DISP 0 and 1) and its two micro-HDMI ports (HDMI0 and HDMI1). Its GPIO pins are 3.3 V and not 5 V tolerant.",
   keywords: [
     "raspberry",
     "pi",

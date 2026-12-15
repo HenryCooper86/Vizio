@@ -40,6 +40,7 @@ const ALL: SimVisual[] = [
   { kind: "stick", x: 50, y: -50, pressed: false },
   { kind: "knob", turn: 40 },
   { kind: "encoder", position: 3, pressed: false },
+  { kind: "hdmi", width: 1920, height: 1080, lines: ["Speed 12 km/h"] },
 ];
 
 describe("SimLayer", () => {
@@ -85,6 +86,21 @@ describe("SimLayer", () => {
       }
       unmount();
     }
+  });
+
+  it("draws an HDMI display's test picture with at most three of its lines and its size (R201)", () => {
+    const d = obstacleCar();
+    const lines = ["one", "a line much longer than the badge has room for", "three", "four"];
+    const { container } = render(
+      <svg>
+        <SimLayer design={d} visuals={new Map<string, SimVisual>([[d.parts[0].id, { kind: "hdmi", width: 1920, height: 1080, lines }]])} />
+      </svg>,
+    );
+    const g = container.querySelector("[data-sim-hdmi]")!;
+    expect(g.getAttribute("data-sim-hdmi")).toBe("1920x1080");
+    expect(g.getAttribute("data-sim-lines")).toBe("4");
+    expect([...g.querySelectorAll("text")].map((t) => t.textContent)).toEqual(["one", "a line much longer than ", "three", "HDMI 1920×1080"]);
+    expect(g.querySelectorAll("rect").length).toBe(1 + 7); // the frame and seven colour bars
   });
 
   it("draws the four new kinds' contents", () => {

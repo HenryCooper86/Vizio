@@ -95,6 +95,8 @@ const PORT_TYPES_ZH: Record<PortType, string> = {
   "s100-camera-b2b": "100 针摄像头扩展接口",
   "gmsl-mini-fakra": "GMSL mini-Fakra 接口",
   "fakra-c": "FAKRA 接口（C 型，蓝色）",
+  "micro-hdmi": "Micro HDMI 接口",
+  hdmi: "标准 HDMI 接口",
 };
 
 /** A port type's label: PORT_TYPE_LABEL in English. */
@@ -116,6 +118,8 @@ const CABLE_TYPES_ZH: Record<string, string> = {
   "dc-power-supply-12v-lead": "自带 DC 线缆",
   "rdk-s100-camera-board-mount": "摄像头扩展板直插",
   "seeed-mini-fakra-4in1-cable": "Seeed Mini-Fakra 4 合 1 线缆",
+  "micro-hdmi-to-hdmi-cable": "Micro HDMI 转 HDMI 线缆",
+  "micro-hdmi-cable": "Micro HDMI 转 Micro HDMI 线缆",
 };
 
 /** A cable type's name: its catalog name in English (a test-only type keeps its name in Chinese too). */

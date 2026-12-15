@@ -316,6 +316,11 @@ const PORTS: PortDef[] = [
   { id: "cam0", label: "CAM0", type: "csi-15" },
   { id: "cam1", label: "CAM1", type: "csi-24" },
   { id: "cam2", label: "CAM2", type: "csi-15" },
+  // The carrier's "HDMI 接口（座子 2）" with its 19-pin table (CARRIER_BRIEF),
+  // drawn as an "HDMI_19plug type A" in the carrier's schematic (REF_DESIGN).
+  // Its pin 18 is "HDMI 5V POWER" with no figure, so it carries no power
+  // line here (R201).
+  { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
 ];
 
 // The sockets' power and ground lines, last. The three 3.3 V lines are one
@@ -343,7 +348,7 @@ export const rdkX3Module: PartDef = {
   name: "RDK X3 Module",
   category: "Boards",
   description:
-    "D-Robotics RDK X3 Module (Sunrise 3 chip) on its official carrier board, the RDK X3 MD Carrier Board, with the carrier's 40-pin header, its 12 V DC input (12 V, 2 A adapter) and its three camera sockets: CAM0 and CAM2 (15-pin) and CAM1 (24-pin). The header's GPIO pins are 3.3 V by default, or 1.8 V with the level jumper and the 1.8 V boot firmware, and are not 5 V tolerant. The price is the 2GB, 32GB eMMC wireless module (RDK X3 MD 102032) with the carrier.",
+    "D-Robotics RDK X3 Module (Sunrise 3 chip) on its official carrier board, the RDK X3 MD Carrier Board, with the carrier's 40-pin header, its 12 V DC input (12 V, 2 A adapter), its three camera sockets: CAM0 and CAM2 (15-pin) and CAM1 (24-pin), and its HDMI port. The header's GPIO pins are 3.3 V by default, or 1.8 V with the level jumper and the 1.8 V boot firmware, and are not 5 V tolerant. The price is the 2GB, 32GB eMMC wireless module (RDK X3 MD 102032) with the carrier.",
   keywords: [
     "d-robotics",
     "rdk",

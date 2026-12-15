@@ -53,6 +53,7 @@ import { max7219Digits } from "./defs/max7219-digits";
 import { tm1637Display } from "./defs/tm1637-display";
 import { ht16k33Alphanumeric } from "./defs/ht16k33-alphanumeric";
 import { epaper2in13V4 } from "./defs/epaper-2in13-v4";
+import { microOledHdmiKit } from "./defs/micro-oled-hdmi-kit";
 import { pushButton6mm } from "./defs/push-button-6mm";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { realsenseD457 } from "./defs/realsense-d457";
@@ -153,6 +154,7 @@ export const CATALOG: PartDef[] = [
   tm1637Display,
   ht16k33Alphanumeric,
   epaper2in13V4,
+  microOledHdmiKit,
   aaPack4,
   aaPack6,
   battery9v,

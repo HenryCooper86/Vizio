@@ -53,6 +53,7 @@ export type SimVisual =
   | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
   | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)
   | { kind: "camera"; frame: CameraFrame } // the scene the camera sees right now
+  | { kind: "hdmi"; width: number; height: number; lines: string[] } // an HDMI display (R201): a test picture at the panel's size, with the lines the code sent over it; never the board's own desktop
   | { kind: "power"; volts: number; amps: number; charge: number | null } // a rail: its volts, the budget's load, a battery's charge 0–100
   | { kind: "board"; pins: Record<string, BoardPinState> } // the simulated board itself: its wired and driven pins, by board pin id (R165)
   | { kind: "none" };
@@ -205,7 +206,8 @@ export interface Device {
    * rendered. A segment display (the TM1637, the MAX7219 digits, the HT16K33
    * backpack) takes the first line as a library's print() would show it, the
    * way its `begin()` leaves the chip (on, bright): a `.` after a character
-   * lights that character's point.
+   * lights that character's point. An HDMI display (R201) takes up to 6 lines of 40 over its test
+   * picture.
    */
   showText?(lines: string[]): void;
   /**

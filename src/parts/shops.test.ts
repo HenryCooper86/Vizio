@@ -134,6 +134,9 @@ const JD_URLS: [string, string][] = [
   ["pi-5-camera-cable", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE5%20%E6%91%84%E5%83%8F%E5%A4%B4%E6%8E%92%E7%BA%BF%20%E6%A0%87%E5%87%86%E8%BD%AC%E8%BF%B7%E4%BD%A0%2022pin%2015pin&enc=utf-8"],
   ["bus-servo-cable", "https://search.jd.com/Search?keyword=3P%20%E6%80%BB%E7%BA%BF%E8%88%B5%E6%9C%BA%E7%BA%BF%20%E9%A3%9E%E7%89%B9%20300mm&enc=utf-8"],
   ["seeed-mini-fakra-4in1-cable", "https://search.jd.com/Search?keyword=Seeed%20Mini-Fakra%204%E5%90%881%20%E7%BA%BF%E7%BC%86%20GMSL&enc=utf-8"],
+  ["micro-oled-hdmi-kit", "https://search.jd.com/Search?keyword=Sony%20ECX335%200.71%E5%AF%B8%20micro%20OLED%20HDMI%20%E9%A9%B1%E5%8A%A8%E6%9D%BF%20%E5%A5%97%E4%BB%B6&enc=utf-8"],
+  ["micro-hdmi-to-hdmi-cable", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE%20%E5%AE%98%E6%96%B9%20Micro%20HDMI%20%E8%BD%AC%20HDMI%20%E7%BA%BF%201%E7%B1%B3&enc=utf-8"],
+  ["micro-hdmi-cable", "https://search.jd.com/Search?keyword=Micro%20HDMI%20%E5%85%AC%E5%AF%B9%E5%85%AC%20%E7%BA%BF%20%E5%8F%8C%E5%A4%B4%20%E5%BE%AE%E5%9E%8BHDMI&enc=utf-8"],
 ];
 
 describe("buyUrl", () => {

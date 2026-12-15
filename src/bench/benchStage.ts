@@ -851,7 +851,8 @@ export class BenchStage {
     for (const id of this.live.screens.keys()) {
       const v = visuals?.get(id);
       if (v?.kind === "matrix") this.drawMatrix(id, matrixDots(v));
-      else this.drawScreen(id, v?.kind === "oled" ? v.lines : [], v?.kind === "oled" ? v.columns : undefined, v?.kind === "oled" ? v.rows : undefined);
+      // An HDMI display (R201) shows the lines the code sent; its test picture is the diagram's badge only.
+      else this.drawScreen(id, v?.kind === "oled" || v?.kind === "hdmi" ? v.lines : [], v?.kind === "oled" ? v.columns : undefined, v?.kind === "oled" ? v.rows : undefined);
     }
   }
 

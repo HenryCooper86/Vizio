@@ -16354,6 +16354,70 @@
     "ports": null,
     "ties": null
   },
+  "micro-oled-hdmi-kit": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
+            "value": 800
+          },
+          "group": "port",
+          "id": "usb-vbus",
+          "kind": "power-in",
+          "label": "USB-C VBUS",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
+            "value": 3.6
+          },
+          "port": {
+            "id": "usb",
+            "line": "vbus"
+          },
+          "powersPart": true,
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf",
+            "value": 400
+          }
+        },
+        {
+          "group": "port",
+          "id": "usb-gnd",
+          "kind": "ground",
+          "label": "USB-C GND",
+          "port": {
+            "id": "usb",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ]
+    },
+    "ports": [
+      {
+        "id": "hdmi",
+        "label": "Micro-HDMI in",
+        "required": true,
+        "type": "micro-hdmi",
+        "video": "in"
+      },
+      {
+        "id": "usb",
+        "label": "USB-C power",
+        "required": true,
+        "type": "usb-c"
+      }
+    ],
+    "ties": null
+  },
   "mpu6050-gy521": {
     "pins": {
       "(no settings)": [
@@ -22140,6 +22204,18 @@
         "id": "cam",
         "label": "CAMERA (CSI)",
         "type": "csi-15"
+      },
+      {
+        "id": "hdmi0",
+        "label": "HDMI0",
+        "type": "micro-hdmi",
+        "video": "out"
+      },
+      {
+        "id": "hdmi1",
+        "label": "HDMI1",
+        "type": "micro-hdmi",
+        "video": "out"
       }
     ],
     "ties": [
@@ -23896,6 +23972,18 @@
         "id": "cam1",
         "label": "CAM/DISP 1",
         "type": "csi-22"
+      },
+      {
+        "id": "hdmi0",
+        "label": "HDMI0",
+        "type": "micro-hdmi",
+        "video": "out"
+      },
+      {
+        "id": "hdmi1",
+        "label": "HDMI1",
+        "type": "micro-hdmi",
+        "video": "out"
       }
     ],
     "ties": [
@@ -31288,6 +31376,12 @@
         "id": "j25",
         "label": "Camera connector (J25)",
         "type": "s100-camera-b2b"
+      },
+      {
+        "id": "hdmi",
+        "label": "HDMI",
+        "type": "hdmi",
+        "video": "out"
       }
     ],
     "ties": [
@@ -33504,6 +33598,12 @@
         "id": "cam",
         "label": "MIPI CSI",
         "type": "csi-24"
+      },
+      {
+        "id": "hdmi",
+        "label": "HDMI",
+        "type": "hdmi",
+        "video": "out"
       }
     ],
     "ties": [
@@ -40992,6 +41092,12 @@
         "id": "cam2",
         "label": "CAM2",
         "type": "csi-15"
+      },
+      {
+        "id": "hdmi",
+        "label": "HDMI",
+        "type": "hdmi",
+        "video": "out"
       }
     ],
     "ties": [
@@ -42820,6 +42926,12 @@
         "id": "poe",
         "label": "PoE",
         "type": "poe-header"
+      },
+      {
+        "id": "hdmi",
+        "label": "HDMI",
+        "type": "hdmi",
+        "video": "out"
       }
     ],
     "ties": [

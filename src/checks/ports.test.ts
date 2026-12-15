@@ -1000,13 +1000,15 @@ describe("RDK X5 Power Adapter", () => {
         p.id !== "rdk-x5-power-adapter" &&
         p.ports?.some((q) => q.type === "usb-c"),
     ).map((p) => p.id);
-    expect(usbParts.sort()).toEqual(["raspberry-pi-4", "raspberry-pi-5", "rdk-x3", "rdk-x5"]);
+    expect(usbParts.sort()).toEqual(["micro-oled-hdmi-kit", "raspberry-pi-4", "raspberry-pi-5", "rdk-x3", "rdk-x5"]);
     for (const id of usbParts) {
       for (const usb of [true, false]) {
         const b = builder();
-        const board = b.add(id, { usb });
+        const board = b.add(id, id === "micro-oled-hdmi-kit" ? {} : { usb });
         const adapter = b.add("rdk-x5-power-adapter");
         b.cable([adapter, "usb"], [board, "usb"]);
+        // The HUD kit (R201) also needs its picture: a Raspberry Pi 5's HDMI0.
+        if (id === "micro-oled-hdmi-kit") b.cable([b.add("raspberry-pi-5"), "hdmi0"], [board, "hdmi"]);
         expect(runChecks(b.design), `${id} usb=${usb}`).toEqual([]);
         const state = analyzePower(b.design, buildNets(b.design));
         expect(state.poweredParts.has(board), `${id} usb=${usb}`).toBe(true);

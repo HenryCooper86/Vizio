@@ -264,6 +264,7 @@ describe("part catalog", () => {
         "tm1637-display",
         "ht16k33-alphanumeric",
         "epaper-2in13-v4",
+        "micro-oled-hdmi-kit",
         "hc05-bluetooth",
         "nrf24l01",
         "relay-module-5v-1ch",
@@ -556,12 +557,14 @@ describe("board facts", () => {
     expect(sameTie("raspberry-pi-5", ["pin1", "pin17"])).toBe(true);
   });
 
-  it("raspberry pi 5 has two csi-22 camera ports and a usb-c power port", () => {
+  it("raspberry pi 5 has two csi-22 camera ports, a usb-c power port and two micro-HDMI outputs", () => {
     const pi = getPart("raspberry-pi-5")!;
     expect(pi.ports).toEqual([
       { id: "usb", label: "USB-C power", type: "usb-c" },
       { id: "cam0", label: "CAM/DISP 0", type: "csi-22" },
       { id: "cam1", label: "CAM/DISP 1", type: "csi-22" },
+      { id: "hdmi0", label: "HDMI0", type: "micro-hdmi", video: "out" },
+      { id: "hdmi1", label: "HDMI1", type: "micro-hdmi", video: "out" },
     ]);
     const all = pinsOf("raspberry-pi-5");
     const lines = all.filter((p) => p.port);
@@ -705,13 +708,14 @@ describe("board facts", () => {
     expect(sameTie("rdk-x5", ["pin1", "pin2"])).toBe(false);
   });
 
-  it("rdk x5 has two csi-22 camera ports, a usb-c power port and a PoE header", () => {
+  it("rdk x5 has two csi-22 camera ports, a usb-c power port, a PoE header and an HDMI output", () => {
     const x5 = getPart("rdk-x5")!;
     expect(x5.ports).toEqual([
       { id: "usb", label: "USB-C power", type: "usb-c" },
       { id: "cam1", label: "CAM1", type: "csi-22" },
       { id: "cam2", label: "CAM2", type: "csi-22" },
       { id: "poe", label: "PoE", type: "poe-header" },
+      { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
     ]);
     const all = pinsOf("rdk-x5");
     expect(all.slice(0, 40).every((p) => !p.port)).toBe(true);
@@ -859,11 +863,12 @@ describe("board facts", () => {
     expect(sameTie("rdk-x3", ["pin1", "pin2"])).toBe(false);
   });
 
-  it("rdk x3 has a csi-24 camera port and a usb-c power port", () => {
+  it("rdk x3 has a csi-24 camera port, a usb-c power port and an HDMI output", () => {
     const x3 = getPart("rdk-x3")!;
     expect(x3.ports).toEqual([
       { id: "usb", label: "USB-C power", type: "usb-c" },
       { id: "cam", label: "MIPI CSI", type: "csi-24" },
+      { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
     ]);
     expect(PORT_TYPE_LABEL["csi-24"]).toBe("24-pin CSI camera connector");
     const all = pinsOf("rdk-x3");
@@ -1052,12 +1057,13 @@ describe("board facts", () => {
     );
   });
 
-  it("rdk x3 module has a 12 V DC input and three camera ports", () => {
+  it("rdk x3 module has a 12 V DC input, three camera ports and an HDMI output", () => {
     const md = getPart("rdk-x3-module")!;
     expect(md.ports).toEqual([
       { id: "cam0", label: "CAM0", type: "csi-15" },
       { id: "cam1", label: "CAM1", type: "csi-24" },
       { id: "cam2", label: "CAM2", type: "csi-15" },
+      { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
     ]);
 
     // The DC jack as a pin pair, on top (the ports are at the bottom).
@@ -1139,6 +1145,7 @@ describe("board facts", () => {
     expect(s.ports).toEqual([
       { id: "jack", label: "DC jack", type: "dc-6025" },
       { id: "j25", label: "Camera connector (J25)", type: "s100-camera-b2b" },
+      { id: "hdmi", label: "HDMI", type: "hdmi", video: "out" },
     ]);
 
     // The 40-pin main header (J24).
@@ -3838,6 +3845,9 @@ describe("pinned figures", () => {
       "sg90 [] vplus.maxInVolts": "6",
       "sg90 [] vplus.drawMa": "825e",
       "mg996r [] vplus.minInVolts": "4.8",
+      "micro-oled-hdmi-kit [] usb-vbus.drawMa": "800",
+      "micro-oled-hdmi-kit [] usb-vbus.maxInVolts": "5.25e",
+      "micro-oled-hdmi-kit [] usb-vbus.minInVolts": "3.6",
       "mg996r [] vplus.maxInVolts": "7.2",
       "mg996r [] vplus.drawMa": "2500",
       "l298n [reg5v=true,enJumpers=true] vs.minInVolts": "7",
@@ -4449,6 +4459,9 @@ describe("ports", () => {
         39,
         [],
       ],
+      // R201: a board's micro-HDMI port to a standard HDMI socket, and to the HUD kit's micro-HDMI input.
+      ["micro-hdmi-to-hdmi-cable", "Micro-HDMI to HDMI cable", ["micro-hdmi", "hdmi"], 6, []],
+      ["micro-hdmi-cable", "Micro-HDMI to micro-HDMI cable", ["micro-hdmi", "micro-hdmi"], 6, []],
     ]);
     // One cable's four legs serve one camera board's four GMSL sockets.
     expect(
@@ -5547,5 +5560,58 @@ describe("the LCD 1602 (I²C) and the MAX7219 matrix (R176)", () => {
       // The usual libraries shift the bits out in code: no SPI pin is asked for.
       expect(pin.needs).toBeUndefined();
     }
+  });
+});
+
+// R201: the HDMI micro OLED HUD kit and the boards' HDMI outputs.
+describe("HDMI", () => {
+  const SHEET = "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-ADTTR-028-1_1.pdf";
+
+  it("the HUD kit is a display with a micro-HDMI input and a USB-C power input, and no pins to wire", () => {
+    const kit = getPart("micro-oled-hdmi-kit")!;
+    expect(kit.category).toBe("Displays");
+    expect(kit.ports).toEqual([
+      { id: "hdmi", label: "Micro-HDMI in", type: "micro-hdmi", required: true, video: "in" },
+      { id: "usb", label: "USB-C power", type: "usb-c", required: true },
+    ]);
+    const pins = pinsOf("micro-oled-hdmi-kit");
+    expect(pins.every((p) => p.port)).toBe(true);
+    expect(pins.map((p) => [p.id, p.kind, p.port!.id, p.port!.line])).toEqual([
+      ["usb-vbus", "power-in", "usb", "vbus"],
+      ["usb-gnd", "ground", "usb", "gnd"],
+    ]);
+    const vbus = pins[0];
+    expect(vbus.powersPart).toBe(true);
+    expect(vbus.required).toBe(true);
+    // "Power Supply | 3.6 (Min.) … 5 (Max.) V", "Current | 800 (Min.) mA", "power dissipation | 2 (Typ.) W".
+    expect(fig(vbus.minInVolts)).toEqual({ value: 3.6, estimate: false });
+    expect(fig(vbus.maxInVolts)).toEqual({ value: 5.25, estimate: true });
+    expect(fig(vbus.drawMa)).toEqual({ value: 800, estimate: false });
+    expect(fig(vbus.typicalMa)).toEqual({ value: 400, estimate: true });
+    for (const f of [vbus.minInVolts, vbus.maxInVolts, vbus.drawMa, vbus.typicalMa]) expect(f!.source).toBe(SHEET);
+    expect(kit.sources).toContain(SHEET);
+    expect(kit.description).toMatch(/1920 × 1080/);
+    expect(kit.description).toMatch(/800 mA/);
+  });
+
+  it("the Raspberry Pis have two micro-HDMI outputs, the RDK boards one standard HDMI output, the Picos and Arduinos none", () => {
+    const hdmi = (id: string) => (getPart(id)!.ports ?? []).filter((p) => p.video).map((p) => `${p.id} ${p.type} ${p.video}`);
+    expect(hdmi("raspberry-pi-5")).toEqual(["hdmi0 micro-hdmi out", "hdmi1 micro-hdmi out"]);
+    expect(hdmi("raspberry-pi-4")).toEqual(["hdmi0 micro-hdmi out", "hdmi1 micro-hdmi out"]);
+    for (const id of ["rdk-x5", "rdk-x3", "rdk-x3-module", "rdk-s100"]) expect(hdmi(id), id).toEqual(["hdmi hdmi out"]);
+    for (const p of CATALOG)
+      if (p.category === "Boards" && !/^(raspberry-pi-[45]|rdk-)/.test(p.id)) expect(hdmi(p.id), p.id).toEqual([]);
+    // No HDMI port carries a power line: no board's documents give the +5V pin's current.
+    for (const p of CATALOG)
+      for (const port of p.ports ?? [])
+        if (port.video) expect(resolvePins(p, defaultSettings(p)).filter((x) => x.port?.id === port.id), `${p.id} ${port.id}`).toEqual([]);
+  });
+
+  it("cables join a micro-HDMI port to a standard one or to another micro-HDMI port", () => {
+    expect(cableTypeFor("micro-hdmi", "hdmi")?.id).toBe("micro-hdmi-to-hdmi-cable");
+    expect(cableTypeFor("hdmi", "micro-hdmi")?.id).toBe("micro-hdmi-to-hdmi-cable");
+    expect(cableTypeFor("micro-hdmi", "micro-hdmi")?.id).toBe("micro-hdmi-cable");
+    expect(PORT_TYPE_LABEL["micro-hdmi"]).toBe("micro-HDMI port");
+    expect(PORT_TYPE_LABEL.hdmi).toBe("standard HDMI port");
   });
 });

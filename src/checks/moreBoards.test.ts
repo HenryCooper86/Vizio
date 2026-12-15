@@ -89,8 +89,8 @@ describe("the Pi 4, the Pico W and the C3's pins", () => {
     expect(header(PI4)).toEqual(header("raspberry-pi-5"));
   });
 
-  it("the Pi 4 has one camera socket and a USB-C power port", () => {
-    expect(getPart(PI4)!.ports!.map((p) => `${p.id} ${p.type}`)).toEqual(["usb usb-c", "cam csi-15"]);
+  it("the Pi 4 has one camera socket, a USB-C power port and two micro-HDMI outputs", () => {
+    expect(getPart(PI4)!.ports!.map((p) => `${p.id} ${p.type}${p.video ? ` ${p.video}` : ""}`)).toEqual(["usb usb-c", "cam csi-15", "hdmi0 micro-hdmi out", "hdmi1 micro-hdmi out"]);
   });
 
   it("the Pi 4's extra serial ports are UART3, 4 and 5 on the pins the Pi 5 calls UART2, 3 and 4", () => {
