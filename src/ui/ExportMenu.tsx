@@ -163,7 +163,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, on
     // The design as a KiCad schematic, to go on to a circuit board.
     {
       icon: CircuitBoard,
-      label: ui.kicadExport.menuItem,
+      label: ui.exportMenu.kicad,
       run: guarded(async () => {
         const { kicadSchematic } = await load(import("../export/kicad"));
         downloadBlob(text(kicadSchematic(design, lang), "application/x-kicad-schematic"), `${slug}.kicad_sch`);

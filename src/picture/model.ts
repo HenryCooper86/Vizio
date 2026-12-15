@@ -114,7 +114,7 @@ export type PicPart = {
   id: string;
   type: string;
   name: string;
-  /** The middle of the body, whole millimetres: where the part is. */
+  /** The middle of the body, in millimetres (to the hundredth): where the part is. */
   centre: Point;
   turn: 0 | 1 | 2 | 3;
   /** Where the part's body is: its shape's footprint from above (turned), or its card. */

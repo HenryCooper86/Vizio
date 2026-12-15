@@ -20,9 +20,11 @@ import { CHALLENGE_LEAD } from "./challengesLead";
 import { CONNECT } from "./connect";
 import { CONSOLE } from "./console";
 import { CUSTOM_PARTS } from "./customParts";
+import { FEEDBACK } from "./feedback";
 import { listZh, type Lang } from "./lang";
 import { pinLabelText } from "./partText";
 import { PICTURE } from "./picture";
+import { SERIAL } from "./serial";
 import { STAGE } from "./stage";
 import { tutorialListText } from "./tutorial";
 import { UI, type UiMessages } from "./ui";
@@ -362,6 +364,7 @@ const en: GuideMessages = {
       pinTable: "A spreadsheet of every wire.",
       diagramPng: "A picture of the diagram.",
       diagramSvg: "The diagram as a drawing that stays sharp at any size.",
+      kicad: "The design as a KiCad schematic, for KiCad 8 or later: a box for each part with its pins named as printed on it, joined by net labels exactly as Vizio's nets join them. The pin numbers are Vizio's own pin names, not footprint pads, so when you give a part a footprint, check each pin against its datasheet.",
       summary: "A page to print: the diagram, the pin table, free pins, the parts list and the warnings.",
       backup: `The whole design as a file. ${b(u.designs.importJson)} in ${b(u.topBar.designs)} opens it again, on any device.`,
       embed: "A line of HTML for a blog post or a lesson page. It shows the design there as a picture that can't be changed, with what the checks say and a link that opens it in Vizio. Like a share link, it holds the whole design.",
@@ -452,11 +455,11 @@ const en: GuideMessages = {
     },
     {
       q: "Where can I look up how one part wires to one board?",
-      a: `The ${b(WIRING.en.label)} (linked from ${b(u.topBar.tutorial)}) have a page for each part on each board, worked out by the same checks: a diagram, the wires pin by pin, what is left and why, and starter code.`,
+      a: `The ${b(WIRING.en.label)} (linked from ${b(u.topBar.tutorial)}) have a page for each part on each board, worked out by the same checks: a diagram, the wires pin by pin, what is left and why, and starter code. Each page also says whether anyone has built it on a real board: Vizio's checks are not a test on hardware. If you build one, ${b(FEEDBACK.en.builtIt)} on the page tells us how it went.`,
     },
     {
       q: "Can I see and wire the design as the real parts?",
-      a: `Press ${b(PICTURE.en.toggle)} beside the zoom controls (${b(u.topBar.more)} on a phone). Each board and module is drawn from above, and you work there as on the diagram: drag a part to move it, drag from one pin to another to wire them, select something to see its card or delete it. ${b(PICTURE.en.turn)} (or the R key) turns the selected part, Shift with an arrow nudges it, and ${b(PICTURE.en.tidy)} lets Vizio lay the picture out again. The picture's places are its own; the diagram stays as you left it. A pin is on the part where the maker's documents say which pin is where; every other one is on a dashed pin list beside the part, never at a guessed place. ${b(u.exportMenu.export)} has the picture as a PNG and an SVG.`,
+      a: `Press ${b(PICTURE.en.toggle)} beside the zoom controls (${b(u.topBar.more)} on a phone). Each board and module is drawn from above, and you work there as on the diagram: drag a part to move it, drag from one pin to another to wire them, select something to see its card or delete it. ${b(PICTURE.en.turn)} (or the R key) turns the selected part, Shift with an arrow nudges it, and ${b(PICTURE.en.tidy)} lets Vizio lay the picture out again. The picture's places are its own; the diagram stays as you left it. A pin is on the part where the maker's documents say which pin is where; every other one is on a dashed pin list beside the part, never at a guessed place. ${b(u.exportMenu.export)} has the picture as a PNG and an SVG. ${b(PICTURE.en.viewBread)} at its foot shows the same parts on a breadboard: a board or module whose pin order the maker's documents give plugs into the holes, the rest lie beside it, and each wire is a jumper from a free hole of its pin's strip. It marks a strip that would join pins the design keeps apart, and a pin with no free hole left. The breadboard keeps its own places, and ${b(u.exportMenu.export)} has it as a PNG and an SVG too.`,
     },
     {
       q: "Can I open a Wokwi project?",
@@ -464,11 +467,15 @@ const en: GuideMessages = {
     },
     {
       q: "How can I practise finding wiring faults?",
-      a: `${b(u.topBar.tutorial)} lists ${b(CHALLENGE_LEAD.en.helpTitle)}: twelve small robots, each wired with one fault that one of the checks finds. The warnings stay hidden while you look, and a hint is there when you want one.`,
+      a: `${b(u.topBar.tutorial)} lists ${b(CHALLENGE_LEAD.en.helpTitle)}: twelve small robots, each wired with one fault that one of the checks finds. The warnings stay hidden while you look, and a hint is there when you want one. To make one of your own, open a design with a fault in it and choose ${b(CHALLENGE_LEAD.en.shareMenu)} in ${b(u.exportMenu.export)}: give it a title and, if you like, a hint, and send the link. Whoever opens it gets their own copy to mend, with the warnings hidden until they ask.`,
     },
     {
       q: "Why does the console say a part isn't simulated?",
       a: `Only ready parts are simulated: fix its warnings and give it power first. A part with no simulation yet says ${b(c.status.noModel)}`,
+    },
+    {
+      q: "Can Vizio put the program on my board?",
+      a: `Yes, on a Raspberry Pi Pico 2 or Pico W running MicroPython, from Chrome or Edge on a computer. In ${b(u.topBar.console)} press ${b(SERIAL.en.open)}, connect the board, then press ${b(SERIAL.en.upload.put)}. Vizio checks that the board runs MicroPython (and says how to install it if not), asks before writing to a different board, keeps any main.py already on it under a new name and tells you which, then writes the starter program as main.py and restarts the board, so it runs each time the board starts. ${b(SERIAL.en.upload.stop)} stops it.`,
     },
     {
       q: "Does Vizio work on a phone?",
@@ -708,6 +715,7 @@ const zh: GuideMessages = {
       pinTable: "列出每一条导线的表格。",
       diagramPng: "接线图的图片。",
       diagramSvg: "接线图的矢量图，放大多少都清晰。",
+      kicad: "把设计导出为 KiCad 原理图，适用于 KiCad 8 及以上版本：每个元件是一个方框，引脚名称与元件上印的一致，网络标签按 Vizio 的网络把引脚连起来。引脚编号是 Vizio 自己的引脚名，不是封装焊盘编号，所以给元件指定封装时，请对照数据手册逐个检查引脚。",
       summary: "用于打印的页面：接线图、引脚表、空闲引脚、元件清单和警告。",
       backup: `把整个设计保存为一个文件。在任何设备上用${b(uz.topBar.designs)}里的${b(uz.designs.importJson)}都能重新打开它。`,
       embed: "一行 HTML，可以放进博客文章或课程页面。设计会在那里显示为一张不能修改的图，附带检查结果和一个在 Vizio 中打开它的链接。和分享链接一样，它包含整个设计。",
@@ -798,11 +806,11 @@ const zh: GuideMessages = {
     },
     {
       q: "在哪里能查到某个元件怎样接到某块主板？",
-      a: `${b(WIRING.zh.label)}（${b(uz.topBar.tutorial)}里有链接）为每个元件接到每块主板各准备了一页，由同一套检查计算得出：接线图、逐个引脚的导线、还剩什么和原因，以及起步代码。`,
+      a: `${b(WIRING.zh.label)}（${b(uz.topBar.tutorial)}里有链接）为每个元件接到每块主板各准备了一页，由同一套检查计算得出：接线图、逐个引脚的导线、还剩什么和原因，以及起步代码。每一页还会说明是否有人在真实主板上搭建过：Vizio 的检查并不是在硬件上的测试。如果你按某一页搭建了，可以用页面上的${b(FEEDBACK.zh.builtIt)}告诉我们结果。`,
     },
     {
       q: "能用真实元件的样子查看和接线吗？",
-      a: `按缩放控件旁边的${b(PICTURE.zh.toggle)}（手机上在${b(uz.topBar.more)}里）。每块主板和模块都按俯视图绘制，操作和接线图一样：拖动元件来移动它，从一个引脚拖到另一个引脚来接线，选中后可以查看卡片或删除。${b(PICTURE.zh.turn)}（或 R 键）旋转选中的元件，Shift 加方向键微调位置，${b(PICTURE.zh.tidy)}让 Vizio 重新排布。实物图有自己的布局，接线图保持不变。厂商文档说明了位置的引脚画在元件上；其他引脚列在元件旁边虚线框的引脚列表里，绝不猜测位置。${b(uz.exportMenu.export)}里可以把实物图导出为 PNG 和 SVG。`,
+      a: `按缩放控件旁边的${b(PICTURE.zh.toggle)}（手机上在${b(uz.topBar.more)}里）。每块主板和模块都按俯视图绘制，操作和接线图一样：拖动元件来移动它，从一个引脚拖到另一个引脚来接线，选中后可以查看卡片或删除。${b(PICTURE.zh.turn)}（或 R 键）旋转选中的元件，Shift 加方向键微调位置，${b(PICTURE.zh.tidy)}让 Vizio 重新排布。实物图有自己的布局，接线图保持不变。厂商文档说明了位置的引脚画在元件上；其他引脚列在元件旁边虚线框的引脚列表里，绝不猜测位置。${b(uz.exportMenu.export)}里可以把实物图导出为 PNG 和 SVG。底部的${b(PICTURE.zh.viewBread)}把同样的元件画在面包板上：厂商文档给出了引脚顺序的主板或模块插在孔里，其他元件放在旁边，每条导线都是一条跳线，从它的引脚所在那一列的空孔接出。一列孔会把设计里分开的引脚连在一起时，或者某个引脚那一列已经没有空孔时，都会标出来。面包板有自己的布局，${b(uz.exportMenu.export)}里也可以把它导出为 PNG 和 SVG。`,
     },
     {
       q: "能打开 Wokwi 项目吗？",
@@ -810,11 +818,15 @@ const zh: GuideMessages = {
     },
     {
       q: "怎样练习查找接线故障？",
-      a: `${b(uz.topBar.tutorial)}里有${b(CHALLENGE_LEAD.zh.helpTitle)}：十二个小机器人，每个都有一处故障，由其中一项检查发现。查找时警告会隐藏起来，需要时可以要提示。`,
+      a: `${b(uz.topBar.tutorial)}里有${b(CHALLENGE_LEAD.zh.helpTitle)}：十二个小机器人，每个都有一处故障，由其中一项检查发现。查找时警告会隐藏起来，需要时可以要提示。想自己出题，就打开一个有故障的设计，在${b(uz.exportMenu.export)}里选${b(CHALLENGE_LEAD.zh.shareMenu)}：写一个标题，愿意的话再写一条提示，然后把链接发出去。打开链接的人会得到一份自己的副本来修，警告会一直隐藏，直到他们要求查看。`,
     },
     {
       q: "为什么控制台说某个元件没有模拟？",
       a: `只有就绪的元件才会被模拟：先解决它的警告，并给它供电。还没有模拟的元件会显示${b(cz.status.noModel)}`,
+    },
+    {
+      q: "Vizio 能把程序写到我的主板上吗？",
+      a: `可以，适用于运行 MicroPython 的 Raspberry Pi Pico 2 或 Raspberry Pi Pico W，需要在电脑上使用 Chrome 或 Edge。在${b(uz.topBar.console)}里按${b(SERIAL.zh.open)}，连接主板，再按${b(SERIAL.zh.upload.put)}。Vizio 会先检查主板是否运行 MicroPython（没有的话会说明怎样安装），写入另一种主板之前会先问你，把主板上已有的 main.py 改名保存并告诉你新名字，然后把入门程序写成 main.py 并重启主板，之后主板每次启动都会运行它。按${b(SERIAL.zh.upload.stop)}可以停止它。`,
     },
     {
       q: "Vizio 能在手机上用吗？",

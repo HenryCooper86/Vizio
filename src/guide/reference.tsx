@@ -234,7 +234,7 @@ export function RulesReference() {
 
 // ---- Export and tutorials (the examples are in ./ExamplesList, loaded after the page)
 
-const EXPORT_ITEMS: ExportItem[] = ["partsList", "pinTable", "diagramPng", "diagramSvg", "summary", "backup", "embed", "pinSetup", "credit"];
+const EXPORT_ITEMS: ExportItem[] = ["partsList", "pinTable", "diagramPng", "diagramSvg", "kicad", "summary", "backup", "embed", "pinSetup", "credit"];
 
 export function ExportReference() {
   const ui = useUi();

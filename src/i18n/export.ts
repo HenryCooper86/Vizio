@@ -358,7 +358,7 @@ export const pinSetupMessages: Record<Lang, PinSetupMessages> = { en: pinEn, zh:
 export const exportMessages: Record<Lang, ExportMessages> = { en, zh };
 
 // The KiCad schematic export (src/export/kicad.ts): the note written on the
-// sheet and its title block (the Export menu's item is ui.ts's kicadExport,
+// sheet and its title block (the Export menu's item is ui.ts's exportMenu.kicad,
 // kept out of this module so the menu loads none of it). Part names, pin
 // labels, port labels and cable names are passed in as printed.
 export interface KicadMessages {

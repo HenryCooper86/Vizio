@@ -322,7 +322,7 @@ describe("top bar", () => {
     await userEvent.click(exp);
     expect(exp).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Picture (PNG)", "Picture (SVG)", "Breadboard (PNG)", "Breadboard (SVG)", "Printable summary", "Design backup (JSON)", "Embed code (HTML)", "Pin setup code…",
+      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Picture (PNG)", "Picture (SVG)", "Breadboard (PNG)", "Breadboard (SVG)", "KiCad schematic (.kicad_sch)", "Printable summary", "Design backup (JSON)", "Embed code (HTML)", "Pin setup code…",
     ]);
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Pin table (CSV)" })).toHaveFocus();

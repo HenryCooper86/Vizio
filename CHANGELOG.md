@@ -12,6 +12,11 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - A starter program: a short, whole program for the parts you wired, in Export → Pin setup code and on 497 of the wiring guides. It moves or lights each part once, slowly, or prints its readings. It says which libraries to install and names any part it leaves out, with the reason. A guide without one says why.
 - A new warning when a part's bus line (SPI or I²C) and another of its signals are on one board pin.
 - "Report a wrong pin or figure" on each part's card, reference entry and wiring guides, and "Send feedback" in Help. Both open a filled-in form on GitHub; your design is not sent.
+- The Picture view has a breadboard: Parts / Breadboard at its foot. A board or module whose pin order its makers' documents give plugs into the holes, the rest lie beside it, and each wire is a jumper from a free hole of its pin's strip. It marks a strip that would join two pins the design keeps apart, and a pin with no free hole left. You can move the parts there too (they drop into the holes), and Export has it as a PNG and an SVG.
+- Teachers can share a broken design as a "Find the fault" challenge: Export → Share as a challenge…, with a title and a hint. Whoever opens the link gets their own copy to mend, with the warnings hidden until they ask.
+- The real board monitor can put the starter program on a Raspberry Pi Pico 2 or Pico W running MicroPython: it checks the board, keeps any old main.py under a new name, writes the program as main.py and restarts the board. The pin setup dialog links there. Tried against a made-up board only so far.
+- Export → KiCad schematic (.kicad_sch), for KiCad 8 or later: one symbol per part with its pins named as printed, joined by net labels exactly as Vizio's nets join them. The pin numbers are Vizio's pin names, not footprint pads.
+- Each wiring guide says whether anyone has built it on a real board, with a form to tell us how it went. No guide has a record yet.
 
 ### Fixed
 

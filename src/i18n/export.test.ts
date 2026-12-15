@@ -63,8 +63,8 @@ checkModule("kicad", kicadMessages.en, kicadMessages.zh, kicadCases);
 
 describe("kicad: the Export menu's item", () => {
   it("is Chinese but for the file type", () => {
-    expect(UI.zh.kicadExport.menuItem).not.toBe(UI.en.kicadExport.menuItem);
-    expect(strayEnglish(UI.zh.kicadExport.menuItem, ["KiCad", "kicad", "sch"])).toEqual([]);
+    expect(UI.zh.exportMenu.kicad).not.toBe(UI.en.exportMenu.kicad);
+    expect(strayEnglish(UI.zh.exportMenu.kicad, ["KiCad", "kicad", "sch"])).toEqual([]);
   });
 });
 
