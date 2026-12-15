@@ -35,8 +35,8 @@ export type ScreenNotes = { command: string; start: string; window: string; rect
 export type ScreenPyIo = {
   /** A statement that writes the bytes expression `data` to the SPI. */
   write(data: string): string;
-  /** A statement that sets one of the screen's pins to `level` ("0" or "1"). */
-  set(pin: "cs" | "dc" | "rst", level: string): string;
+  /** A statement that sets one of the screen's pins to `level` ("0" or "1"); null for a pin the SPI driver sets itself (a CS on CE0 or CE1). */
+  set(pin: "cs" | "dc" | "rst", level: string): string | null;
   /** Whether RST is wired. */
   rst: boolean;
 };
@@ -47,11 +47,19 @@ export type ScreenPyIo = {
  * RGB565), and what they share. Needs `binascii` and `time` imported.
  */
 export function screenPython(type: ScreenType, p: string, io: ScreenPyIo, notes: ScreenNotes): string[] {
+  return screenPythonLines(type, p, io, notes).filter((l): l is string => l !== null);
+}
+
+function screenPythonLines(type: ScreenType, p: string, io: ScreenPyIo, notes: ScreenNotes): (string | null)[] {
   const s = SCREEN_SPECS[type];
+  const set = (pin: "cs" | "dc" | "rst", level: string, pad: string): string | null => {
+    const line = io.set(pin, level);
+    return line === null ? null : pad + line;
+  };
   const P = p.toUpperCase();
   const dcs = s.protocol === "dcs";
   const reset = io.rst
-    ? [`    ${io.set("rst", "0")}`, `    time.sleep(${RESET_PULSE_MS / 1000})`, `    ${io.set("rst", "1")}`, `    time.sleep(${RESET_WAIT_MS / 1000})`]
+    ? [set("rst", "0", "    "), `    time.sleep(${RESET_PULSE_MS / 1000})`, set("rst", "1", "    "), `    time.sleep(${RESET_WAIT_MS / 1000})`]
     : s.softReset !== null
       ? [`    ${p}_command(${hex2(s.softReset)})`, `    time.sleep(${RESET_WAIT_MS / 1000})`]
       : [];
@@ -71,7 +79,8 @@ export function screenPython(type: ScreenType, p: string, io: ScreenPyIo, notes:
   return [
     `${P}_WIDTH = ${s.width}`,
     `${P}_HEIGHT = ${s.height}`,
-    `${P}_SIZE = ${TEXT_SIZE}  # ${notes.font}`,
+    `${P}_SIZE = ${TEXT_SIZE}`,
+    `# ${notes.font}`,
     `${P}_FONT = binascii.unhexlify(`,
     ...fontLines("    "),
     ")",
@@ -82,13 +91,13 @@ export function screenPython(type: ScreenType, p: string, io: ScreenPyIo, notes:
     "",
     `def ${p}_command(c, data=b""):`,
     `    # ${notes.command}`,
-    `    ${io.set("cs", "0")}`,
-    `    ${io.set("dc", "0")}`,
+    set("cs", "0", "    "),
+    set("dc", "0", "    "),
     `    ${io.write("bytes((c,))")}`,
     "    if data:",
-    `        ${io.set("dc", "1")}`,
+    set("dc", "1", "        "),
     `        ${io.write("data")}`,
-    `    ${io.set("cs", "1")}`,
+    set("cs", "1", "    "),
     "",
     "",
     `def ${p}_start():`,
@@ -105,13 +114,13 @@ export function screenPython(type: ScreenType, p: string, io: ScreenPyIo, notes:
     `def ${p}_pixels(x, y, w, h, row):`,
     `    # ${notes.window}`,
     ...window,
-    `    ${io.set("cs", "0")}`,
-    `    ${io.set("dc", "0")}`,
+    set("cs", "0", "    "),
+    set("dc", "0", "    "),
     `    ${io.write(`bytes((${hex2(write)},))`)}`,
-    `    ${io.set("dc", "1")}`,
+    set("dc", "1", "    "),
     "    for n in range(h):",
     `        ${io.write("row(n)")}`,
-    `    ${io.set("cs", "1")}`,
+    set("cs", "1", "    "),
     "",
     "",
     `def ${p}_rect(x, y, w, h, colour):`,
@@ -184,7 +193,8 @@ export function screenCpp(type: ScreenType, n: string, pins: ScreenCppPins, note
   return [
     `const int ${N}_WIDTH = ${s.width};`,
     `const int ${N}_HEIGHT = ${s.height};`,
-    `const int ${N}_SIZE = ${TEXT_SIZE};  // ${notes.font}`,
+    `const int ${N}_SIZE = ${TEXT_SIZE};`,
+    `// ${notes.font}`,
     `const uint8_t ${N}_FONT[] PROGMEM = {`,
     ...rows(font, "  "),
     "};",
@@ -279,6 +289,16 @@ export function screenCpp(type: ScreenType, n: string, pins: ScreenCppPins, note
     "  SPI.endTransaction();",
     "}",
   ];
+}
+
+// The chip selects the Linux SPI driver holds once SPI is on, by BCM number:
+// SPI0's CE0 on GPIO8 and CE1 on GPIO7 (the Pi 5's and Pi 4's defs, from the
+// SPI page: https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/spi-bus-on-raspberry-pi.adoc).
+// A screen whose CS is on one is opened on it, and the driver sets it for each
+// transfer; gpiozero could not claim the pin while the driver has it.
+const PI_CE: Readonly<Record<string, number>> = { "8": 0, "7": 1 };
+export function linuxChipSelect(boardType: string, bcm: string): number | null {
+  return boardType === "raspberry-pi-5" || boardType === "raspberry-pi-4" ? (PI_CE[bcm] ?? null) : null;
 }
 
 /** The line that starts the board's SPI port: the fixed pins on an AVR, the wired ones through the ESP32's GPIO matrix. */

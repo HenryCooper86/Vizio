@@ -7,7 +7,7 @@
 import type { SimBoard } from "../types";
 import { SCREEN_NOTES } from "../../i18n/screens";
 import { SCREEN_SPECS } from "../devices/screenMath";
-import { SCREEN_SPI_HZ, screenPython } from "../devices/screenCode";
+import { SCREEN_SPI_HZ, linuxChipSelect, screenPython } from "../devices/screenCode";
 import type { PyValue } from "./eval";
 import { setupPinOf } from "./common";
 import { screenNatives, wiredScreen } from "./displayHelpers";
@@ -39,7 +39,7 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
   Object.assign(natives, screenNatives(board, sd, type));
   imports.add("import binascii").add("import time");
   const head: string[] = [];
-  let set: (p: "cs" | "dc" | "rst", level: string) => string;
+  let set: (p: "cs" | "dc" | "rst", level: string) => string | null;
   let write: (d: string) => string;
   const rest = (id: string) => (id === "cs" || id === "rst" ? 1 : 0);
   if (flavour.kind === "machine") {
@@ -54,18 +54,22 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
     write = (d) => `screen_spi.write(${d})`;
   } else if (flavour.kind === "gpiozero") {
     imports.add("import spidev");
-    const objs = new Map(ctl.map((c) => [c.id, flavour.own(c.p.boardPin)]));
+    // A CS on CE0 or CE1 is the SPI driver's: the port is opened on it and the code leaves it alone.
+    const cs = ctl.find((c) => c.id === "cs")!;
+    const ce = linuxChipSelect(board.board.type, cs.p.number);
+    const mine = ce === null ? ctl : ctl.filter((c) => c.id !== "cs");
+    const objs = new Map(mine.map((c) => [c.id, flavour.own(c.p.boardPin)]));
     if ([...objs.values()].some((o) => !o) || (bl && !flavour.own(bl.boardPin))) imports.add("from gpiozero import OutputDevice");
     head.push(
-      `# ${chip} colour screen on SPI0 (/dev/spidev0.0: turn SPI on in raspi-config); colours are RGB565`,
+      `# ${chip} colour screen on SPI0 (/dev/spidev0.${ce ?? 0}: turn SPI on in raspi-config); colours are RGB565`,
       "screen_spi = spidev.SpiDev()",
-      "screen_spi.open(0, 0)",
+      `screen_spi.open(0, ${ce ?? 0})`,
       `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
-      ...ctl.filter((c) => !objs.get(c.id)).map((c) => `screen_${c.id} = OutputDevice(${c.p.name}, initial_value=${rest(c.id) ? "True" : "False"})`),
+      ...mine.filter((c) => !objs.get(c.id)).map((c) => `screen_${c.id} = OutputDevice(${c.p.name}, initial_value=${rest(c.id) ? "True" : "False"})`),
       ...(bl ? [flavour.own(bl.boardPin) ? `${flavour.own(bl.boardPin)}.on()` : `screen_light = OutputDevice(${bl.name}, initial_value=True)`] : []),
     );
     const objOf = (p: string) => objs.get(p as "cs") ?? `screen_${p}`;
-    set = (p, l) => `${objOf(p)}.value = ${l}`;
+    set = (p, l) => (p === "cs" && ce !== null ? null : `${objOf(p)}.value = ${l}`);
     write = (d) => `screen_spi.writebytes2(${d})`;
   } else {
     imports.add("import spidev");

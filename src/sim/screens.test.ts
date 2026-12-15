@@ -7,12 +7,15 @@ import { runChecks } from "../checks";
 import { readyParts } from "../checks/ready";
 import { builder } from "../checks/testing";
 import { getPart } from "../parts/catalog";
+import { defaultSettings, resolvePins } from "../parts/types";
+import type { DeviceContext } from "./types";
 import { serialMonitor } from "./arduinoShell";
 import { consoleSketch } from "./arduinoSketch";
 import { SCREEN_TYPES, fillSteps, rectSteps, startSteps, textSteps, type ScreenType } from "./devices/screenMath";
 import { spiScreen } from "./devices/spiScreen";
 import { simModel } from "./model";
 import { pythonRepl } from "./pyRepl";
+import { autoplay } from "./autoplay";
 import type { SimBoard, SimVisual } from "./types";
 
 type Design = Parameters<typeof runChecks>[0];
@@ -24,17 +27,19 @@ const screenOf = (board: SimBoard, id: string) => {
 };
 /** A board pin's id by the start of its label (a Pico's "GP18 (pin 24)", a Pi's "GPIO11 (pin 23)"). */
 const pinOf = (type: string, label: string): string => {
-  const p = getPart(type)!.pins.find((x) => x.label === label || x.label.startsWith(`${label} `));
+  const def = getPart(type)!;
+  const p = resolvePins(def, defaultSettings(def)).find((x) => x.label === label || x.label.startsWith(`${label} `));
   if (!p) throw new Error(`${type} has no ${label}`);
   return p.id;
 };
 
 /** The framebuffer a device ends with after these steps, from a bare device. */
 function expected(type: ScreenType, steps: ReturnType<typeof startSteps>): Uint16Array {
-  const d = spiScreen(type)({ partId: "x", seed: 1, settings: {} } as never);
-  d.write("rst", { kind: "float" });
+  const ctx = { partId: "x", part: { id: "x", type, name: "", x: 0, y: 0, settings: {} }, def: { id: type }, random: () => 0, fixedLevel: () => null, neighbour: () => null };
+  const d = spiScreen(type)(ctx as unknown as DeviceContext);
+  d.write("rst", { kind: "float" }, 0);
   for (const st of steps) if ("cmd" in st) d.screenCommand!(st.cmd, st.data);
-  const v = d.visual!() as Extract<SimVisual, { kind: "screen" }>;
+  const v = d.visual(0) as Extract<SimVisual, { kind: "screen" }>;
   return v.pixels.slice();
 }
 
@@ -207,5 +212,44 @@ describe.each([
     const code = shell.code!;
     expect(code).toContain("import spidev");
     expect(code).toContain("def screen_fill(colour):");
+  });
+});
+
+describe("the console plays the starter program on a screen by itself (autoplay)", () => {
+  const lines = (steps: ReturnType<NonNullable<ReturnType<typeof autoplay>>["turn"]>) => steps.flatMap((x) => ("line" in x ? [x.line] : []));
+
+  it("on an Uno: the Serial Monitor's own screen command, filled once, a line each turn, and every line draws", () => {
+    const r = unoRig();
+    const board = boardOf(r.design, r.board);
+    const shell = serialMonitor(board, r.design, "en")!;
+    const tl = autoplay(r.design, r.board, shell.code ?? "", "en")!;
+    expect(lines(tl.start)).toContain("screen 0010");
+    expect(lines(tl.turn(2))).toEqual(["screen text Hello! 2"]);
+    for (const l of [...lines(tl.start), ...lines(tl.turn(1))]) expect(shell.run(l), l).toEqual(["screen: shown"]);
+    expect(screenOf(board, r.screen).pixels[239 * 240 + 239]).toBe(0x0010);
+  });
+
+  it("in Python: the console's screen helpers, and they run", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const s = b.add("st7789-tft-240x240");
+    b.wire([s, "vin"], [pi, "pin1"]);
+    b.wire([s, "gnd"], [pi, "pin6"]);
+    b.wire([s, "sck"], [pi, "pin23"]);
+    b.wire([s, "mosi"], [pi, "pin19"]);
+    b.wire([s, "cs"], [pi, "pin24"]);
+    b.wire([s, "dc"], [pi, "pin22"]);
+    const board = boardOf(b.design, pi);
+    const shell = pythonRepl(board, b.design, "en")!;
+    const tl = autoplay(b.design, pi, shell.code!, "en")!;
+    expect(lines(tl.start)).toEqual(expect.arrayContaining(["screen_start()", "screen_fill(0x0010)"]));
+    expect(lines(tl.turn(3))).toEqual(['screen_text("Hello! 3", 0, 0, 0xFFFF, 0x0010)']);
+    for (const l of [...lines(tl.start), ...lines(tl.turn(1))]) expect(shell.run(l), l).toEqual([]);
+    expect(screenOf(board, s).light).toBe(1);
+    expect(screenOf(board, s).pixels[239 * 240 + 239]).toBe(0x0010);
+    // CS on GPIO8 is CE0: the helper opens the port on it and leaves the pin to the driver.
+    expect(shell.code).toContain("screen_spi.open(0, 0)");
+    expect(shell.code).not.toContain("screen_cs");
+    expect(shell.code).not.toMatch(/tftcs\.value/);
   });
 });

@@ -23,6 +23,7 @@ import { pixelPinOf, reasonText } from "../program/starterProgram";
 import { BEEP_HZ, MOTOR_MS, MOTOR_PERCENT, PIXEL_LEVEL, SERVO_PATH, STEP_COUNT, STEP_HALF_MS, movesThings, pinsOf, wordsFor } from "../program/words";
 import { BUS_ACC, BUS_SPEED, SERVO_MAX_US, SERVO_MIN_US, consoleDevices, isReadable } from "./arduinoSketch";
 import type { ConsoleDevice } from "./arduinoSketch";
+import { SCREEN_BACKGROUND } from "./devices/screenMath";
 
 /** One step: a line for the shell, or a note for the log; then a wait. `rest` puts back at rest what is moving until the next step. */
 export type PlayStep = { line: string; waitMs: number; rest?: string[] } | { note: string; waitMs: number };
@@ -236,6 +237,15 @@ function arduinoParts(d: Design, boardId: string, plan: ProgramPlan): Parts | nu
         else p.gaps.push({ id: j.id, why: "noCommand" });
         break;
       }
+      case "screen": {
+        // Setup() has cleared it to black: fill it as the starter program does, then write a line each turn.
+        const s = of(j.id, "screen")[0];
+        if (s) {
+          p.make.push(`${s.name} ${SCREEN_BACKGROUND.toString(16).toUpperCase().padStart(4, "0")}`);
+          p.every.push((n) => [`${s.name} text ${HELLO} ${n}`]);
+        } else p.gaps.push({ id: j.id, why: "noCommand" });
+        break;
+      }
       case "bluetooth": {
         const s = of(j.id, "bluetooth")[0];
         if (s) p.every.push((n) => [`${s.name} Hello from Vizio, line ${n}`]);
@@ -345,6 +355,7 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
     else gap(j);
   };
 
+  let screened = false;
   const write: { [K in Job["kind"]]: (j: JobOf<K>) => void } = {
     distance(j) {
       if (zero) {
@@ -526,6 +537,15 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
       const h = helper("matrix_rows");
       if (h) p.every.push((n) => [`${h}([${checker(n).join(", ")}])`]);
       else gap(j);
+    },
+    screen(j) {
+      // The console's screen helpers drive the first wired screen only.
+      const [start, fill, text] = ["screen_start", "screen_fill", "screen_text"].map((x) => helper(x));
+      if (!start || !fill || !text || screened) return gap(j);
+      screened = true;
+      const bg = `0x${SCREEN_BACKGROUND.toString(16).toUpperCase().padStart(4, "0")}`;
+      p.make.push(`${start}()`, `${fill}(${bg})`);
+      p.every.push((n) => [`${text}("${HELLO} ${n}", 0, 0, 0xFFFF, ${bg})`]);
     },
   };
 

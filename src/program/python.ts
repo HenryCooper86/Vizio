@@ -18,12 +18,15 @@ import { STS_BAUD } from "../sim/devices/sts3215";
 import { VL53L0X_NO_TARGET } from "../sim/devices/vl53l0xMath";
 import { climateMaths } from "../sim/py/common";
 import { BT_BAUD, ECHO_TIMEOUT_US, OLED_ADDRESS, SERVO_MAX_US, SERVO_MIN_US } from "../sim/sketchText";
+import { SCREEN_BACKGROUND, SCREEN_INK, TEXT_SIZE } from "../sim/devices/screenMath";
+import { SCREEN_SPI_HZ, linuxChipSelect, screenPython } from "../sim/devices/screenCode";
 import type { Library, Written } from "./cpp";
 import type { Job, JobOf, Pin, ProgramPlan, SerialPort } from "./plan";
 import { BEEP_HZ, MOTOR_MS, MOTOR_PERCENT, PIXEL_LEVEL, SERVO_PATH, STEP_COUNT, STEP_HALF_MS, jobsOf, movesThings, namer, onceEach, pieces, plain } from "./words";
 import type { Words } from "./words";
 
 const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`;
+const hex4 = (v: number) => `0x${v.toString(16).toUpperCase().padStart(4, "0")}`;
 const indent = (lines: readonly string[], pad = "    ") => lines.map((l) => (l ? pad + l : l));
 /** A shared source's lines without their English comments (none of those lines holds a # in a string). */
 const bare = (lines: readonly string[]): string[] => lines.map((l) => l.replace(/\s*#.*$/, "")).filter((l) => l.trim() !== "");
@@ -713,6 +716,47 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       const of = { din: j.din, cs: j.cs, clk: j.clk };
       functions.push([`def ${g}(rows):`, ...indent([note(t.matrix), ...bare(matrixPython("", (p, l) => set(of[p], l)))])]);
       fn(`${f}()`, [], [`${g}([0xAA if (row + turn) % 2 else 0x55 for row in range(8)])`]);
+      loop.push(`${f}()`);
+    },
+    screen(j, label) {
+      const n = named("screen");
+      const first = named("start_screen");
+      const f = named("show_screen");
+      imports.add("import binascii");
+      // A CS on CE0 or CE1 is the Linux SPI driver's: the port is opened on it and the program leaves the pin alone.
+      const ce = zero ? linuxChipSelect(plan.board.type, j.cs.sp.number) : null;
+      if (ce === null) output(j.cs, true);
+      output(j.dc);
+      if (j.rst) output(j.rst, true);
+      if (j.backlight) output(j.backlight, true);
+      const spi = `${n}_spi`;
+      if (micro) {
+        fromModule.add("Pin").add("SPI");
+        starts.push(`${spi} = SPI(0, baudrate=${SCREEN_SPI_HZ}, sck=Pin(${pin(j.sck)}), mosi=Pin(${pin(j.mosi)}))`);
+      } else {
+        imports.add("import spidev");
+        needPip("spidev");
+        pin(j.sck);
+        pin(j.mosi);
+        const bus = `SPI_BUS = 0  ${note(t.spiBusLook)}`;
+        if (!extras.includes(bus)) extras.push(bus);
+        starts.push(`${spi} = spidev.SpiDev()`);
+      }
+      const pins = { cs: j.cs, dc: j.dc, rst: j.rst };
+      const io = {
+        write: (data: string) => (micro ? `${spi}.write(${data})` : `${spi}.writebytes2(${data})`),
+        set: (p: "cs" | "dc" | "rst", lvl: string) => (p === "cs" && ce !== null ? null : set(pins[p]!, lvl)),
+        rst: !!j.rst,
+      };
+      helpers.push(screenPython(j.type, n, io, t.screenNotes));
+      const bg = hex4(SCREEN_BACKGROUND);
+      const ink = hex4(SCREEN_INK);
+      const draw = [`${n}_start()`, `${n}_fill(${bg})`, `${n}_text("Hello!", 0, 0, ${ink}, ${bg})`];
+      const opened = micro ? draw : [...(ce !== null ? [note(t.screenCe(ce))] : []), `${spi}.open(SPI_BUS, ${ce ?? 0})`, `${spi}.max_speed_hz = ${SCREEN_SPI_HZ}`, ...draw];
+      fn(`${first}()`, [], micro ? opened : orSilent(opened, label, t.spiClosed));
+      tries.push(`${first}()`);
+      const each = [`${n}_text(str(turn), 0, ${8 * TEXT_SIZE * 2}, ${ink}, ${bg})`];
+      fn(`${f}()`, [t.screen], micro ? each : orSilent(each, label, t.spiClosed));
       loop.push(`${f}()`);
     },
   };
