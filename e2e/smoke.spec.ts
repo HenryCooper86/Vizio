@@ -255,7 +255,7 @@ test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button,
   const editor = panel.getByRole("textbox", { name: "Program" });
   await expect(editor).toContainText("from machine import Pin");
   await editor.fill("import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.1)\n");
-  const run = panel.getByRole("button", { name: "Run" });
+  const run = panel.getByRole("button", { name: "Run", exact: true });
   await run.click();
   await expect(lastOut()).toHaveText("tick 2");
   await expect(run).toBeEnabled();
@@ -264,7 +264,7 @@ test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button,
   await editor.fill("import time\nwhile True:\n    print('loop')\n    time.sleep(0.05)\n");
   await run.click();
   await expect(lastOut()).toHaveText("loop");
-  await panel.getByRole("button", { name: "Stop" }).click();
+  await panel.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(log).toContainText("Stopped. The board restarted.");
   await expect(input).not.toHaveAttribute("readonly", { timeout: 20_000 });
   await input.fill("print(6*7)");
