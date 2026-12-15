@@ -23,8 +23,25 @@ import { getPart } from "../parts/catalog";
 import { resolvePins, type PartDef, type PinDef, type PinKind } from "../parts/types";
 import { slugOf } from "./slug";
 
-/** KiCad 10's schematic file format (what `kicad-cli sch upgrade` writes). */
-export const KICAD_SCH_VERSION = 20260306;
+/**
+ * KiCad 8's schematic file format, so KiCad 8, 9 and 10 all open the file
+ * (a newer KiCad reads older formats; an older one refuses a newer file).
+ * Every token written is one KiCad 8 already had. Checked against the
+ * format's history:
+ * - left out, added after KiCad 8: `(embedded_fonts no)` (KiCad 9), a
+ *   property's `(hide yes)` (KiCad 9; KiCad 8 puts a bare `hide` inside
+ *   `effects`, which is what is written), `body_style`, `in_pos_files`,
+ *   `duplicate_pin_numbers_are_jumpers` and `jumper_pin_groups` (KiCad 9/10);
+ * - kept, already in KiCad 8 (format 20231120): `generator_version`,
+ *   `exclude_from_sim` on symbols, quoted UUIDs, the `Description`
+ *   property, properties without an `(id …)`, and the `dnp`, `instances`
+ *   and `sheet_instances` blocks (KiCad 7);
+ * - unsure, so left out: `exclude_from_sim` on a text item (it is optional
+ *   and defaults to no).
+ * kicad.cli.test.ts reads every example with kicad-cli (KiCad 10 at the time
+ * of writing); no test runs KiCad 8 itself.
+ */
+export const KICAD_SCH_VERSION = 20231120;
 /** The library nickname of the symbols the file defines for itself. */
 export const KICAD_LIB = "vizio";
 
@@ -285,7 +302,7 @@ function textWidth(s: string): number {
 
 const font = (size = FONT) => node("effects", node("font", node("size", num(size), num(size))));
 const fontJustified = (justify: string, hide?: boolean) =>
-  node("effects", node("font", node("size", num(FONT), num(FONT))), node("justify", ...justify.split(" ")), hide && node("hide", "yes"));
+  node("effects", node("font", node("size", num(FONT), num(FONT))), node("justify", ...justify.split(" ")), hide && "hide");
 const at = (x: number, y: number, angle = 0) => node("at", num(x), num(y), num(angle));
 
 type Placed = KicadSymbol & {
@@ -409,7 +426,6 @@ function libSymbol(s: Placed): Node {
       ),
     ),
     node("symbol", quote(`${name}_1_1`), ...s.left.map((p, i) => pin(p, "left", i)), ...s.right.map((p, i) => pin(p, "right", i))),
-    node("embedded_fonts", "no"),
   );
 }
 
@@ -533,7 +549,6 @@ export function kicadSchematic(d: Design, lang: Lang = "en", options: KicadOptio
     node(
       "text",
       quote(lines.join("\n")),
-      node("exclude_from_sim", "no"),
       at(MARGIN, MARGIN),
       fontJustified("left top"),
       node("uuid", quote(uuidOf(d.id, "note"))),
@@ -541,7 +556,6 @@ export function kicadSchematic(d: Design, lang: Lang = "en", options: KicadOptio
     ...labels,
     ...placed.map((s) => instance(s, d, root, project, lang)),
     node("sheet_instances", node("path", quote("/"), node("page", quote("1")))),
-    node("embedded_fonts", "no"),
   );
   return `${serialize(doc)}\n`;
 }

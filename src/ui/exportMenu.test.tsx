@@ -128,7 +128,7 @@ describe("export menu", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "KiCad schematic (.kicad_sch)" }));
     await vi.waitFor(() => expect(names).toEqual(["my-car.kicad_sch"]));
     expect(spy).toHaveBeenCalledWith(d, "en");
-    expect(await blobs[0].text()).toMatch(/^\(kicad_sch\n\t\(version 20260306\)/);
+    expect(await blobs[0].text()).toMatch(/^\(kicad_sch\n\t\(version 20231120\)/);
   });
 
   // That the export code stays out of the entry is checked on the module

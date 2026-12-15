@@ -47,7 +47,10 @@ describe("KiCad schematic: every example", () => {
       const text = kicadSchematic(d, "en", DATE);
       const sch = parseSexpr(text);
       expect(str(sch[0])).toBe("kicad_sch");
-      expect(kid(sch, "version")?.[1]).toBe("20260306");
+      expect(kid(sch, "version")?.[1]).toBe("20231120");
+      // Nothing KiCad 8 doesn't know (see KICAD_SCH_VERSION).
+      for (const later of ["embedded_fonts", "hide", "body_style", "in_pos_files", "duplicate_pin_numbers_are_jumpers", "jumper_pin_groups"])
+        expect(deep(sch, later), later).toEqual([]);
       expect(kids(sch, "symbol")).toHaveLength(d.parts.length);
       expect(sorted(labelNets(sch))).toEqual(vizioNets(d, sch));
       // Every pin end on the 100 mil grid, so KiCad's own wiring snaps to it.
