@@ -44,6 +44,11 @@ import { lcd1602I2c } from "./defs/lcd-1602-i2c";
 import { ds3231 } from "./defs/ds3231";
 import { limitSwitch } from "./defs/limit-switch";
 import { max7219Matrix } from "./defs/max7219-matrix";
+import { st7735rTft128x160 } from "./defs/st7735r-tft-128x160";
+import { st7789Tft240x240 } from "./defs/st7789-tft-240x240";
+import { gc9a01TftRound } from "./defs/gc9a01-tft-round";
+import { ili9341TftTouch } from "./defs/ili9341-tft-touch";
+import { ssd1351Oled128x128 } from "./defs/ssd1351-oled-128x128";
 import { pushButton6mm } from "./defs/push-button-6mm";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { realsenseD457 } from "./defs/realsense-d457";
@@ -132,6 +137,11 @@ export const CATALOG: PartDef[] = [
   ssd1306OledI2c,
   lcd1602I2c,
   max7219Matrix,
+  st7735rTft128x160,
+  st7789Tft240x240,
+  gc9a01TftRound,
+  ili9341TftTouch,
+  ssd1351Oled128x128,
   aaPack4,
   aaPack6,
   battery9v,

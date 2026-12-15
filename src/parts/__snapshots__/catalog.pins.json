@@ -13614,6 +13614,125 @@
       ]
     ]
   },
+  "gc9a01-tft-round": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.waveshare.com/wiki/1.28inch_LCD_Module",
+            "value": 31.2
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://www.waveshare.com/wiki/1.28inch_LCD_Module",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://www.waveshare.com/wiki/1.28inch_LCD_Module",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.waveshare.com/wiki/1.28inch_LCD_Module",
+            "value": 31.2
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "DC",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "bl",
+          "kind": "input",
+          "label": "BL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "gps-neo6m": {
     "pins": {
       "(no settings)": [
@@ -13830,6 +13949,220 @@
           },
           "side": "right",
           "tolerant5V": false
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ili9341-tft-touch": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "Vin",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3v3",
+          "kind": "power-out",
+          "label": "3Vo",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/1770",
+            "value": 150
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2/pinouts",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "needs": [
+            "spi-miso"
+          ],
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "D/C",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "lite",
+          "kind": "input",
+          "label": "Lite",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "touch",
+          "id": "yp",
+          "kind": "input",
+          "label": "Y+",
+          "side": "bottom"
+        },
+        {
+          "group": "touch",
+          "id": "xp",
+          "kind": "input",
+          "label": "X+",
+          "side": "bottom"
+        },
+        {
+          "group": "touch",
+          "id": "ym",
+          "kind": "input",
+          "label": "Y-",
+          "side": "bottom"
+        },
+        {
+          "group": "touch",
+          "id": "xm",
+          "kind": "input",
+          "label": "X-",
+          "side": "bottom"
+        },
+        {
+          "group": "mode",
+          "id": "im3",
+          "kind": "reserved",
+          "label": "IM3",
+          "side": "bottom"
+        },
+        {
+          "group": "mode",
+          "id": "im2",
+          "kind": "reserved",
+          "label": "IM2",
+          "side": "bottom"
+        },
+        {
+          "group": "mode",
+          "id": "im1",
+          "kind": "reserved",
+          "label": "IM1",
+          "side": "bottom"
+        },
+        {
+          "group": "mode",
+          "id": "im0",
+          "kind": "reserved",
+          "label": "IM0",
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "ccs",
+          "kind": "input",
+          "label": "CCS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cd",
+          "kind": "output",
+          "label": "CD",
+          "side": "right"
         }
       ]
     },
@@ -42639,6 +42972,468 @@
           "required": true,
           "side": "bottom",
           "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ssd1351-oled-128x128": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCK",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "DC",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RESET",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "OLEDCS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "ccs",
+          "kind": "input",
+          "label": "SDCS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "needs": [
+            "spi-miso"
+          ],
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "cd",
+          "kind": "output",
+          "label": "CD",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3v3",
+          "kind": "power-out",
+          "label": "3Vo",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/mic5225.pdf",
+            "value": 150
+          },
+          "side": "right",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-1-5-color-oled-breakout-board/pinouts",
+            "value": 3.3
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/1431",
+            "value": 30
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "Vin",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-1-5-color-oled-breakout-board/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-1-5-color-oled-breakout-board/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/1431",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "st7735r-tft-128x160": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "lite",
+          "kind": "input",
+          "label": "Lite",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left",
+          "todoFix": "Wire Lite to a board pin you set HIGH in code to light the backlight, or to a PWM pin to dim it.",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "needs": [
+            "spi-miso"
+          ],
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCLK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "TFT_CS",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "ccs",
+          "kind": "input",
+          "label": "Card CS",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "D/C",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/358",
+            "value": 50
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "Vcc",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/1-8-tft-display/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/1-8-tft-display/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/358",
+            "value": 50
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "st7789-tft-240x240": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "Vin",
+          "maxInVolts": {
+            "source": "https://cdn-learn.adafruit.com/assets/assets/000/079/154/medium800/adafruit_products_1-54in_IPS_TFT_Fab_Print.png?1565200963",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://cdn-learn.adafruit.com/assets/assets/000/079/154/medium800/adafruit_products_1-54in_IPS_TFT_Fab_Print.png?1565200963",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3v3",
+          "kind": "power-out",
+          "label": "3Vo",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.diodes.com/assets/Datasheets/AP2112.pdf",
+            "value": 600
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-1-3-and-1-54-240-x-240-wide-angle-tft-lcd-displays/pinouts",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCK",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "logic": {
+            "source": "https://learn.adafruit.com/adafruit-1-3-and-1-54-240-x-240-wide-angle-tft-lcd-displays/pinouts",
+            "value": 3.3
+          },
+          "needs": [
+            "spi-miso"
+          ],
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "TFTCS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "DC",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "ccs",
+          "kind": "input",
+          "label": "SDCS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "lite",
+          "kind": "input",
+          "label": "Lite",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "te",
+          "kind": "output",
+          "label": "TE",
+          "side": "right"
         }
       ]
     },

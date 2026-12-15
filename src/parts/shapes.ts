@@ -52,8 +52,12 @@ export type Feature = Sourced &
     | { kind: "header"; x: number; y: number; z: number; pins: number; rows: number; pitch: number; along: "x" | "y"; style: "male-up" | "male-down" | "female" | "male-right"; housing?: Finish; pinIds?: PinIds }
     /** Cooling fins: a heatsink's body of `fins` plates along x. */
     | { kind: "fins"; x: number; y: number; z: number; w: number; d: number; h: number; fins: number; finish: Finish }
-    /** A display's lit area, drawn as a screen on top of its block. */
-    | { kind: "screen"; x: number; y: number; z: number; w: number; d: number }
+    /**
+     * A display's lit area, drawn as a screen on top of its block. `pixels`: a colour screen's picture size
+     * (columns along x, rows along y), so the bench draws the console's `screen` visual on it (R198); `round`
+     * for a round glass, whose square of pixels shows only inside the circle.
+     */
+    | { kind: "screen"; x: number; y: number; z: number; w: number; d: number; pixels?: { w: number; h: number; round?: boolean } }
     /** An LED: `pin` (a board pin id, or "power") lights it on the bench; `size` is its body's side or diameter. */
     | { kind: "led"; x: number; y: number; z: number; size: number; colour: "red" | "green" | "yellow" | "blue" | "white" | "orange" | "rgb"; pin?: string; round?: boolean }
     /** Printed text on a surface: a board's name, a chip's marking. */

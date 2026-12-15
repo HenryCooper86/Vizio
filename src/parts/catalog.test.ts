@@ -252,6 +252,11 @@ describe("part catalog", () => {
         "lcd-1602-i2c",
         "ds3231",
         "max7219-matrix",
+        "st7735r-tft-128x160",
+        "st7789-tft-240x240",
+        "gc9a01-tft-round",
+        "ili9341-tft-touch",
+        "ssd1351-oled-128x128",
         "hc05-bluetooth",
         "nrf24l01",
         "relay-module-5v-1ch",
@@ -3221,6 +3226,13 @@ describe("pinned figures", () => {
       "esp32-c3-devkitm-1 [usb=true] 5v_2.volts": "5",
       "esp32-c3-devkitm-1 io.logic": "3.3",
       "esp32-c3-devkitm-1 io.maxCurrentMa": "20e",
+      "gc9a01-tft-round [] vcc.drawMa": "31.2e",
+      "gc9a01-tft-round [] vcc.maxInVolts": "5",
+      "gc9a01-tft-round [] vcc.minInVolts": "3.3",
+      "ili9341-tft-touch [] 3v3.maxCurrentMa": "150e",
+      "ili9341-tft-touch [] 3v3.volts": "3.3",
+      "ili9341-tft-touch [] vin.maxInVolts": "5",
+      "ili9341-tft-touch [] vin.minInVolts": "3",
       "pi-pico-w [usb=false] pin36.maxCurrentMa": "300",
       "pi-pico-w [usb=false] pin36.volts": "3.3",
       "pi-pico-w [usb=false] pin39.drawMa": "100e",
@@ -3820,6 +3832,19 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=header,supply=false] j25-3v3.maxCurrentMa": "1700",
       "rdk-s100 [sw=uart,pcm=header,supply=false] j25-12v.volts": "12",
       "rdk-s100 [sw=uart,pcm=header,supply=false] j25-12v.maxCurrentMa": "800",
+      "ssd1351-oled-128x128 [] 3v3.maxCurrentMa": "150e",
+      "ssd1351-oled-128x128 [] 3v3.volts": "3.3",
+      "ssd1351-oled-128x128 [] vin.drawMa": "30e",
+      "ssd1351-oled-128x128 [] vin.maxInVolts": "5",
+      "ssd1351-oled-128x128 [] vin.minInVolts": "3",
+      "st7735r-tft-128x160 [] vcc.drawMa": "50e",
+      "st7735r-tft-128x160 [] vcc.maxInVolts": "5",
+      "st7735r-tft-128x160 [] vcc.minInVolts": "3",
+      "st7789-tft-240x240 [] 3v3.maxCurrentMa": "600e",
+      "st7789-tft-240x240 [] 3v3.volts": "3.3",
+      "st7789-tft-240x240 [] miso.logic": "3.3",
+      "st7789-tft-240x240 [] vin.maxInVolts": "5",
+      "st7789-tft-240x240 [] vin.minInVolts": "3.3",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
@@ -5194,7 +5219,8 @@ describe("SPI pins", () => {
     for (const id of boards) expect(spiPins(id), id).toEqual(PINNED[id]);
   });
 
-  it("only boards' io pins offer SPI, and only the radio asks for it", () => {
+  it("only boards' io pins offer SPI, and only the radio and the five SPI screens ask for it", () => {
+    const askers = ["nrf24l01", "st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"];
     for (const part of CATALOG)
       for (const s of settingsCombos(part))
         for (const p of resolvePins(part, s)) {
@@ -5203,7 +5229,7 @@ describe("SPI pins", () => {
             expect(part.category, `${part.id} ${p.id}`).toBe("Boards");
             expect(p.kind, `${part.id} ${p.id}`).toBe("io");
           }
-          if ((p.needs ?? []).some((c) => SPI.has(c))) expect(part.id).toBe("nrf24l01");
+          if ((p.needs ?? []).some((c) => SPI.has(c))) expect(askers, part.id).toContain(part.id);
         }
   });
 
@@ -5487,5 +5513,103 @@ describe("the LCD 1602 (I²C) and the MAX7219 matrix (R176)", () => {
       // The usual libraries shift the bits out in code: no SPI pin is asked for.
       expect(pin.needs).toBeUndefined();
     }
+  });
+});
+
+describe("SPI colour screens (R198)", () => {
+  const SPI_NEEDS = { sck: "spi-sck", mosi: "spi-mosi", miso: "spi-miso" } as const;
+  const SPI_IDS = ["sck", "mosi", "miso"];
+  const required = (id: string) => pinsOf(id).filter((x) => x.required).map((x) => x.id);
+  const shape = (id: string) => pinsOf(id).map((x) => [x.id, x.label, x.kind]);
+
+  it("lists each part in Displays, in the order after the MAX7219, with its SPI pins asking for the board's SPI", () => {
+    const ids = ["st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"];
+    const at = CATALOG.findIndex((p) => p.id === "max7219-matrix");
+    expect(CATALOG.slice(at + 1, at + 6).map((p) => p.id)).toEqual(ids);
+    for (const id of ids) {
+      expect(getPart(id)!.category, id).toBe("Displays");
+      for (const pin of pinsOf(id)) {
+        const want = pin.id in SPI_NEEDS ? [SPI_NEEDS[pin.id as keyof typeof SPI_NEEDS]] : undefined;
+        expect(pin.needs, `${id} ${pin.id}`).toEqual(want);
+        if (SPI_IDS.includes(pin.id)) expect(pin.kind, `${id} ${pin.id}`).toBe(pin.id === "miso" ? "output" : "input");
+      }
+    }
+  });
+
+  it("st7735r (Adafruit 358): the header's ten pins, 3-5 V, about 50 mA, inputs that follow Vcc and take 5 V", () => {
+    const product = "https://www.adafruit.com/product/358";
+    const pinouts = "https://learn.adafruit.com/1-8-tft-display/pinouts";
+    expect(shape("st7735r-tft-128x160")).toEqual([
+      ["lite", "Lite", "input"], ["miso", "MISO", "output"], ["sck", "SCLK", "input"], ["mosi", "MOSI", "input"], ["cs", "TFT_CS", "input"],
+      ["ccs", "Card CS", "input"], ["dc", "D/C", "input"], ["rst", "RST", "input"], ["vcc", "Vcc", "power-in"], ["gnd", "GND", "ground"],
+    ]);
+    expect(required("st7735r-tft-128x160")).toEqual(["lite", "sck", "mosi", "cs", "dc", "rst", "vcc", "gnd"]);
+    const vcc = pinOf("st7735r-tft-128x160", "vcc");
+    expect([vcc.minInVolts, vcc.maxInVolts]).toEqual([{ value: 3, source: pinouts }, { value: 5, source: pinouts }]);
+    expect(vcc.drawMa).toEqual({ value: 50, source: product, estimate: true });
+    expect(vcc.typicalMa).toEqual({ value: 50, source: product, estimate: true });
+    for (const id of ["lite", "sck", "mosi", "cs", "ccs", "dc", "rst"]) {
+      const pin = pinOf("st7735r-tft-128x160", id);
+      expect([follows(pin), pin.tolerant5V], id).toEqual(["vcc", true]);
+    }
+    expect(pinOf("st7735r-tft-128x160", "lite").todoFix).toMatch(/Lite/);
+  });
+
+  it("st7789 (Adafruit 3787 rev G): twelve pins, Vin 3.3-5 V from the silk, a 3.3 V output with an estimated budget, no current claimed on Vin", () => {
+    expect(shape("st7789-tft-240x240")).toEqual([
+      ["vin", "Vin", "power-in"], ["3v3", "3Vo", "power-out"], ["gnd", "GND", "ground"], ["sck", "SCK", "input"], ["miso", "MISO", "output"], ["mosi", "MOSI", "input"],
+      ["cs", "TFTCS", "input"], ["rst", "RST", "input"], ["dc", "DC", "input"], ["ccs", "SDCS", "input"], ["lite", "Lite", "input"], ["te", "TE", "output"],
+    ]);
+    expect(required("st7789-tft-240x240")).toEqual(["vin", "gnd", "sck", "mosi", "cs", "dc"]);
+    const vin = pinOf("st7789-tft-240x240", "vin");
+    expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa, vin.typicalMa]).toEqual([3.3, 5, undefined, undefined]);
+    const out = pinOf("st7789-tft-240x240", "3v3");
+    expect(out.volts?.value).toBe(3.3);
+    expect(fig(out.maxCurrentMa)).toEqual({ value: 600, estimate: true });
+    expect(out.drawsFrom).toEqual({ pins: ["vin"], converter: "linear" });
+    expect(logicVolts(pinOf("st7789-tft-240x240", "miso"))).toBe(3.3);
+    for (const id of ["sck", "mosi", "cs", "rst", "dc", "ccs", "lite"]) expect(follows(pinOf("st7789-tft-240x240", id)), id).toBe("vin");
+  });
+
+  it("gc9a01 (Waveshare 1.28 round): eight pins, 3.3-5 V, 31.2 mA estimate, no MISO, backlight optional", () => {
+    expect(shape("gc9a01-tft-round")).toEqual([
+      ["vcc", "VCC", "power-in"], ["gnd", "GND", "ground"], ["mosi", "DIN", "input"], ["sck", "CLK", "input"], ["cs", "CS", "input"],
+      ["dc", "DC", "input"], ["rst", "RST", "input"], ["bl", "BL", "input"],
+    ]);
+    expect(required("gc9a01-tft-round")).toEqual(["vcc", "gnd", "mosi", "sck", "cs", "dc", "rst"]);
+    const wiki = "https://www.waveshare.com/wiki/1.28inch_LCD_Module";
+    const vcc = pinOf("gc9a01-tft-round", "vcc");
+    expect([vcc.minInVolts, vcc.maxInVolts]).toEqual([{ value: 3.3, source: wiki }, { value: 5, source: wiki }]);
+    expect(vcc.drawMa).toEqual({ value: 31.2, source: wiki, estimate: true });
+    for (const id of ["mosi", "sck", "cs", "dc", "rst", "bl"]) expect([follows(pinOf("gc9a01-tft-round", id)), pinOf("gc9a01-tft-round", id).tolerant5V], id).toEqual(["vcc", true]);
+  });
+
+  it("ili9341 (Adafruit 1770, SPI mode): the 20-pin JP2, touch pads that are plain unrequired pins, IM0-IM3 reserved", () => {
+    expect(shape("ili9341-tft-touch")).toEqual([
+      ["gnd", "GND", "ground"], ["vin", "Vin", "power-in"], ["3v3", "3Vo", "power-out"], ["sck", "CLK", "input"], ["miso", "MISO", "output"], ["mosi", "MOSI", "input"],
+      ["cs", "CS", "input"], ["dc", "D/C", "input"], ["rst", "RST", "input"], ["lite", "Lite", "input"], ["yp", "Y+", "input"], ["xp", "X+", "input"],
+      ["ym", "Y-", "input"], ["xm", "X-", "input"], ["im3", "IM3", "reserved"], ["im2", "IM2", "reserved"], ["im1", "IM1", "reserved"], ["im0", "IM0", "reserved"],
+      ["ccs", "CCS", "input"], ["cd", "CD", "output"],
+    ]);
+    expect(required("ili9341-tft-touch")).toEqual(["gnd", "vin", "sck", "mosi", "cs", "dc"]);
+    const vin = pinOf("ili9341-tft-touch", "vin");
+    expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa]).toEqual([3, 5, undefined]);
+    expect(fig(pinOf("ili9341-tft-touch", "3v3").maxCurrentMa)).toEqual({ value: 150, estimate: true });
+    for (const id of ["yp", "xp", "ym", "xm"]) {
+      const pin = pinOf("ili9341-tft-touch", id);
+      expect([pin.logic, pin.tolerant5V, pin.required, pin.needs, figures(pin)], id).toEqual([undefined, undefined, undefined, undefined, []]);
+    }
+  });
+
+  it("ssd1351 (Adafruit 1431): eleven pins in the board file's order, no Lite, about 30 mA", () => {
+    expect(shape("ssd1351-oled-128x128")).toEqual([
+      ["mosi", "MOSI", "input"], ["sck", "SCK", "input"], ["dc", "DC", "input"], ["rst", "RESET", "input"], ["cs", "OLEDCS", "input"], ["ccs", "SDCS", "input"],
+      ["miso", "MISO", "output"], ["cd", "CD", "output"], ["3v3", "3Vo", "power-out"], ["vin", "Vin", "power-in"], ["gnd", "GND", "ground"],
+    ]);
+    expect(required("ssd1351-oled-128x128")).toEqual(["mosi", "sck", "dc", "rst", "cs", "vin", "gnd"]);
+    const vin = pinOf("ssd1351-oled-128x128", "vin");
+    expect(fig(vin.drawMa)).toEqual({ value: 30, estimate: true });
+    expect([vin.minInVolts?.value, vin.maxInVolts?.value]).toEqual([3, 5]);
+    expect(pinsOf("ssd1351-oled-128x128").some((x) => /lite/i.test(x.label))).toBe(false);
   });
 });

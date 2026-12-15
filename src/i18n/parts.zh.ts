@@ -268,6 +268,29 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "MAX7219 驱动模块上的 8x8 红色 LED 点阵，五个引脚：VCC、GND、DIN、CS、CLK。任意三个数字引脚都能驱动它。工作电压为 5 V：它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。所有 LED 以最大亮度点亮时，电流可达 330 mA，主板的 5V 引脚再带上其他器件就不够了，所以请把亮度设低一些，或给它单独的 5 V 电源。另一侧的第二排排针把信号传给级联的下一个模块。",
   },
+  "st7735r-tft-128x160": {
+    description:
+      "Adafruit 的 1.8 英寸彩色液晶屏（ST7735R，128x160 像素），带 microSD 卡座，通过 SPI 连接，共十个引脚：Lite、MISO、SCLK、MOSI、TFT_CS、Card CS、D/C、RST、Vcc、GND。SCLK 和 MOSI 接主板的 SPI 引脚；TFT_CS、D/C 和 RST 接任意能输出信号的引脚。Vcc 供电 3–5 V：板上有电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。Lite 是背光：把它接到一个在代码中设为高电平的主板引脚就会点亮，用 PWM 驱动可以调光（背光全亮时约 50 mA）。MISO 和 Card CS 只用于 microSD 卡，Vizio 用不到，请留空。",
+    todoFix: {
+      lite: "把 Lite 接到一个在代码中设为高电平的主板引脚来点亮背光，或接到 PWM 引脚来调光。",
+    },
+  },
+  "st7789-tft-240x240": {
+    description:
+      "Adafruit 的 1.54 英寸 240x240 广视角彩色液晶屏（ST7789），带 microSD 卡座，通过 SPI 连接，共十二个引脚：Vin、3Vo、GND、SCK、MISO、MOSI、TFTCS、RST、DC、SDCS、Lite、TE。SCK 和 MOSI 接主板的 SPI 引脚；TFTCS 和 DC 接任意能输出信号的引脚。Vin 供电 3.3–5 V：板上有 3.3 V 稳压器（3Vo）和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。RST 可以不接（板子上电时会自己复位），背光（Lite）默认点亮：把 Lite 拉低可关闭背光，用 PWM 驱动可以调光。MISO 和 SDCS 只用于 microSD 卡，TE 是撕裂效应输出。Vizio 都用不到，请留空。",
+  },
+  "gc9a01-tft-round": {
+    description:
+      "微雪的 1.28 英寸圆形彩色液晶模块（GC9A01，240x240 像素，直径 32.4 mm），通过 SPI 连接，PH2.0 接口上有八个引脚：VCC、GND、DIN、CLK、CS、DC、RST、BL。DIN（MOSI）和 CLK（SCK）接主板的 SPI 引脚；CS、DC 和 RST 接任意能输出信号的引脚。VCC 供电 3.3–5 V：板上有 3.3 V 稳压器和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。BL 是背光，悬空时背光是亮的：用 PWM 引脚驱动可以调光。这个模块没有 MISO，也没有触摸。",
+  },
+  "ili9341-tft-touch": {
+    description:
+      "Adafruit 的 2.8 英寸彩色液晶屏（ILI9341，240x320 像素），带电阻式触摸屏和 microSD 卡座，使用 20 针排针（JP2）上的 SPI 模式：GND、Vin、3Vo、CLK、MISO、MOSI、CS、D/C、RST、Lite、Y+、X+、Y-、X-、IM3–IM0、CCS、CD。CLK 和 MOSI 接主板的 SPI 引脚；CS 和 D/C 接任意能输出信号的引脚。Vin 供电 3–5 V：板上有 3.3 V 稳压器（3Vo）和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。RST 可以不接（板子会自己复位），背光（Lite）默认点亮：把它拉低可关闭背光，用 PWM 驱动可以调光。MISO、CCS 和 CD 用于 microSD 卡；IM0–IM3 固定了接口方式，不要去动。触摸引脚 Y+、X+、Y-、X- 是没有控制器的 4 线电阻屏：其中 Y+ 和 X- 接模拟输入，X+ 和 Y- 接数字引脚，照 Adafruit 的接线表。Vizio 的模拟器不模拟触摸。另一侧的 8 位排针不在这个元件里。",
+  },
+  "ssd1351-oled-128x128": {
+    description:
+      "Adafruit 的 1.5 英寸 128x128 16 位彩色 OLED（SSD1351），带 microSD 卡座，通过 SPI 连接，共十一个引脚：MOSI、SCK、DC、RESET、OLEDCS、SDCS、MISO、CD、3Vo、Vin、GND。SCK 和 MOSI 接主板的 SPI 引脚；OLEDCS、DC 和 RESET 接任意能输出信号的引脚。Vin 供电 3–5 V：板上有 3.3 V 稳压器（3Vo）、给屏幕升压的升压电路和电平转换器，所以 3.3 V 和 5 V 主板都能直接驱动它。OLED 没有背光；它的电流约 30 mA，点亮的像素越多电流越大。MISO、SDCS 和 CD 只用于 microSD 卡，Vizio 用不到，请留空。",
+  },
   a4988: {
     description:
       "Pololu 风格的 A4988 步进电机驱动板及其常见仿制品（16 针），适用于 8–35 V 的电机和 3–5.5 V 的逻辑电平。请在 VMOT 和 GND 之间并联一个至少 47 µF 的电容，并在连接电机之前用电位器设定电流限值：不加散热片时每相约 1 A。1A/1B 是一个线圈，2A/2B 是另一个线圈。驱动板通电时，切勿插拔电机。RST 是悬空的，所以要把它接到 SLP。3.3 V 主板请把 VDD 接 3.3 V：输入脚需要 0.7 × VDD 才能读为高电平。",
