@@ -5,6 +5,7 @@
 
 import {
   AmbientLight,
+  Box3,
   ArrowHelper,
   Line,
   LineBasicMaterial,
@@ -35,23 +36,32 @@ import {
   type Object3D,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { fitCamera, type Vec3 } from "./framing";
+import { MOVED_MS } from "./link";
 import type { GeomShape, SceneShape } from "./protocol";
 
 /** Where the camera starts and how big the floor's grid is: each robot has its own, since one is 0.3 m tall and one 2.5 m. */
-export type ViewSetup = { home: [number, number, number]; target: [number, number, number]; floor: number; far: number };
+export type ViewSetup = {
+  home: [number, number, number];
+  target: [number, number, number];
+  floor: number;
+  far: number;
+  /** An arm reaches out of the box it has at home: the frame is widened on every horizontal side by this share of the box's largest side (R193). Legged robots leave it out. */
+  reach?: number;
+};
 /** The SO-ARM100's: in front of the arm and to its right, looking at its middle. */
-export const SMALL_VIEW: ViewSetup = { home: [0.62, 0.42, 0.5], target: [0, 0.12, 0.1], floor: 1.2, far: 20 };
+export const SMALL_VIEW: ViewSetup = { home: [0.8, 0.42, 0.45], target: [0, 0.12, 0.1], floor: 1.2, far: 20, reach: 0.12 };
 /** The Comau's: far enough back to see a 2.5 m arm that reaches 1.85 m forward, from the side away from its crate's stand, so the stand is behind the arm and the crate's fall is in view. */
-export const LARGE_VIEW: ViewSetup = { home: [5.2, 3.3, -3.4], target: [0.7, 1.1, 0.3], floor: 8, far: 120 };
+export const LARGE_VIEW: ViewSetup = { home: [5.2, 3.3, -3.4], target: [0.7, 1.1, 0.3], floor: 8, far: 120, reach: 0.25 };
 /** The SO-101's: it reaches along +x from its base, so the camera looks at the middle of its reach. */
-export const SO101_VIEW: ViewSetup = { home: [0.6, 0.42, 0.7], target: [0.16, 0.1, 0], floor: 1.2, far: 20 };
+export const SO101_VIEW: ViewSetup = { home: [0.8, 0.42, 0.45], target: [0.16, 0.1, 0], floor: 1.2, far: 20, reach: 0.12 };
 /** The Go2's: a 70 cm long quadruped on a stand, seen from its front right. */
 export const GO2_VIEW: ViewSetup = { home: [1.25, 0.75, 1.05], target: [0, 0.32, 0], floor: 2.4, far: 40 };
 
 /** The SimReady robots' (R168): each from its front right, looking at the middle of its height at home. */
-export const FR3_VIEW: ViewSetup = { home: [1.55, 1.05, 1.35], target: [0.25, 0.45, 0], floor: 3, far: 40 };
-export const CRX_VIEW: ViewSetup = { home: [2.1, 1.35, 1.8], target: [0.15, 0.6, 0], floor: 4, far: 50 };
-export const S18_VIEW: ViewSetup = { home: [3.2, 2.1, 2.7], target: [0.2, 0.9, 0], floor: 6, far: 80 };
+export const FR3_VIEW: ViewSetup = { home: [1.55, 1.05, 1.35], target: [0.25, 0.45, 0], floor: 3, far: 40, reach: 0.25 };
+export const CRX_VIEW: ViewSetup = { home: [2.1, 1.35, 1.8], target: [0.15, 0.6, 0], floor: 4, far: 50, reach: 0.25 };
+export const S18_VIEW: ViewSetup = { home: [3.2, 2.1, 2.7], target: [0.2, 0.9, 0], floor: 6, far: 80, reach: 0.25 };
 /** The Asimov 1's: a 1.2 m humanoid held with its feet just off the floor, seen from its front right. */
 export const ASIMOV_VIEW: ViewSetup = { home: [1.9, 1.1, 1.6], target: [0, 0.65, 0], floor: 3.5, far: 50 };
 
@@ -78,6 +88,8 @@ export type ViewOptions = { wireframe: boolean; axes: boolean; contacts: boolean
 /** A link picked under the pointer: its body, the point in the body's frame, and in the world's (MuJoCo's frames, metres). */
 export type Pick = { body: number; local: [number, number, number]; world: [number, number, number] };
 const MARK = "#7c5cff";
+/** The scene's objects stay in frame only if the camera need stand no more than this much farther back for them (R193). */
+const FIT_WITH_OBJECTS = 1.2;
 
 export class Stage {
   private renderer: WebGLRenderer;
@@ -103,6 +115,19 @@ export class Stage {
   private follow: number | null = null;
   private followAt = new Vector3();
   private caster = new Raycaster();
+  /** Each body's own materials, for marking a link (R193). */
+  private bodyMaterials = new Map<number, MeshStandardMaterial[]>();
+  /** The links that just got a new target (body -> when, ms), and the one a row or a part points at. */
+  private flashes = new Map<number, number>();
+  private pointed: number | null = null;
+  private marked = new Set<number>();
+  /** The robot's box once posed, and whether the maker has moved the camera since it was fitted. */
+  private bounds: { min: Vec3; max: Vec3 } | null = null;
+  /** The same box for the robot alone, when the scene says which bodies it is (not the objects and stands beside it). */
+  private robotBounds: { min: Vec3; max: Vec3 } | null = null;
+  private robotBodies: Set<number> | null = null;
+  private needsFit = false;
+  private userMoved = false;
 
   constructor(private holder: HTMLElement, private view: ViewSetup = SMALL_VIEW) {
     this.renderer = new WebGLRenderer({ antialias: true });
@@ -116,6 +141,7 @@ export class Stage {
     // In proportion to the robot: 0.15 m to 3 m for the small arm's 1.2 m floor.
     this.controls.minDistance = this.view.floor / 8;
     this.controls.maxDistance = this.view.floor * 2.5;
+    this.controls.addEventListener("start", () => (this.userMoved = true));
     this.root.rotation.x = -Math.PI / 2;
     this.scene.add(this.root);
     this.scene.add(new HemisphereLight(0xffffff, 0x8899aa, 1.6));
@@ -135,6 +161,8 @@ export class Stage {
     this.renderer.domElement.style.height = "100%";
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    // A drawing that changes size keeps the robot in frame, unless the maker has chosen their own view.
+    if (this.bounds && !this.userMoved) this.fit();
   }
 
   setColors(c: Colors) {
@@ -233,6 +261,7 @@ export class Stage {
 
   /** Before each drawing: the pull line's ends and the followed body. */
   private update() {
+    if (this.flashes.size || this.pointed !== null || this.marked.size) this.paintMarks();
     if (this.pulled && this.pullLine) {
       const from = this.root.worldToLocal(this.bodies[this.pulled.body].localToWorld(this.pulled.local.clone()));
       const pos = this.pullLine.geometry.getAttribute("position");
@@ -281,7 +310,13 @@ export class Stage {
     });
     for (const geom of shape.geoms) {
       const made = this.mesh(geom, geometries);
-      if (made) this.bodies[geom.body]?.add(made);
+      if (!made) continue;
+      this.bodies[geom.body]?.add(made);
+      if (geom.kind !== "plane") {
+        const list = this.bodyMaterials.get(geom.body) ?? [];
+        list.push((made as Mesh).material as MeshStandardMaterial);
+        this.bodyMaterials.set(geom.body, list);
+      }
     }
     // Each joint's axis as an arrow on its body, as long as a twentieth of the floor.
     const length = this.view.floor / 20;
@@ -296,6 +331,19 @@ export class Stage {
       arrow.visible = false;
       this.bodies[a.body].add(arrow);
       this.arrows.push(arrow);
+    }
+    this.needsFit = true;
+    this.bounds = null;
+    this.robotBounds = null;
+    // The robot is the tree under the world's child that holds its joints; the rest of the scene is objects and stands.
+    this.robotBodies = null;
+    if (shape.parents && shape.jointBodies.length) {
+      const top = (b: number) => {
+        while (shape.parents![b] > 0) b = shape.parents![b];
+        return b;
+      };
+      const tops = new Set(shape.jointBodies.map(top));
+      this.robotBodies = new Set(Array.from({ length: shape.bodies }, (_, b) => b).filter((b) => b > 0 && tops.has(top(b))));
     }
     if (this.colors) this.setColors(this.colors);
     if (!this.grid && this.colors) this.setGrid(this.colors.grid);
@@ -352,9 +400,103 @@ export class Stage {
       b.position.set(xpos[i * 3], xpos[i * 3 + 1], xpos[i * 3 + 2]);
       b.quaternion.set(xquat[i * 4 + 1], xquat[i * 4 + 2], xquat[i * 4 + 3], xquat[i * 4]);
     });
+    // The first posed frame is the robot at home: measure it and frame it.
+    if (this.needsFit) {
+      this.needsFit = false;
+      this.measure();
+      this.fit();
+    }
+  }
+
+  /** The boxes round everything drawn (not the floor, the axes or the marks), and round the robot's own bodies, in three's world. */
+  private measure() {
+    this.scene.updateMatrixWorld(true);
+    const all = new Box3();
+    const robot = new Box3();
+    for (const [body, materials] of this.bodyMaterials) {
+      const group = this.bodies[body];
+      if (!group || materials.length === 0) continue;
+      for (const child of group.children) {
+        const mesh = child as Mesh;
+        if (!mesh.isMesh || this.dots.includes(mesh) || !this.solids.includes(mesh.material as MeshStandardMaterial)) continue;
+        all.expandByObject(mesh);
+        if (this.robotBodies?.has(body)) robot.expandByObject(mesh);
+      }
+    }
+    const of = (b: Box3) => (b.isEmpty() ? null : { min: b.min.toArray() as Vec3, max: b.max.toArray() as Vec3 });
+    this.bounds = of(all);
+    this.robotBounds = of(robot);
+  }
+
+  /** Puts the camera where the whole robot fits, from the side the view setup prefers. */
+  private fit() {
+    if (!this.bounds) return;
+    const dir: Vec3 = [this.view.home[0] - this.view.target[0], this.view.home[1] - this.view.target[1], this.view.home[2] - this.view.target[2]];
+    const padded = ({ min, max }: { min: Vec3; max: Vec3 }) => {
+      const pad = (this.view.reach ?? 0) * Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+      return { min: [min[0] - pad, min[1], min[2] - pad] as Vec3, max: [max[0] + pad, max[1], max[2] + pad] as Vec3 };
+    };
+    const camera = (b: { min: Vec3; max: Vec3 }) => {
+      const { min, max } = padded(b);
+      return fitCamera(min, max, dir, this.camera.fov, this.camera.aspect);
+    };
+    // The robot fills the view. An object beside it (the arm's cube) is kept in frame only if that costs the robot little.
+    let f = camera(this.robotBounds ?? this.bounds);
+    if (this.robotBounds) {
+      const withAll = camera(this.bounds);
+      if (withAll.distance <= f.distance * FIT_WITH_OBJECTS) f = withAll;
+    }
+    this.camera.position.set(...f.position);
+    this.controls.target.set(...f.target);
+    this.controls.minDistance = Math.min(this.view.floor / 8, f.distance / 6);
+    this.controls.maxDistance = Math.max(this.view.floor * 2.5, f.distance * 3);
+    this.camera.near = Math.max(0.005, f.distance / 500);
+    this.camera.far = Math.max(this.view.far, f.distance * 6);
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+  }
+
+  /** Marks links that just got a new target: they glow for MOVED_MS and fade. */
+  flash(bodies: readonly number[]) {
+    const now = performance.now();
+    for (const b of bodies) if (this.bodies[b]) this.flashes.set(b, now);
+  }
+
+  /** The link a joint row, or its servo part in the diagram, points at; null for none. */
+  point(body: number | null) {
+    this.pointed = body !== null && this.bodies[body] ? body : null;
+  }
+
+  /** Tints each marked link by how recently it moved, and the pointed one steadily; clears the rest. */
+  private paintMarks() {
+    const now = performance.now();
+    const next = new Set<number>();
+    const level = (b: number) => {
+      const at = this.flashes.get(b);
+      let v = 0;
+      if (at !== undefined) {
+        const t = (now - at) / MOVED_MS;
+        if (t >= 1) this.flashes.delete(b);
+        else v = 0.55 * (1 - t);
+      }
+      return b === this.pointed ? Math.max(v, 0.45) : v;
+    };
+    for (const b of [...this.flashes.keys(), ...(this.pointed !== null ? [this.pointed] : [])]) {
+      const v = level(b);
+      if (v > 0) next.add(b);
+      for (const m of this.bodyMaterials.get(b) ?? []) {
+        m.emissive.copy(this.markMaterial.color);
+        m.emissiveIntensity = v;
+      }
+    }
+    for (const b of this.marked)
+      if (!next.has(b)) for (const m of this.bodyMaterials.get(b) ?? []) m.emissiveIntensity = 0;
+    this.marked = next;
   }
 
   resetView() {
+    this.userMoved = false;
+    if (this.bounds) return this.fit();
     this.camera.position.set(...this.view.home);
     this.controls.target.set(...this.view.target);
     this.camera.far = this.view.far;
@@ -364,6 +506,7 @@ export class Stage {
 
   /** Keyboard orbit: turn around the target by `dAzimuth`/`dPolar` radians, and scale the distance by `zoom`. */
   orbit(dAzimuth: number, dPolar: number, zoom = 1) {
+    this.userMoved = true;
     const offset = this.camera.position.clone().sub(this.controls.target);
     const s = new Spherical().setFromVector3(offset);
     s.theta += dAzimuth;

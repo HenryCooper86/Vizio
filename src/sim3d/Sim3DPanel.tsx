@@ -13,6 +13,7 @@ import type { Lang } from "../i18n/lang";
 import { BENCH } from "../i18n/bench";
 import { SIM3D, type Sim3dMessages } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
+import { jointOfPart, jointParts } from "./link";
 import { ARM_JOINTS, ROBOT_IDS, ROBOTS, armIn, defaultRobotFor, isRobotId, jointTargets, type RobotId } from "./arm";
 import { moveHelp } from "./commands";
 import "./sim3d.css";
@@ -111,9 +112,13 @@ type Props = {
   live: boolean;
   /** Opens the example that has a whole arm (R160); left out where a design can't be opened. */
   onOpenArm?(example: RobotExample): void;
+  /** The part selected in the diagram: when it is a servo that drives a joint, that joint is marked here. */
+  selectedPart?: string | null;
+  /** Says which parts the view is pointing at (a joint that just moved, or one a row is over), so the diagram can mark them. */
+  onMarkParts?(parts: string[]): void;
 };
 
-export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm }: Props) {
+export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm, selectedPart, onMarkParts }: Props) {
   const m = SIM3D[lang];
   // This design's choice, else its default; a choice made this visit is kept here too, for when storage is off.
   const [picked, setPicked] = useState<Record<string, RobotId>>(storedChoices);
@@ -124,6 +129,8 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
     setPicked((all) => ({ ...all, [design.id]: id }));
     storeChoice(design.id, id);
   };
+  const partsOfJoints = useMemo(() => (arm.kind === "arm" ? jointParts(ROBOTS[robot].joints, arm.parts) : []), [arm, robot]);
+  const selectedJoint = arm.kind === "arm" ? jointOfPart(ROBOTS[robot].joints, arm.parts, selectedPart) : -1;
   const comau = robot === "comau-n220";
   const targets = useMemo(() => jointTargets(design, visuals, ROBOTS[robot]), [design, visuals, robot]);
   const help = useMemo(() => moveHelp(design), [design]);
@@ -185,7 +192,7 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
         </div>
       ) : (
         <Suspense fallback={<p className="sim3d-status" role="status">{m.loading}</p>}>
-          <ArmView robot={robot} targets={targets} live={live} active={active} lang={lang}>
+          <ArmView robot={robot} targets={targets} live={live} active={active} lang={lang} jointParts={partsOfJoints} selectedJoint={selectedJoint} onMarkParts={onMarkParts}>
             <div className="sim3d-pick">
               <label htmlFor={pickId}>{m.robot}</label>
               <select id={pickId} data-sim3d-robot="" value={robot} onChange={(e) => isRobotId(e.target.value) && pick(e.target.value)}>

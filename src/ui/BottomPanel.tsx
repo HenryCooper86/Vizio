@@ -1,6 +1,7 @@
 // The pin table, parts list, power budget and (with a board placed) the console and the 3D view, as
 // tabs at every width. The height is resizable by drag or keyboard, the tab and collapsed state are remembered.
 
+import { warmSim3d } from "../sim3d/warm";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
@@ -23,6 +24,8 @@ const DEFAULT = 220;
 const TAB_KEY = "vizio-maker-v1:panel";
 /** The least height the 3D tab opens at; a shorter panel is raised to it. */
 const SIM3D_MIN = 380;
+/** With no height of the maker's own, the 3D tab opens at this share of the window (R193): a robot wants room to be seen. */
+const SIM3D_SHARE = 0.55;
 /** "0" once the maker turns the console beside the 3D view off; a convenience kept on this device. */
 const BESIDE_KEY = "vizio-maker-v1:panel-beside";
 /** From this window width the console fits beside the 3D view; below it the two stay separate tabs. */
@@ -178,8 +181,25 @@ export function BottomPanel(p: Props) {
     on3dActive.current?.(sim3dActive);
   }, [sim3dActive]);
   // The 3D view needs enough height to show an arm (R160), however its tab came to show.
+  // With no height the maker set (nothing stored), it opens taller and gives the height back when the tab is left;
+  // the raise is not stored, so only a drag, a key or Larger view makes the height theirs.
+  const autoRaised = useRef(false);
   useEffect(() => {
-    if (sim3dActive && clamp(wanted, section.current) < SIM3D_MIN) resize(SIM3D_MIN);
+    const own = (() => {
+      try {
+        return localStorage.getItem(KEY) !== null;
+      } catch {
+        return true;
+      }
+    })();
+    if (sim3dActive && !own && window.innerWidth > 640) {
+      autoRaised.current = true;
+      setHeight(clamp(Math.max(SIM3D_MIN, window.innerHeight * SIM3D_SHARE), section.current));
+    } else if (sim3dActive && clamp(wanted, section.current) < SIM3D_MIN) resize(SIM3D_MIN);
+    else if (!sim3dActive && autoRaised.current) {
+      autoRaised.current = false;
+      if (!own) setHeight(clamp(DEFAULT, section.current));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim3dActive]);
   const lastRequest = useRef(p.consoleRequest ?? 0);
@@ -336,7 +356,11 @@ export function BottomPanel(p: Props) {
               aria-selected={tab === t.id}
               aria-controls={tab === t.id || t.id === "console" || t.id === "sim3d" ? `${id}-panel-${t.id}` : undefined}
               tabIndex={(focusTab ?? tab) === t.id ? 0 : -1}
-              onFocus={() => setFocusTab(t.id)}
+              onFocus={() => {
+                setFocusTab(t.id);
+                if (t.id === "sim3d") warmSim3d();
+              }}
+              onPointerEnter={t.id === "sim3d" ? warmSim3d : undefined}
               onBlur={() => setFocusTab(null)}
               onClick={() => select(t.id)}
             >

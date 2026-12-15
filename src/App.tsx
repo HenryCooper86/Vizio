@@ -574,7 +574,13 @@ export default function App({
   const hasBoard = useMemo(() => d.design.parts.some((p) => boardLanguage(p.type) !== null), [d.design]);
   // `wires` holds wire and cable ids alike, as warnings do.
   const [buildConnection, setBuildConnection] = useState<string | null>(null);
-  const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
+  const [warningHighlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
+  // The servos the 3D view's Robot is pointing at (a joint that just moved, a row under the pointer, R193) light up like a warning's parts.
+  const [sim3dParts, setSim3dParts] = useState<string[]>([]);
+  const highlight = useMemo(
+    () => (sim3dParts.length ? { parts: [...(warningHighlight?.parts ?? []), ...sim3dParts], wires: warningHighlight?.wires ?? [] } : warningHighlight),
+    [warningHighlight, sim3dParts],
+  );
   const center = useRef({ x: 400, y: 300 });
   // The zoom level and what changed it: the top bar says it, but not the fit
   // a design opens with, and wheel steps once they settle (A65).
@@ -1131,7 +1137,7 @@ export default function App({
             sim3d={
               sim3dLoaded && (
                 <Suspense fallback={null}>
-                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} onOpenArm={openArmExample} />
+                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} onOpenArm={openArmExample} selectedPart={d.selection?.kind === "part" ? d.selection.id : null} onMarkParts={setSim3dParts} />
                 </Suspense>
               )
             }

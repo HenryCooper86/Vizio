@@ -52,6 +52,8 @@ export type SceneShape = {
   jointBodies: number[];
   /** Whether a pull can move each body (R167): false for one welded to the world (an arm's base, a held humanoid's torso, a stand). */
   movable: boolean[];
+  /** Each body's parent body (0 is the world), so the view can tell the robot from the objects and stands in its scene (R193). */
+  parents?: number[];
 };
 
 export type JointAxis = { body: number; pos: [number, number, number]; axis: [number, number, number] };
