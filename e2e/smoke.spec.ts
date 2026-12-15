@@ -251,7 +251,7 @@ test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button,
   await expect(log).toContainText(">>> Pin(16, Pin.IN, Pin.PULL_UP).value()");
   await expect(lastOut()).toHaveText("0");
 
-  await page.getByRole("button", { name: "Program" }).click();
+  await page.getByRole("button", { name: "Program", exact: true }).click();
   const editor = panel.getByRole("textbox", { name: "Program" });
   await expect(editor).toContainText("from machine import Pin");
   await editor.fill("import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.1)\n");
