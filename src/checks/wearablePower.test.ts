@@ -56,6 +56,22 @@ describe("1S LiPo cell", () => {
 });
 
 describe("TP4056 charger module", () => {
+  it("joins its input's ground to the protected OUT−, never to the cell's B−, which the protection switches (R202)", () => {
+    const tp = getPart("tp4056-module")!;
+    expect(tp.ties).toEqual([["in_minus", "out_minus"]]);
+    expect(tp.ties!.flat()).not.toContain("b_minus");
+  });
+
+  it("works on its cell alone: IN+ and IN− are only for charging and are not required (R202)", () => {
+    const b = builder();
+    const cell = b.add("lipo-1s");
+    const tp = b.add("tp4056-module");
+    b.wire([cell, "plus"], [tp, "b_plus"]);
+    b.wire([cell, "minus"], [tp, "b_minus"]);
+    tracker(b, [tp, "out_plus"], [tp, "out_minus"]);
+    expect(ids(b.design)).toEqual([]);
+  });
+
   function charger(input: "ok" | "over") {
     const b = builder();
     const cell = b.add("lipo-1s");
@@ -147,5 +163,19 @@ describe("MT3608 boost converter", () => {
   it("a 6 V input to a 5 V output is over what a boost converter can take", () => {
     const { b } = boost(5, 8, "aa-pack-4");
     expect(runChecks(b.design).some((w) => w.rule === "power-wrong-place" || w.rule === "voltage-mismatch")).toBe(true);
+  });
+});
+
+describe("BNO085 reset (R202)", () => {
+  it("takes a 5 V board's pin on RST, which the board's 74AHC4050 shifts, with no warning", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const imu = b.add("bno085");
+    b.wire([uno, "5v"], [imu, "vin"]);
+    b.wire([uno, "gnd1"], [imu, "gnd"]);
+    b.wire([uno, "a4"], [imu, "sda"]);
+    b.wire([uno, "a5"], [imu, "scl"]);
+    b.wire([uno, "d4"], [imu, "rst"]);
+    expect(ids(b.design)).toEqual([]);
   });
 });

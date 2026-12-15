@@ -7589,8 +7589,7 @@
           "kind": "output",
           "label": "INT",
           "logic": {
-            "estimate": true,
-            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+            "source": "https://github.com/adafruit/Adafruit-BNO08x-PCB",
             "value": 3.3
           },
           "side": "right"
@@ -7601,12 +7600,11 @@
           "kind": "input",
           "label": "RST",
           "logic": {
-            "estimate": true,
-            "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
-            "value": 3.3
+            "followsPin": "vin"
           },
+          "pullUp": true,
           "side": "right",
-          "tolerant5V": false
+          "tolerant5V": true
         }
       ]
     },
@@ -45115,7 +45113,7 @@
     "ties": [
       [
         "in_minus",
-        "b_minus"
+        "out_minus"
       ]
     ]
   },

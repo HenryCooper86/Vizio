@@ -42,7 +42,7 @@ export const lipo1s: PartDef = {
   name: "1S LiPo battery 3.7 V",
   category: "Power",
   description:
-    "A single lithium-polymer cell with a JST-PH lead and a protection circuit, such as Adafruit's 1200 mAh cell: 3.7 V nominal, 4.2 V fully charged, cut out at 3.0 V. It is the usual battery for a small wearable or a Pico; charge it with a 1S charger such as the TP4056 module, never with a 2S or 3S balance charger. The lead is rated for 2 A.",
+    "A single lithium-polymer cell with a JST-PH lead and a protection circuit, such as Adafruit's 1200 mAh cell: 3.7 V nominal, 4.2 V fully charged, cut out at 3.0 V. It is the usual battery for a small wearable or a Pico; charge it with a 1S charger at no more than its maker's rate (500 mA for Adafruit's 1200 mAh cell), never with a 2S or 3S balance charger. A TP4056 module charges at 1 A unless its RPROG resistor is changed to 2.4 kΩ, which sets 500 mA. The lead is rated for 2 A.",
   keywords: ["lipo", "li-po", "1s", "3.7v", "lithium", "li-ion", "battery", "jst-ph", "single cell", "wearable"],
   priceUsd: 9.95,
   priceCny: estimatedCny(9.95, "3.7V 锂电池 聚合物 1200mAh JST"),

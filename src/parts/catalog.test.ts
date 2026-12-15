@@ -4058,7 +4058,6 @@ describe("pinned figures", () => {
       "bno085 [] 3vo.volts": "3.3",
       "bno085 [] 3vo.maxCurrentMa": "100",
       "bno085 [] int.logic": "3.3",
-      "bno085 [] rst.logic": "3.3",
       "neopixel-ring-16 [] 5v.minInVolts": "4",
       "neopixel-ring-16 [] 5v.maxInVolts": "7",
       "neopixel-ring-16 [] 5v.drawMa": "960",

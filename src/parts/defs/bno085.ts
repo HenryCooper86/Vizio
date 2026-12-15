@@ -11,6 +11,11 @@ const SHOP = "https://www.adafruit.com/product/4754";
 const DS = "https://www.ceva-ip.com/wp-content/uploads/BNO080_085-Datasheet.pdf";
 // Hillcrest's SH-2 Reference Manual v1.2 (1000-3625): the reports.
 const SH2 = "https://cdn.sparkfun.com/assets/4/d/9/3/8/SH-2-Reference-Manual-v1.2.pdf";
+// Adafruit's board files (Adafruit_BNO08x.brd and its schematic): the header's
+// twelve pins (JP1: VIN, 3Vo, GND, SCL, SDA, INT; JP2: BT, P0, P1, RST, DI,
+// CS), RST through the 74AHC4050 level shifter with a 10 kΩ pull-up to VIN,
+// and INT straight from the chip's H_INTN.
+const BOARD = "https://github.com/adafruit/Adafruit-BNO08x-PCB";
 
 // "An on-board regulator accepts 3-5 VDC and steps it down for the 3 V sensor
 // chip" (Adafruit).
@@ -53,12 +58,12 @@ export const bno085: PartDef = {
   name: "BNO085 orientation sensor",
   category: "Sensors",
   description:
-    "Adafruit's BNO085 9-DOF breakout: an accelerometer, gyroscope and magnetometer with the chip's own sensor fusion, which reports where the board points as a quaternion (yaw, pitch and roll come from it), the sensor for head tracking. I²C at 0x4A (0x4B with DI high), on 3 V to 5 V; SCL and SDA are level-shifted with 10 kΩ pull-ups. The P0 and P1 solder jumpers pick the interface and both ship open, which is I²C; leave them. INT (active low, data ready) and RST (active low) are optional. The chip speaks SHTP, not registers, so it needs a library or the helper the Console gives.",
+    "Adafruit's BNO085 9-DOF breakout: an accelerometer, gyroscope and magnetometer with the chip's own sensor fusion, which reports where the board points as a quaternion (yaw, pitch and roll come from it), the sensor for head tracking. I²C at 0x4A (0x4B with DI high), on 3 V to 5 V; SCL and SDA are level-shifted with 10 kΩ pull-ups. The P0 and P1 pins (and their solder jumpers) pick the interface and are pulled low, which is I²C; leave them. The header's BT, P0, P1 and CS pins are for the other interfaces and are left out here, unwired. INT (active low, data ready) and RST (active low) are optional. The chip speaks SHTP, not registers, so it needs a library or the helper the Console gives.",
   keywords: ["bno085", "bno080", "bno08x", "imu", "orientation", "quaternion", "head tracking", "headtracker", "9-dof", "9dof", "fusion", "gyro", "i2c", "hud", "helmet", "ceva"],
   priceUsd: 29.5,
   priceCny: estimatedCny(29.5, "BNO085 九轴姿态传感器 模块"),
   buy: searchBuy("BNO085 九轴姿态传感器 模块"),
-  sources: [ADA, DS, SH2, SHOP],
+  sources: [BOARD, ADA, DS, SH2, SHOP],
   // The guide's order: VIN, 3Vo, GND, SCL, SDA, DI, then INT and RST (the guide
   // gives no header layout, so the order here is the page's).
   pins: [
@@ -107,27 +112,29 @@ export const bno085: PartDef = {
       logic: { followsPin: "vin" },
       tolerant5V: true,
     },
-    // "INT: interrupt/data-ready, active low" (Adafruit). The chip's own
-    // H_INTN output runs at its 3 V I/O supply: the guide gives no level for
-    // the pin, so 3.3 V (the 3Vo regulator's output) is an estimate.
+    // "INT: interrupt/data-ready, active low" (Adafruit). The board file runs
+    // it straight from the chip's H_INTN, whose I/O supply is the 3.3 V
+    // regulator's output.
     {
       id: "int",
       label: "INT",
       kind: "output",
       group: "header",
       side: "right",
-      logic: { value: 3.3, source: ADA, estimate: true },
+      logic: { value: 3.3, source: BOARD },
     },
-    // "RST: reset, active low. Pull to GND to reset" (Adafruit). Optional; no
-    // document gives a level, and the chip's inputs are 3 V parts, so no 5 V.
+    // "RST: reset, active low. Pull to GND to reset" (Adafruit). Optional. In
+    // the board file it goes through the 74AHC4050 (U3) and has a 10 kΩ
+    // pull-up to VIN, so it works at VIN's level as SCL and SDA do (R202).
     {
       id: "rst",
       label: "RST",
       kind: "input",
       group: "header",
       side: "right",
-      logic: { value: 3.3, source: ADA, estimate: true },
-      tolerant5V: false,
+      logic: { followsPin: "vin" },
+      tolerant5V: true,
+      pullUp: true,
     },
   ],
 };
