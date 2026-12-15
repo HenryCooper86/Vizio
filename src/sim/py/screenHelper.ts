@@ -32,7 +32,10 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
     return p ? [{ id, p }] : [];
   });
   const rst = ctl.some((c) => c.id === "rst");
-  const chip = SCREEN_SPECS[type].chip;
+  const spec = SCREEN_SPECS[type];
+  const chip = spec.chip;
+  // A wired backlight pin is driven high before anything else, so the screen lights once it is started.
+  const bl = spec.backlight ? pin(spec.backlight.pin) : null;
   Object.assign(natives, screenNatives(board, sd, type));
   imports.add("import binascii").add("import time");
   const head: string[] = [];
@@ -45,19 +48,21 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
       `# ${chip} colour screen on SPI0, SCK and MOSI on its default pins; colours are RGB565`,
       `screen_spi = SPI(0, baudrate=${SCREEN_SPI_HZ}, sck=Pin(${sck.name}), mosi=Pin(${mosi.name}))`,
       ...ctl.map((c) => `screen_${c.id} = Pin(${c.p.name}, Pin.OUT, value=${rest(c.id)})`),
+      ...(bl ? [`screen_light = Pin(${bl.name}, Pin.OUT, value=1)`] : []),
     );
     set = (p, l) => `screen_${p}.value(${l})`;
     write = (d) => `screen_spi.write(${d})`;
   } else if (flavour.kind === "gpiozero") {
     imports.add("import spidev");
     const objs = new Map(ctl.map((c) => [c.id, flavour.own(c.p.boardPin)]));
-    if ([...objs.values()].some((o) => !o)) imports.add("from gpiozero import OutputDevice");
+    if ([...objs.values()].some((o) => !o) || (bl && !flavour.own(bl.boardPin))) imports.add("from gpiozero import OutputDevice");
     head.push(
       `# ${chip} colour screen on SPI0 (/dev/spidev0.0: turn SPI on in raspi-config); colours are RGB565`,
       "screen_spi = spidev.SpiDev()",
       "screen_spi.open(0, 0)",
       `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
       ...ctl.filter((c) => !objs.get(c.id)).map((c) => `screen_${c.id} = OutputDevice(${c.p.name}, initial_value=${rest(c.id) ? "True" : "False"})`),
+      ...(bl ? [flavour.own(bl.boardPin) ? `${flavour.own(bl.boardPin)}.on()` : `screen_light = OutputDevice(${bl.name}, initial_value=True)`] : []),
     );
     const objOf = (p: string) => objs.get(p as "cs") ?? `screen_${p}`;
     set = (p, l) => `${objOf(p)}.value = ${l}`;
@@ -72,6 +77,7 @@ export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue
       "screen_spi.open(SCREEN_SPI_BUS, 0)",
       `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
       ...ctl.filter((c) => !ready(c.p.boardPin)).map((c) => `GPIO.setup(${c.p.name}, GPIO.OUT, initial=${rest(c.id) ? "GPIO.HIGH" : "GPIO.LOW"})`),
+      ...(bl ? [ready(bl.boardPin) ? `GPIO.output(${bl.name}, GPIO.HIGH)` : `GPIO.setup(${bl.name}, GPIO.OUT, initial=GPIO.HIGH)`] : []),
     );
     const nameOf = (p: string) => ctl.find((c) => c.id === p)!.p.name;
     set = (p, l) => `GPIO.output(${nameOf(p)}, ${l})`;

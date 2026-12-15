@@ -33,6 +33,9 @@ import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { SerialMonitorMessages } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
 import { spareSerialPorts } from "../parts/serialPorts";
+import { SCREEN_COLOURS, SCREEN_SPECS, type ScreenType } from "./devices/screenMath";
+import { screenCpp, spiBeginCpp } from "./devices/screenCode";
+import { SCREEN_NOTES } from "../i18n/screens";
 
 /** A board pin a device uses: the board's pin id, the sketch's constant, the pin's mode. */
 export type ConsolePin = { boardPin: string; constName: string; mode: SetupPin["mode"] };
@@ -65,6 +68,8 @@ export type ConsoleDevice = (
   | { kind: "oled"; name: string }
   | { kind: "lcd"; name: string }
   | { kind: "matrix"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
+  // A colour screen on the board's SPI port (R198): CS, DC and RST, and the backlight pin where it has one, are plain outputs.
+  | { kind: "screen"; name: string; type: ScreenType; sck: ConsolePin; mosi: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin | null; backlight: ConsolePin | null }
   | { kind: "led"; name: string; pin: ConsolePin }
   | { kind: "buzzer"; name: string; pin: ConsolePin }
   | { kind: "pixels"; name: string; pin: ConsolePin; count: number }
@@ -243,6 +248,27 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: "matrix", name: next("matrix", true), din: take(id, "din")!, cs: take(id, "cs")!, clk: take(id, "clk")! });
         break;
       }
+      case "st7735r-tft-128x160":
+      case "st7789-tft-240x240":
+      case "gc9a01-tft-round":
+      case "ili9341-tft-touch":
+      case "ssd1351-oled-128x128": {
+        if (!has(id, "sck") || !has(id, "mosi") || !has(id, "cs") || !has(id, "dc")) break;
+        const backlight = SCREEN_SPECS[part.type].backlight;
+        take(id, "miso");
+        devices.push({
+          kind: "screen",
+          name: next("screen", true),
+          type: part.type,
+          sck: take(id, "sck")!,
+          mosi: take(id, "mosi")!,
+          cs: take(id, "cs")!,
+          dc: take(id, "dc")!,
+          rst: take(id, "rst"),
+          backlight: backlight ? take(id, backlight.pin) : null,
+        });
+        break;
+      }
       case "bme280": {
         if (!has(id, "sdi") || !has(id, "sck")) break;
         take(id, "sdi");
@@ -396,6 +422,7 @@ export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): s
   if (devices.some((d) => d.kind === "buzzer")) extra.push(t.helpBuzzer);
   if (devices.some((d) => d.kind === "pixels")) extra.push(t.helpPixels);
   if (devices.some((d) => d.kind === "clockSet")) extra.push(t.helpClock);
+  if (devices.some((d) => d.kind === "screen")) extra.push(t.helpScreen);
   return [...base.slice(0, -1), ...extra, base[base.length - 1]];
 }
 
@@ -425,8 +452,28 @@ function say(fn: (...slots: string[]) => string, ...exprs: string[]): string {
   return `Serial.println(${pieces[0].startsWith("String(") ? "" : "String() + "}${pieces.join(" + ")});`;
 }
 
-/** The NeoPixel strip's number parser: its first line, also how the sketch knows it wrote it once. */
+/** The number parser the NeoPixel strip and the colour screen share: its first line, also how the sketch knows it wrote it once. */
 const PARSE_NUMBERS = "int parseNumbers(const String& arg, long* out, int max) {";
+const parseNumbersFunc = (comment: string): string[] => [
+  `// ${oneLine(comment)}`,
+  PARSE_NUMBERS,
+  "  int count = 0;",
+  "  String rest = arg;",
+  "  rest.trim();",
+  "  while (rest.length() > 0) {",
+  "    int gap = rest.indexOf(' ');",
+  "    String word = gap < 0 ? rest : rest.substring(0, gap);",
+  "    if (!isNumber(word) || count >= max) return -1;",
+  "    out[count++] = word.toInt();",
+  "    rest = gap < 0 ? \"\" : rest.substring(gap + 1);",
+  "    rest.trim();",
+  "  }",
+  "  return count;",
+  "}",
+  "",
+];
+/** The colour screens' colour reader: its first line, also how the sketch knows it wrote it once. */
+const SCREEN_COLOUR_FUNC = "long screenColour(String w) {";
 
 /** The guard that makes the NeoPixel code compile with or without the library. */
 const NEO_HAS = "#if __has_include(<Adafruit_NeoPixel.h>)";
@@ -1256,25 +1303,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         ensureMode(d.pin, "OUTPUT");
         globals.push(`// ${oneLine(c.pixels)}`, `Adafruit_NeoPixel ${n}(${d.count}, ${d.pin.constName}, NEO_GRB + NEO_KHZ800);`);
         setup.push(`${n}.begin();`, `${n}.show();`);
-        if (!funcs.includes(PARSE_NUMBERS))
-          funcs.push(
-            `// ${oneLine(c.parseNumbers)}`,
-            PARSE_NUMBERS,
-            "  int count = 0;",
-            "  String rest = arg;",
-            "  rest.trim();",
-            "  while (rest.length() > 0) {",
-            "    int gap = rest.indexOf(' ');",
-            "    String word = gap < 0 ? rest : rest.substring(0, gap);",
-            "    if (!isNumber(word) || count >= max) return -1;",
-            "    out[count++] = word.toInt();",
-            "    rest = gap < 0 ? \"\" : rest.substring(gap + 1);",
-            "    rest.trim();",
-            "  }",
-            "  return count;",
-            "}",
-            "",
-          );
+        if (!funcs.includes(PARSE_NUMBERS)) funcs.push(...parseNumbersFunc(c.parseNumbers));
         const last = d.count - 1;
         setCases.push(
           `if (name == ${q}) {`,
@@ -1326,6 +1355,71 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `    if ((int)arg.length() <= row * ${LCD_COLUMNS}) break;`,
           `    ${n}_byte(row == 0 ? 0x80 : 0xC0, 0);`,
           `    for (int i = row * ${LCD_COLUMNS}; i < (row + 1) * ${LCD_COLUMNS} && i < (int)arg.length(); i++) ${n}_byte(arg.charAt(i), 1);`,
+          `  }`,
+          `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "screen": {
+        addInclude("<SPI.h>");
+        ensureMode(d.cs, "OUTPUT");
+        ensureMode(d.dc, "OUTPUT");
+        if (d.rst) ensureMode(d.rst, "OUTPUT");
+        if (d.backlight) ensureMode(d.backlight, "OUTPUT");
+        const { width, height } = SCREEN_SPECS[d.type];
+        funcs.push(...screenCpp(d.type, n, { cs: d.cs.constName, dc: d.dc.constName, rst: d.rst?.constName ?? null }, SCREEN_NOTES[lang]), "");
+        if (!funcs.includes(SCREEN_COLOUR_FUNC))
+          funcs.push(
+            `// ${oneLine(c.screenColour)}`,
+            SCREEN_COLOUR_FUNC,
+            "  w.toLowerCase();",
+            ...Object.entries(SCREEN_COLOURS).map(([word, v]) => `  if (w == ${cString(word)}) return 0x${v.toString(16).toUpperCase().padStart(4, "0")};`),
+            "  if (w.length() != 4) return -1;",
+            "  long v = 0;",
+            "  for (int i = 0; i < 4; i++) {",
+            "    char ch = w.charAt(i);",
+            "    int digit = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : -1;",
+            "    if (digit < 0) return -1;",
+            "    v = v * 16 + digit;",
+            "  }",
+            "  return v;",
+            "}",
+            "",
+          );
+        if (!funcs.includes(PARSE_NUMBERS)) funcs.push(...parseNumbersFunc(c.parseNumbers));
+        // One SPI.begin() however many screens there are: they share the port, each with its own CS.
+        const begin = `// ${oneLine(c.screenSpi)}`;
+        if (!setup.includes(begin)) setup.push(begin, spiBeginCpp(boardType, d.sck.constName, d.mosi.constName));
+        setup.push(
+          `digitalWrite(${d.cs.constName}, HIGH);`,
+          ...(d.backlight ? [`digitalWrite(${d.backlight.constName}, HIGH);`] : []),
+          `${n}_start();`,
+          `${n}_fill(0x0000);`,
+        );
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg == "text" || arg.startsWith("text ")) {`,
+          `    String words = arg.substring(4);`,
+          `    words.trim();`,
+          `    if (words.length() == 0) { ${say(() => t.badValue(n, t.hintScreen))} return 1; }`,
+          `    ${n}_text(words.c_str(), 0, 0, 0xFFFF, 0x0000);`,
+          `  } else if (arg == "rect" || arg.startsWith("rect ")) {`,
+          `    String words = arg.substring(4);`,
+          `    words.trim();`,
+          `    int gap = words.lastIndexOf(' ');`,
+          `    long v[4];`,
+          `    long colour = gap < 0 ? -1 : screenColour(words.substring(gap + 1));`,
+          `    if (colour < 0 || parseNumbers(words.substring(0, gap), v, 4) != 4 || v[0] < 0 || v[0] >= ${width} || v[1] < 0 || v[1] >= ${height} || v[2] < 1 || v[2] > ${width} || v[3] < 1 || v[3] > ${height}) {`,
+          `      ${say(() => t.badValue(n, t.hintScreen))}`,
+          `      return 1;`,
+          `    }`,
+          `    ${n}_rect(v[0], v[1], v[2], v[3], colour);`,
+          `  } else {`,
+          `    long colour = screenColour(arg);`,
+          `    if (colour < 0) { ${say(() => t.badValue(n, t.hintScreen))} return 1; }`,
+          `    ${n}_fill(colour);`,
           `  }`,
           `  ${say(() => t.oledShown(n))}`,
           `  return 1;`,
@@ -1522,7 +1616,7 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
   while (k < headLines.length && headLines[k].startsWith("//")) k++;
   const out: string[] = [...headLines.slice(0, k)];
   const neo = body.includes.includes("<Adafruit_NeoPixel.h>");
-  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SCServo.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
+  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SCServo.h>", "<SPI.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
   const neoLines = neo ? NEO_GUARD(oneLine(t.comments.pixelsMissing)) : [];
   if (k > 0 && headLines[k] === "" && (incs.length || neo)) {
     out.push("", ...incs.map(include), ...neoLines);

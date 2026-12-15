@@ -186,6 +186,8 @@ export interface SerialMonitorMessages {
     pixelsShow: string;
     /** How the command line becomes up to four whole numbers. */
     parseNumbers: string;
+    screenColour: string;
+    screenSpi: string;
     /** Above the stand-in strip class used when the NeoPixel library is missing. */
     pixelsMissing: string;
   };
@@ -339,6 +341,8 @@ const en: SerialMonitorMessages = {
     pixelsShow: "LED numbers start at 0; nothing lights until show() sends the colours to the strip",
     pixelsMissing: "Adafruit NeoPixel is not installed: this stand-in lets the sketch compile, and the strip is not driven. Install the library from the Library Manager",
     parseNumbers: "split the words on spaces; -1 when one is not a whole number or there are more than max",
+    screenColour: "A colour word as RGB565: one of the names, or four hex digits; -1 for anything else",
+    screenSpi: "Start the board's SPI port for the colour screen: SCK and MOSI carry its bytes",
   },
 };
 
@@ -490,6 +494,8 @@ const zh: SerialMonitorMessages = {
     pixelsShow: "灯珠编号从 0 开始；调用 show() 把颜色发给灯带之后才会亮",
     pixelsMissing: "没有安装 Adafruit NeoPixel 库：这个替身类只让草图能编译，灯带不会被驱动。请在库管理器中安装该库",
     parseNumbers: "按空格拆开各个词；有一个词不是整数，或者多于 max 个时返回 -1",
+    screenColour: "把颜色词换成 RGB565 值：可以是颜色名，也可以是 4 位十六进制数；其他内容返回 -1",
+    screenSpi: "启动开发板的 SPI 端口给彩色屏幕用：字节经 SCK 和 MOSI 送出",
   },
 };
 

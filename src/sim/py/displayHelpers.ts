@@ -6,7 +6,7 @@
 // printed source (screenCode.ts) sends as bytes.
 
 import type { SimBoard, SimDevice } from "../types";
-import { fillSteps, isScreenType, rectSteps, startSteps, textSteps, type ScreenStep, type ScreenType } from "../devices/screenMath";
+import { SCREEN_SPECS, fillSteps, isScreenType, rectSteps, startSteps, textSteps, type ScreenStep, type ScreenType } from "../devices/screenMath";
 import { NONE, asInt, fn, parseArgs, str, toText, asStr, type PyValue } from "./eval";
 import { setupPinOf } from "./common";
 
@@ -52,9 +52,13 @@ export function screenNatives(board: SimBoard, sd: SimDevice, type: ScreenType):
     for (const st of steps) if ("cmd" in st) sd.device?.screenCommand?.(st.cmd, st.data);
   };
   const rst = setupPinOf(sd, "rst");
+  const backlight = SCREEN_SPECS[type].backlight;
+  const bl = backlight ? setupPinOf(sd, backlight.pin) : null;
   return {
     screen_start: fn("screen_start", (a, k) => {
       parseArgs("screen_start", a, k, [], 0);
+      // The printed source drives a wired backlight high when it makes the pin (the screen is dark until started either way).
+      if (bl) board.write(bl.boardPin, { kind: "level", level: 1 });
       // The printed source pulses RST when it is wired, else sends the chip's soft reset.
       if (rst) {
         board.write(rst.boardPin, { kind: "level", level: 0 });
