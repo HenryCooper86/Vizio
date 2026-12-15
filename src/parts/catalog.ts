@@ -7,6 +7,10 @@ import { lipo1s } from "./defs/lipo-1s";
 import { bno085 } from "./defs/bno085";
 import { tp4056Module } from "./defs/tp4056-module";
 import { mt3608 } from "./defs/mt3608";
+import { pololuS9v11f5 } from "./defs/pololu-s9v11f5";
+import { pololuS9v11f3s5 } from "./defs/pololu-s9v11f3s5";
+import { max17048FuelGauge } from "./defs/max17048-fuel-gauge";
+import { husb238Pd } from "./defs/husb238-pd";
 import { neopixelRing16 } from "./defs/neopixel-ring-16";
 import { mg90s } from "./defs/mg90s";
 import { photoresistorKy018 } from "./defs/photoresistor-ky018";
@@ -133,6 +137,7 @@ export const CATALOG: PartDef[] = [
   bno085,
   bme280,
   bh1750,
+  max17048FuelGauge,
   vl53l0x,
   pirHcSr501,
   dht22,
@@ -174,6 +179,9 @@ export const CATALOG: PartDef[] = [
   lm2596,
   tp4056Module,
   mt3608,
+  pololuS9v11f5,
+  pololuS9v11f3s5,
+  husb238Pd,
   rdkX5PowerAdapter,
   rdkX5PoeModule,
   dcPowerSupply12v,

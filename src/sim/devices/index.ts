@@ -5,6 +5,8 @@ import type { DeviceFactory } from "../types";
 import { a4988 } from "./a4988";
 import { bme280 } from "./bme280";
 import { bh1750 } from "./bh1750";
+import { max17048 } from "./max17048";
+import { husb238 } from "./husb238";
 import { ds3231 } from "./ds3231";
 import { busServoAdapter } from "./busServoAdapter";
 import { buzzer } from "./buzzer";
@@ -88,6 +90,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   bno085,
   bme280,
   bh1750,
+  "max17048-fuel-gauge": max17048,
   ds3231,
   vl53l0x,
   "pir-hc-sr501": pirHcSr501,
@@ -127,6 +130,9 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   lm2596: power,
   "tp4056-module": power,
   mt3608: power,
+  "pololu-s9v11f5": power,
+  "pololu-s9v11f3s5": power,
+  "husb238-pd": husb238,
   "dc-power-supply-12v": power,
   "power-supply-12v-5a": power,
   "rdk-x5-poe-module": power,

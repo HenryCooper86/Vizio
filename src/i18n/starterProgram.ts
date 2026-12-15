@@ -53,6 +53,7 @@ export interface StarterMessages {
     motorIdle: string;
     usbOnly: string;
     noBusServo: string;
+    regulator: string;
     radio: string;
     lidar: string;
     camera: string;
@@ -99,6 +100,8 @@ export interface StarterMessages {
   climate: string;
   climateMaths: string;
   lux: string;
+  fuel: string;
+  pd: string;
   orientation: string;
   tof: string;
   clock: string;
@@ -167,6 +170,9 @@ export interface StarterMessages {
   imuReading: string;
   climateReading: string;
   luxReading: string;
+  fuelReading: string;
+  pdReading: string;
+  pdNone: string;
   orientationReading: string;
   tofReading: string;
   tofNothing: string;
@@ -230,6 +236,7 @@ const en: StarterMessages = {
     motorIdle: "no driver in this program turns it",
     usbOnly: "its jumper is on B, so only a computer's USB reaches the servos",
     noBusServo: "no bus servo is plugged into it yet",
+    regulator: "it only changes a voltage, so the program has nothing to ask it",
     radio: "a radio needs a second radio to talk to; start with the RF24 library's own examples",
     lidar: "it streams packets at 230400 baud, which need their own parser; start with the maker's example",
     camera: "a camera needs the board's own camera software",
@@ -279,6 +286,8 @@ const en: StarterMessages = {
   climate: "The BME280 is at 0x77, or 0x76 with SDO on GND. Read its calibration, take one measurement, then work out the values",
   climateMaths: "The formulas from Bosch's BME280 data sheet (section 8.1)",
   orientation: "The BNO085 is at 0x4A, or 0x4B with DI held high, and speaks SHTP: send a Set Feature packet for the rotation vector, read the packet header, then the packet again at the length it gives. The report holds a quaternion as four Q14 numbers; yaw, pitch and roll are worked out from it",
+  fuel: "The MAX17048 is at 0x36. Read VCELL and SOC together from register 0x02: volts are VCELL times 78.125 microvolts, percent is SOC divided by 256",
+  pd: "The HUSB238 is at 0x08. PD_STATUS0 (register 0x00) holds the voltage code in its high four bits and the current code in its low four",
   lux: "The BH1750 is at 0x23, or 0x5C with ADDR held high. Start measuring, wait for the first result; lux is the count divided by 1.2",
   tof: "One measurement, in millimetres",
   clock: "The DS3231 keeps the time in seven registers, two decimal digits to a byte; bit 7 of register 0x0F says its clock stopped",
@@ -354,6 +363,9 @@ const en: StarterMessages = {
   imuReading: "acceleration {0} {1} {2} g, turning {3} {4} {5} deg/s",
   climateReading: "{0} C, humidity {1} %, pressure {2} hPa",
   luxReading: "{0} lx",
+  fuelReading: "{0} V, {1} %",
+  pdReading: "{0} V, up to {1} A",
+  pdNone: "no charger is attached",
   orientationReading: "yaw {0} deg, pitch {1} deg, roll {2} deg",
   tofReading: "{0} mm",
   tofNothing: "nothing in range",
@@ -416,6 +428,7 @@ const zh: StarterMessages = {
     motorIdle: "这个程序里没有驱动板带动它",
     usbOnly: "它的跳线帽在 B，只有电脑的 USB 能控制舵机",
     noBusServo: "还没有总线舵机插在它上面",
+    regulator: "它只改变电压，程序没有什么可以问它的",
     radio: "无线模块要有另一个无线模块才能通信；可以先从 RF24 库自带的示例开始",
     lidar: "它以 230400 波特率连续发送数据包，需要专门的解析程序；可以先从厂家的示例开始",
     camera: "摄像头需要主板自己的摄像头软件",
@@ -465,6 +478,8 @@ const zh: StarterMessages = {
   climate: "BME280 的地址是 0x77，SDO 接 GND 时是 0x76。先读校准参数，测量一次，再算出数值",
   climateMaths: "Bosch 的 BME280 数据手册（8.1 节）里的公式",
   orientation: "BNO085 的地址是 0x4A，DI 为高电平时是 0x4B，使用 SHTP 协议：先发送一个打开旋转矢量的 Set Feature 数据包，读数据包头，再按它给出的长度重新读取整个数据包。报告里是四个 Q14 数表示的四元数，偏航、俯仰和横滚由它算出",
+  fuel: "MAX17048 的地址是 0x36。从寄存器 0x02 一次读出 VCELL 和 SOC：电压等于 VCELL 乘以 78.125 微伏，电量百分比等于 SOC 除以 256",
+  pd: "HUSB238 的地址是 0x08。PD_STATUS0（寄存器 0x00）的高四位是电压代码，低四位是电流代码",
   lux: "BH1750 的地址是 0x23，ADDR 为高电平时是 0x5C。开始测量，等第一个结果；光照度等于计数值除以 1.2",
   tof: "测量一次，单位是毫米",
   clock: "DS3231 用七个寄存器保存时间，每个字节存两位十进制数；寄存器 0x0F 的第 7 位表示时钟停过",
@@ -540,6 +555,9 @@ const zh: StarterMessages = {
   imuReading: "加速度 {0} {1} {2} g，转动 {3} {4} {5} 度/秒",
   climateReading: "{0} °C，湿度 {1} %，气压 {2} hPa",
   luxReading: "{0} lx",
+  fuelReading: "{0} V, {1} %",
+  pdReading: "{0} V，最大 {1} A",
+  pdNone: "没有接充电器",
   orientationReading: "偏航 {0} 度，俯仰 {1} 度，横滚 {2} 度",
   tofReading: "{0} 毫米",
   tofNothing: "范围内没有物体",

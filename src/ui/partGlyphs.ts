@@ -167,6 +167,14 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "power-lipo-3s": [rect(2, 7, 16, 10, 1.5), p("M7 7v10M12.5 7v10"), p("M18 10h4M18 14h4")],
   // 9 V battery: the block standing up, its two snap terminals on top, one round and one wide.
   "power-9v": [rect(5, 8, 14, 14, 2), circle(9, 5, 1.5), rect(13, 3.5, 4, 3, 0.5), p("M5 13h14")],
+  // Pololu S9V11F5: the small board, its chip and an arrow each way (it steps up and down).
+  "power-buckboost": [rect(2, 6, 20, 12, 2), rect(4.5, 9.5, 4.5, 5, 0.5), p("M14 9.5v5"), p("m12 12 2-2.5 2 2.5"), p("M18.5 14.5v-5"), p("m16.5 12 2 2.5 2-2.5")],
+  // Pololu S9V11F3S5: the same board with its power-good lamp.
+  "power-buckboost-pg": [rect(2, 6, 20, 12, 2), rect(4.5, 9.5, 4.5, 5, 0.5), p("M13 9.5v5"), p("m11 12 2-2.5 2 2.5"), circle(18, 12, 1.5)],
+  // HUSB238 PD breakout: a USB-C socket over a bolt.
+  "power-usb-pd": [rect(2, 4, 20, 6, 3), p("M8 7h8"), p("m12.5 12-2.5 4h4l-2.5 4")],
+  // MAX17048 fuel gauge: a cell with its level bars.
+  "part-fuel-gauge": [rect(2, 7, 18, 10, 1.5), p("M22 10.5v3"), p("M6 10v4M10 10v4M14 10v4")],
   // LM2596 buck converter: the board with its inductor and trimmer.
   "power-buck": [rect(2, 6, 20, 12, 2), circle(8.5, 12, 3), rect(15, 9.5, 3.5, 5, 0.5)],
   // RDK X5 power adapter: the wall plug and its lead with a USB-C end.

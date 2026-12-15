@@ -62,6 +62,15 @@ describe("what it adds", () => {
     expect(p.wires.filter((w) => w.bridge)).toHaveLength(1);
   });
 
+  it("is a 1S LiPo for a fuel gauge's Bat, never a board's rail (R205)", () => {
+    for (const board of ["arduino-uno-r3", "raspberry-pi-5", "esp32-devkitc"]) {
+      const p = planned("max17048-fuel-gauge", board);
+      expect(p.complete, board).toBe(true);
+      expect(addedTypes(p), board).toEqual(["lipo-1s"]);
+      expect(far(p, "max17048-fuel-gauge.bat"), board).toEqual(["lipo-1s.plus"]);
+    }
+  });
+
   it("is a driver and a supply for a bare motor", () => {
     const dc = planned("tt-gear-motor", "arduino-uno-r3");
     expect(addedTypes(dc)).toEqual(["tb6612fng", "aa-pack-4"]);

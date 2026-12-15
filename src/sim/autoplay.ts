@@ -417,6 +417,9 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
     imu: (j) => helperRead(j, "imu_accel"),
     climate: (j) => helperRead(j, "climate"),
     lux: (j) => helperRead(j, "lux"),
+    // No shell command reads the gauge or the charger yet (R205); they are read over I²C by the program.
+    fuel: (j) => gap(j),
+    pd: (j) => gap(j),
     orientation: (j) => helperRead(j, "orientation"),
     tof: (j) => helperRead(j, "range_mm"),
     clock: (j) => helperRead(j, "rtc_time"),

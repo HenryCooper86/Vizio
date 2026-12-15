@@ -10,8 +10,9 @@ import { CONTROL_SHAPES } from "./shapeData/controls";
 import { VISION_SHAPES } from "./shapeData/vision";
 import { WEARABLE_SHAPES } from "./shapeData/wearable";
 import { SCREEN_SHAPES } from "./shapeData/screens";
+import { POWER_SHAPES } from "./shapeData/power";
 
-export const SHAPES: Readonly<Record<string, PartShape>> = { ...BOARD_SHAPES, ...MODULE_SHAPES, ...DEVICE_SHAPES, ...CONTROL_SHAPES, ...VISION_SHAPES, ...WEARABLE_SHAPES, ...SCREEN_SHAPES };
+export const SHAPES: Readonly<Record<string, PartShape>> = { ...BOARD_SHAPES, ...MODULE_SHAPES, ...DEVICE_SHAPES, ...CONTROL_SHAPES, ...VISION_SHAPES, ...WEARABLE_SHAPES, ...SCREEN_SHAPES, ...POWER_SHAPES };
 
 export function shapeOf(type: string): PartShape | null {
   return SHAPES[type] ?? null;

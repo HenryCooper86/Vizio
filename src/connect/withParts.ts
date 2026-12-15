@@ -57,6 +57,8 @@ const BATTERIES: readonly Supply[] = [
   { type: "aa-pack-6", settings: NIMH },
   { type: "lipo-2s" },
   { type: "lipo-3s" },
+  // Last: only a pin that nothing above fits is run from it (a fuel gauge's Bat, 2.5 V to 4.5 V; R205).
+  { type: "lipo-1s" },
 ];
 const TWELVE_VOLTS: Supply = { type: "power-supply-12v-5a" };
 

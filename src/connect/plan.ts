@@ -173,6 +173,8 @@ function supplyPlaces(ctx: RuleContext, partId: string, board: string | null, pi
     if (!own && def.category !== "Power") return;
     // Motors and servos are never run from a board's own rail by this plan.
     if (own && forLoads) return;
+    // A gauge's Bat measures a cell: only a battery will do, never a rail that merely fits its range (R205).
+    if (pin.cellOnly && !(def.alwaysPowered && !def.mains)) return;
     for (const p of pinsOfPart(ctx, placed.id)) {
       if (!isSource(p) || !fits(p, pin.minInVolts, pin.maxInVolts)) continue;
       const volts = p.volts?.value ?? p.maxVolts?.value ?? 0;
