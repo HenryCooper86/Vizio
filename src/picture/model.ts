@@ -26,7 +26,8 @@ import { shapeOf } from "../parts/shapeData";
 import { PCB_ART } from "../parts/shapeData/pcbArt";
 import { pinSpots, shapeBounds, type PartShape, type PcbArt } from "../parts/shapes";
 import { resolvePins, type PinDef } from "../parts/types";
-import { wireType, type WireType } from "../tables/pinTable";
+import type { WireType } from "../tables/pinTable";
+import { wireNets } from "./nets";
 import { partBox, textWidth } from "../ui/layout";
 import { BOARD, HOLES, holeAt, holeName, holeNear, plugIn, PLUGS, stripHoles, stripOf, stripRect, type Hole, type Placed } from "./breadboard";
 import { quickLine, routePicture, type Line, type Port } from "./route";
@@ -781,7 +782,7 @@ export function pictureModel(d: Design, lang: Lang = "en", opts: { open?: Readon
     return [...a.lead.slice(0, -1), ...routes.get(id)!, ...b.lead.slice(0, -1).reverse()];
   };
 
-  const nets = new Map<string, number>();
+  const nets = wireNets(d);
   const pinAt = (part: string, pin: string): End | null => {
     const q = byId.get(part)?.pins.find((x) => x.pin === pin);
     return q ? { part, pin, at: q.at, onList: false, lead: [q.at] } : null;
@@ -790,11 +791,9 @@ export function pictureModel(d: Design, lang: Lang = "en", opts: { open?: Readon
     const strip = inStrip.has(w.id);
     const e = strip ? ([pinAt(w.a.part, w.a.pin)!, pinAt(w.b.part, w.b.pin)!] as const) : ends.get(w.id);
     if (!e) return [];
-    const type = wireType(d, w);
-    const net = root(`${w.a.part}\0${w.a.pin}`);
-    if (type === "signal" && !nets.has(net)) nets.set(net, nets.size);
+    const { type, net } = nets.get(w.id)!;
     const end = ({ part, pin, at, onList, hole }: End): PicEnd => ({ part, pin, at, onList, ...(hole ? { hole } : {}) });
-    return [{ id: w.id, type, net: nets.get(net) ?? 0, a: end(e[0]), b: end(e[1]), points: strip ? [e[0].at, e[1].at] : pointsOf(w.id), ...(strip ? { strip } : {}) }];
+    return [{ id: w.id, type, net, a: end(e[0]), b: end(e[1]), points: strip ? [e[0].at, e[1].at] : pointsOf(w.id), ...(strip ? { strip } : {}) }];
   });
   const cables = d.cables.flatMap((c): PicCable[] => {
     if (!ends.has(c.id)) return [];

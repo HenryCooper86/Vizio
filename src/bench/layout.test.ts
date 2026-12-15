@@ -52,6 +52,19 @@ describe("benchLayout (R165)", () => {
     }
   });
 
+  it("never lets a part's pin plate (R194) meet another part or plate, in any example", () => {
+    type R = { x: number; y: number; size: number[] };
+    for (const ex of EXAMPLES) {
+      const items = benchLayout(ex.build("en"));
+      const rects: [string, R][] = items.flatMap((i) => [
+        [i.part.name, i] as [string, R],
+        ...(i.plate ? [[`${i.part.name} plate`, { x: i.plate.x, y: i.plate.y, size: [i.plate.w, i.plate.d] }] as [string, R]] : []),
+      ]);
+      for (let i = 0; i < rects.length; i++)
+        for (let j = i + 1; j < rects.length; j++) expect(overlap(rects[i][1], rects[j][1]), `${ex.id}: ${rects[i][0]} / ${rects[j][0]}`).toBe(false);
+    }
+  });
+
   it("keeps the diagram's reading order along a row", () => {
     const b = builder();
     const right = b.add("hc-sr04");

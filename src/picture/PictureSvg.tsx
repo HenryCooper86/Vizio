@@ -21,7 +21,8 @@ import { pathOf } from "../ui/routing";
 import type { Drawing } from "../ui/surface";
 import type { End } from "../ui/touchTargets";
 import { LiveMarks, midpoint } from "../ui/WireView";
-import { INK, JUMPER, mix } from "./finishes";
+import { INK, mix } from "./finishes";
+import { jumperColor } from "./nets";
 import { BreadboardBase, BreadboardMarks } from "./BreadboardBase";
 import { PartPicture } from "./PartPicture";
 import { PX_PER_MM, SIZES, type PicPad, type PicPart, type PicPin, type Picture, type PicWire, type Point, type Rect } from "./model";
@@ -51,7 +52,7 @@ const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w
 
 /** The colour a wire is drawn in: power's and ground's own, and a jumper colour for each signal net. */
 export function wireColor(w: PicWire, palette: Palette): string {
-  return w.type === "signal" ? JUMPER[w.net % JUMPER.length] : palette.wire[w.type].color;
+  return jumperColor(w, palette);
 }
 
 /** A part under the wires: its shadow, itself, and its pin list's panel. */

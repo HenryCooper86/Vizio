@@ -28,6 +28,13 @@ import { caseSolids, loadManifold, type CaseSolids } from "./caseMesh";
 import { DEFAULT_CASE, WIRE_ROOM_MAX, PRINT, planCase, type CaseOptions } from "./enclosure";
 import { benchLayout, enclosable, ledCount } from "./layout";
 import { litNow } from "./lit";
+import { wireFlow } from "../checks/flow";
+import { PICTURE } from "../i18n/picture";
+import { jumperColor } from "../picture/nets";
+import { liveWires } from "../sim/liveWires";
+import { cableShape } from "../ui/CableView";
+import { useStoredFlag } from "../ui/useStoredFlag";
+import { benchWires, plateLabels, wireLook, type WireLook } from "./wires";
 import { binaryStl } from "./stl";
 
 type Props = {
@@ -44,6 +51,20 @@ const mm = (n: number) => (Math.round(n * 10) / 10).toString();
 /** Whether any of a part's drawn sizes is an estimate (or it has no shape: a stand-in). */
 const estimatedShape = (i: BenchItem) => !i.shape || i.shape.size.estimate === true || i.shape.features.some((f) => f.estimate === true);
 
+/** Whether the maker asks for less motion: then the wires' patterns stand still (R194). */
+const motionQuery = () => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null);
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => motionQuery()?.matches ?? false);
+  useEffect(() => {
+    const q = motionQuery();
+    if (!q?.addEventListener) return;
+    const on = () => setReduced(q.matches);
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  return reduced;
+}
+
 export default function BenchView({ design, visuals, active, lang }: Props) {
   const m = BENCH[lang];
   const { theme } = useTheme();
@@ -54,6 +75,20 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   const [stageReady, setStageReady] = useState(false);
   const items = useMemo(() => benchLayout(design), [design]);
   const lit = useMemo(() => litNow(items, visuals), [items, visuals]);
+  // The jumper wires (R194): where each runs, and what each carries while the console runs.
+  const wires = useMemo(() => benchWires(design, items), [design, items]);
+  const [showWires, setShowWires] = useStoredFlag("bench-wires", true);
+  const reduced = useReducedMotion();
+  const looks = useMemo(() => {
+    const out = new Map<string, WireLook>();
+    if (!visuals) return out;
+    const flows = wireFlow(design);
+    for (const [id, live] of liveWires(design, visuals)) {
+      const look = wireLook(live, live.flow ?? flows.get(id), reduced);
+      if (look.pattern !== "none") out.set(id, look);
+    }
+    return out;
+  }, [design, visuals, reduced]);
 
   // The case: which board, the options, and the solids made from them.
   const boards = useMemo(() => enclosable(design), [design]);
@@ -140,13 +175,20 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     const palette = paletteFor(theme);
     s.setLook(look);
     s.setPlaces(placesRef.current);
-    s.build(items, (item) => ({ color: glowColor(item.part.type, palette), label: item.part.name }));
+    s.build(items, (item) => ({ color: glowColor(item.part.type, palette), label: item.part.name, pads: plateLabels(design, item, lang) }), PICTURE[lang].list);
+    // Coloured as the Picture view colours them: power, ground, a jumper colour per signal net; a cable as its socket.
+    const colors = new Map<string, string>();
+    for (const w of wires) {
+      const cable = w.net ? null : design.cables.find((c) => c.id === w.id);
+      colors.set(w.id, w.net ? jumperColor(w.net, palette) : (cable && cableShape(design, cable, lang, palette)?.color) || palette.wire.ground.color);
+    }
+    s.setWires(wires, colors);
     setBuilt((n) => n + 1);
     if (!fitted.current) {
       s.resetView();
       fitted.current = true;
     }
-  }, [items, theme, stageReady, active, look, arranged]);
+  }, [items, wires, theme, stageReady, active, look, arranged, lang]);
 
   useEffect(() => {
     const s = stage.current;
@@ -190,6 +232,14 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   useEffect(() => {
     stage.current?.update(visuals);
   }, [visuals, built, current]);
+
+  useEffect(() => {
+    stage.current?.setWireLooks(looks);
+  }, [looks, built]);
+
+  useEffect(() => {
+    stage.current?.setWiresShown(showWires);
+  }, [showWires, built]);
 
   useEffect(() => {
     stage.current?.setRunning(active);
@@ -256,7 +306,7 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     kind === "led" ? body?.leds.find((l) => l.id === id)?.label ?? id : kind === "button" ? body?.buttons.find((b) => b.id === id)?.label ?? id : `${id.replace(",", ", ")} mm`;
 
   return (
-    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-case={caseState} data-look={look} data-view={view} data-moved={places.size}>
+    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-wires={showWires ? wires.length : 0} data-wires-live={[...looks].map(([id, l]) => `${id}:${l.pattern}`).sort().join(" ")} data-case={caseState} data-look={look} data-view={view} data-moved={places.size}>
       <div className="sim3d-stage bench-stage">
         {webgl ? <div className="sim3d-canvas" ref={holder} role="application" aria-label={m.canvas} tabIndex={0} onKeyDown={onKey} /> : <p className="sim3d-message">{m.noWebgl}</p>}
         {webgl && (
@@ -285,6 +335,13 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
                 {m.tidy}
               </button>
             )}
+            {wires.length > 0 && (
+              <span className="bench-switch">
+                <button type="button" aria-pressed={showWires} data-bench-wires-toggle="" onClick={() => setShowWires(!showWires)}>
+                  {m.wires}
+                </button>
+              </span>
+            )}
             <span className="bench-switch" role="group" aria-label={m.look}>
               {(["real", "cad"] as const).map((l) => (
                 <button key={l} type="button" aria-pressed={look === l} data-bench-look={l} onClick={() => setLook(l)}>
@@ -306,6 +363,11 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
       <div className="sim3d-side bench-side">
         <p className="sim3d-note">{visuals ? m.live : m.idle}</p>
         <p className="sim3d-fine">{m.standIns}</p>
+        {wires.length > 0 && showWires && (
+          <p className="sim3d-fine" data-bench-wire-note="">
+            {m.wiresNote(items.some((i) => i.plate))}
+          </p>
+        )}
         {artWorks.length > 0 && (
           <p className="sim3d-fine" data-bench-art-credit="">
             {m.artCredit(artWorks)}
