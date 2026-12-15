@@ -37,16 +37,22 @@ export type Timeline = {
 export const LINE_GAP_MS = 150;
 /** The notice before the first thing moves. */
 export const NOTICE_MS = 3000;
-/** How far a bus servo swings from its middle (2048 of 4096 steps: about 18 degrees), and how long it stays there. */
-export const BUS_SWING = 200;
+/**
+ * How far a bus servo swings from its middle in the loop (2048 of 4096 steps:
+ * about 35 degrees), and how long it holds there: long enough to watch the arm
+ * get there at a servo's speed and stay, so the views show it moving.
+ */
+export const BUS_SWING = 400;
 const BUS_MIDDLE = 2048;
-const SWING_MS = 800;
+const SWING_MS = 1800;
 /** A hobby servo's sway in the loop: a little either side of the middle, then the middle. */
 export const SERVO_SWAY = [75, 105, 90] as const;
-const SERVO_MS = 600;
+const SERVO_MS = 1000;
 /** The starter program's pause between turns, and with a DHT22 (which answers every 2 s). */
 const TURN_MS = 1000;
 const TURN_SLOW_MS = 2000;
+/** How long the loop keeps the wheels turning each time. */
+const LOOP_MOTOR_MS = 2500;
 /** The step pulses' rate: the starter program's half-step times, as a pulse train. */
 const STEP_HZ = Math.round(1000 / (2 * STEP_HALF_MS));
 const STEP_MS = Math.round((STEP_COUNT / STEP_HZ) * 1000);
@@ -247,10 +253,11 @@ function arduinoParts(d: Design, boardId: string, plan: ProgramPlan): Parts | nu
     }
   }
   if (allMotors.length) {
-    // The loop drives every wheel forward together for a moment, then stops them.
+    // The loop drives every wheel forward together for a while (longer than the first,
+    // careful move, so the views show it running), then stops them.
     const stops = allMotors.map((n) => `${n} 0`);
     p.movers.unshift([
-      ...allMotors.map((n, i) => line(`${n} ${MOTOR_255}`, i === allMotors.length - 1 ? MOTOR_MS : 0, stops.slice(0, i + 1))),
+      ...allMotors.map((n, i) => line(`${n} ${MOTOR_255}`, i === allMotors.length - 1 ? LOOP_MOTOR_MS : 0, stops.slice(0, i + 1))),
       ...stops.map((s, i) => line(s, i === stops.length - 1 ? 500 : 0, stops.slice(i + 1))),
     ]);
   }
