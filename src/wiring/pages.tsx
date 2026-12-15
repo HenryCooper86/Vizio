@@ -15,19 +15,20 @@ import { pinSetup } from "../export/pinSetup";
 import { starterGap, starterProgram } from "../program/starterProgram";
 import { addedText } from "../connect/addedText";
 import { uploadPin } from "../parts/serialPorts";
-import { wrongPartHref } from "../feedback/links";
+import { testedGuideHref, wrongPartHref } from "../feedback/links";
 import { FEEDBACK } from "../i18n/feedback";
 import { CONNECT, voltsText, type TakesVolts } from "../i18n/connect";
 import { HTML_LANG, type Lang } from "../i18n/lang";
 import { categoryLabel, partText, pinLabelText } from "../i18n/partText";
 import { WIRING, type WiringMessages } from "../i18n/wiring";
+import { TESTED, testedFor, type TestedRecord } from "./tested";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins, type Category, type PartDef, type PinDef } from "../parts/types";
 import { wireType } from "../tables/pinTable";
 import { indexPath, pairPath, SITE, type WiringPair, type WiringResult } from "./pairs";
 
 /** What a page needs from the build: the site's stylesheets, and (a pair's page) the link that opens its design. */
-export type PageEnv = { stylesheets: string[]; share?: string };
+export type PageEnv = { stylesheets: string[]; share?: string; /** The tested records to show; the build's own when left out. */ tested?: readonly TestedRecord[] };
 
 /** The pages' own few rules, on the site's tokens (the stylesheets they link before it define them); served as WIRING_CSS_PATH. */
 export const WIRING_CSS_PATH = "/wiring/wiring.css";
@@ -213,6 +214,7 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
   const part = partName(pair.part);
   const board = partName(pair.board);
   const d = plan.design;
+  const records = testedFor(env.tested ?? TESTED, pair.part.id, pair.board.id);
   const wires = plan.wires.length;
   const left = plan.left.length;
   // The parts the wiring needs besides the two, as the page names them, and each type once for "About".
@@ -242,6 +244,29 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
     h("h1", null, t.heading(part, board)),
     h("p", { className: "wiring-lead", "data-wiring-lead": plan.complete ? "complete" : wires ? "partial" : "none" }, lead),
     h("p", { className: "wiring-note" }, t.computed),
+    h(
+      "section",
+      { className: "wiring-tested", "data-wiring-tested": records.length ? "yes" : "no" },
+      h("h2", { id: "tested" }, records.length ? t.tested.yes : t.tested.no),
+      records.length
+        ? h(
+            "ul",
+            { className: "wiring-links" },
+            records.map((r, i) =>
+              h(
+                "li",
+                { key: i, "data-tested-record": "" },
+                t.tested.record(r.by, r.date, r.vizio, r.result),
+                r.changes && h(Fragment, null, " ", t.tested.changes, " ", r.changes),
+                " ",
+                t.tested.evidence,
+                " ",
+                r.evidence.flatMap((url, n) => [n ? " " : null, h("a", { key: url, href: url, rel: "noopener noreferrer nofollow" }, url)]),
+              ),
+            ),
+          )
+        : h(Fragment, null, h("p", null, t.tested.noNote), h("p", { className: "wiring-note" }, h("a", { href: testedGuideHref(`${SITE}${pairPath(pair.slug, lang)}`, pair.board.name, pair.part.name), "data-tested-report": "" }, FEEDBACK[lang].builtIt))),
+    ),
 
     wires > 0 &&
       h(
@@ -330,12 +355,15 @@ export function renderIndexPage(all: WiringPair[], partial: ReadonlySet<string>,
   const t = WIRING[lang];
   const parts = [...new Map(all.map((p) => [p.part.id, p.part])).values()];
   const boards = new Set(all.map((p) => p.board.id));
+  const records = env.tested ?? TESTED;
+  const testedPairs = new Set(all.filter((p) => testedFor(records, p.part.id, p.board.id).length).map((p) => p.slug));
   const body = h(
     Shell,
     { lang, t, other: indexPath(lang === "en" ? "zh" : "en") },
     h("h1", null, t.index.heading),
     h("p", { className: "wiring-lead" }, t.index.lead(all.length, parts.length, boards.size)),
     h("p", { className: "wiring-note" }, t.index.partialLegend),
+    h("p", { className: "wiring-note", "data-wiring-tested-count": String(testedPairs.size) }, testedPairs.size ? t.tested.count(testedPairs.size, all.length) : t.tested.none),
     CATEGORIES.map((category) =>
       h(
         "section",
@@ -353,7 +381,7 @@ export function renderIndexPage(all: WiringPair[], partial: ReadonlySet<string>,
                 { className: "wiring-links" },
                 all
                   .filter((p) => p.part.id === part.id)
-                  .map((p) => h("li", { key: p.slug }, h("a", { href: pairPath(p.slug, lang) }, p.board.name), partial.has(p.slug) ? t.index.partialMark : null)),
+                  .map((p) => h("li", { key: p.slug }, h("a", { href: pairPath(p.slug, lang) }, p.board.name), partial.has(p.slug) ? t.index.partialMark : null, testedPairs.has(p.slug) ? t.tested.mark : null)),
               ),
             ),
           ),

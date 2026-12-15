@@ -1,0 +1,62 @@
+name: I built a wiring guide / 我按接线指南搭过了
+description: Tell us how a Vizio wiring guide went on a real board.
+title: "Tested guide: "
+labels: [tested-guide]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. A reviewer will open your evidence and, if it shows this part on this board, add a record to the guide's page. English or Chinese is fine. 中文或英文都可以。
+        Only the name you give below is shown on the page. Please put no email or other personal details here.
+  - type: input
+    id: guide
+    attributes:
+      label: Guide address / 指南地址
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board / 主板
+    validations:
+      required: true
+  - type: input
+    id: part
+    attributes:
+      label: Part / 元件
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go? / 结果如何？
+      options:
+        - Worked as the guide says / 按指南接线即可工作
+        - Worked, but I changed something / 可以工作，但我做了改动
+        - Did not work / 没有成功
+    validations:
+      required: true
+  - type: textarea
+    id: changed
+    attributes:
+      label: What did you change? / 你改了什么？
+      description: Pins, supply, code, anything different from the guide. Leave blank if nothing. If it did not work, say what happened.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence links / 凭证链接
+      description: One or more https links to a photo, video or post that shows the build.
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: Name to credit / 署名
+      description: A name or handle. It will be shown on the guide's page.
+    validations:
+      required: true
+  - type: input
+    id: vizio
+    attributes:
+      label: Vizio version / Vizio 版本
+      description: If you know it.
