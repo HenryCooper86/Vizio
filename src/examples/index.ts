@@ -92,7 +92,7 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "picow-matrix-sign", board: "pi-pico-w", build: picoWMatrixSign },
   { id: "c3-distance-gauge", board: "esp32-c3-devkitm-1", build: c3DistanceGauge },
   { id: "s3-helmet-hud", board: "esp32-s3-devkitc-1", build: s3HelmetHud },
-  { id: "pi4-ar-glasses", board: "raspberry-pi-4", build: pi4ArGlasses, s3SmartHelmet },
+  { id: "pi4-ar-glasses", board: "raspberry-pi-4", build: pi4ArGlasses },
   { id: "s3-smart-helmet", board: "esp32-s3-devkitc-1", build: s3SmartHelmet },
 ];
 
