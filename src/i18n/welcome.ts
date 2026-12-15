@@ -180,6 +180,9 @@ const en: WelcomeMessages = {
       { title: "Find the fault", text: "Twelve small robots with one wiring fault each, to find with the warnings hidden. Teachers can share their own broken design as a challenge, with a title and a hint." },
       { title: "Open a Wokwi project", text: "Bring a Wokwi diagram.json in as a new design. It is read in your browser, only parts with the same real pins come in, and a report says what was left out and why." },
       { title: "A wiring guide for every pair", text: "A page for each part on each board, in English and Chinese: the wires pin by pin, what else you need and why, starter code, and whether anyone has built it on a real board yet." },
+      { title: "Screens of every kind", text: "Small OLEDs for a visor, colour TFTs (a round one too), a colour OLED, e-paper, segment and alphanumeric displays. The console draws what your code sends to each, pixel by pixel on the colour screens." },
+      { title: "A helmet HUD", text: "An example with a 0.49 inch OLED for a visor to reflect, a BNO085 head tracker and a light ring, on a 1S LiPo with its charger and boosts, wired the way the checks asked." },
+      { title: "AR glasses over HDMI", text: "A micro OLED kit on a Raspberry Pi's HDMI port, with the HDMI sockets and cables checked like any other plug. The console shows a test picture, since a browser can't see the board's desktop." },
     ],
   },
   more: {
@@ -323,6 +326,9 @@ const zh: WelcomeMessages = {
       { title: "找出故障", text: "十二个小机器人，每个都有一处接线故障，要在警告隐藏的情况下找出来。老师也可以把自己故意接错的设计作为挑战分享，并附上标题和提示。" },
       { title: "打开 Wokwi 项目", text: "把 Wokwi 的 diagram.json 作为新设计打开。文件只在你的浏览器里读取，只有引脚完全相同的真实元件才会导入，报告会说明哪些没导入、为什么。" },
       { title: "每一对都有接线指南", text: "每个元件接在每块主板上都有一页，中英文都有：逐个引脚的接线、还需要什么以及原因、入门代码，以及是否已有人在真实主板上搭过。" },
+      { title: "各种显示屏", text: "给面罩用的小 OLED、彩色 TFT（包括圆形屏）、彩色 OLED、电子墨水屏、数码管和字母数字显示屏。控制台会画出代码发给每块屏的内容，彩色屏逐个像素显示。" },
+      { title: "头盔抬头显示", text: "一个示例：0.49 英寸 OLED 由面罩反射出来，加上 BNO085 头部姿态传感器和灯环，由 1S 锂电池及其充电模块和升压模块供电，接线都按检查的要求完成。" },
+      { title: "HDMI 的 AR 眼镜", text: "把 micro OLED 套件接到树莓派的 HDMI 接口上，HDMI 接口和线缆和其他插头一样会被检查。浏览器看不到主板的桌面，所以控制台显示的是测试画面。" },
     ],
   },
   more: {
