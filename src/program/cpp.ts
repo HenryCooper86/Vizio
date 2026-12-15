@@ -7,6 +7,7 @@
 
 import { cString } from "../export/codeText";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH, BH1750_COUNTS_PER_LUX, BH1750_OP } from "../sim/devices/bh1750Math";
+import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "../sim/devices/bno085Math";
 import { CLIMATE_ADDRESSES, FORCED_CTRL_HUM, FORCED_CTRL_MEAS } from "../sim/devices/bme280Math";
 import { DS3231_ADDRESS, DS3231_STATUS } from "../sim/devices/ds3231Math";
 import { GPS_BAUD } from "../sim/devices/nmeaMath";
@@ -107,7 +108,7 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
   };
 
   // ---- the I²C bus
-  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "tof", "clock", "oled", "lcd", "servoDriver"].includes(j.kind))) {
+  if (plan.bus && plan.jobs.some((j) => ["imu", "climate", "lux", "orientation", "tof", "clock", "oled", "lcd", "servoDriver"].includes(j.kind))) {
     includes.add("<Wire.h>");
     if (esp) starts.push(`Wire.begin(${pin(plan.bus.sda)}, ${pin(plan.bus.scl)});`);
     else starts.push(note(t.i2cFixed(plan.bus.sda.def.label, plan.bus.scl.def.label)), "Wire.begin();", note(t.i2cTimeout), "Wire.setWireTimeout(25000, true);");
@@ -296,6 +297,39 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
         "uint8_t high = Wire.read();",
         "uint8_t low = Wire.read();",
         ...say(label, t.luxReading, `(((unsigned int)high << 8) | low) / ${BH1750_COUNTS_PER_LUX}, 1`),
+      ]);
+      loop.push(`${f}();`);
+    },
+    orientation(_j, label) {
+      needAnswers();
+      const f = named("readOrientation");
+      fn(`${f}()`, [t.orientation], [
+        "const uint8_t setFeature[21] = {21, 0, 2, 0, 0xFD, 0x05, 0, 0, 0, 0x10, 0x27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};",
+        `uint8_t addr = answers(${hex(BNO085_ADDRESS)}) ? ${hex(BNO085_ADDRESS)} : ${hex(BNO085_ADDRESS_HIGH)};`,
+        "Wire.beginTransmission(addr);",
+        "Wire.write(setFeature, 21);",
+        "Wire.endTransmission();",
+        "for (int round = 0; round < 8; round++) {",
+        "  delay(20);",
+        "  if (Wire.requestFrom(addr, (uint8_t)4) != 4) continue;",
+        "  uint8_t head[4];",
+        "  for (int i = 0; i < 4; i++) head[i] = Wire.read();",
+        "  int len = (head[0] | (head[1] << 8)) & 0x7FFF;",
+        "  if (len <= 4 || len > 32) continue;",
+        "  if (Wire.requestFrom(addr, (uint8_t)len) != len) continue;",
+        "  uint8_t data[32];",
+        "  for (int i = 0; i < len; i++) data[i] = Wire.read();",
+        "  int k = (data[4] == 0xFB) ? 9 : 4;",
+        "  if (data[2] != 3 || data[k] != 0x05) continue;",
+        "  float q[4];",
+        "  for (int i = 0; i < 4; i++) q[i] = (int16_t)(data[k + 4 + 2 * i] | (data[k + 5 + 2 * i] << 8)) / 16384.0;",
+        "  float roll = atan2(2 * (q[3] * q[0] + q[1] * q[2]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])) * 180 / PI;",
+        "  float pitch = asin(constrain(2 * (q[3] * q[1] - q[2] * q[0]), -1, 1)) * 180 / PI;",
+        "  float yaw = atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2])) * 180 / PI;",
+        ...indent(say(label, t.orientationReading, "yaw, 1", "pitch, 1", "roll, 1")),
+        "  return;",
+        "}",
+        ...say(label, t.noAnswer),
       ]);
       loop.push(`${f}();`);
     },

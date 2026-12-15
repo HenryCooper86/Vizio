@@ -312,6 +312,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "常见的蓝色 1 路 5 V 继电器模块，使用 Songle SRD-05VDC-SL-C 继电器：一侧是 IN、VCC、GND，另一侧是 COM、NO、NC 接线端子。多数为低电平触发（IN 接 GND 时继电器吸合），“低”大约指 2 V 以下。在 3.3 V 主板上，用 5 V 供电的低电平触发模块可能无法可靠断开。继电器的转换触点额定值为 30 V 直流下 7 A。Vizio 只用于低压接线：请勿接入市电。",
   },
+  "neopixel-ring-16": {
+    description:
+      "Adafruit 的 NeoPixel 圆环：十六颗 WS2812 类 RGB 灯珠排在直径 44.5 mm 的圆周上，可以做头盔或徽章的灯环。接法和灯带一样：+5V、GND 和一根接到 DIN 的数据线（厂商页面没有给出焊盘名称，这里的名称是 Vizio 定的）；DOUT 把数据传给第二个灯环。每颗灯珠全白时最多 60 mA，所以一个灯环最多可达 960 mA。用 5 V 供电时，它的数据输入要 3.5 V 才读作高电平，所以 3.3 V 主板的信号要经过电平转换器。",
+  },
   "ws2812b-strip": {
     description:
       "一条（或一根、一圈）WS2812B 可寻址 RGB 灯珠，也就是常说的 NeoPixel：三根线，+5V、GND 和接到 DIN 的一根数据线。每颗灯珠全白时最多 60 mA，所以请设置灯带上有多少颗灯珠。用 5 V 供电时，它的数据输入要 3.5 V 才读作高电平，所以 3.3 V 主板的信号要经过电平转换器。请在 +5V 和 GND 之间并联一个 500–1000 µF 的电容。",
@@ -344,6 +348,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
   "mpu6050-gy521": {
     description:
       "MPU-6050 6 轴陀螺仪和加速度计的 GY-521 模块，板载 3.3 V 稳压器，I²C 上拉到 3.3 V。用 5 V 给它供电；SDA 和 SCL 接到主板的 I²C 引脚。",
+  },
+  bno085: {
+    description:
+      "Adafruit 的 BNO085 九轴（9-DOF）模块：加速度计、陀螺仪和磁力计，芯片自带传感器融合，以四元数报告模块朝向（偏航、俯仰和横滚由它算出），是头部追踪用的传感器。I²C 地址 0x4A（DI 为高电平时是 0x4B），供电 3 V 到 5 V；SCL 和 SDA 带电平转换和 10 kΩ 上拉。P0 和 P1 焊接跳线决定接口，出厂都是断开的，也就是 I²C，请不要改动。INT（低电平有效，数据就绪）和 RST（低电平有效）可以不接。芯片使用 SHTP 协议而不是寄存器，所以需要库，或者用控制台提供的辅助函数。",
   },
   bme280: {
     description:
@@ -433,6 +441,11 @@ export const PARTS_ZH: Record<string, PartZh> = {
       "装六节 AA 电池串联的塑料电池盒，带红色（+）和黑色（−）引线：用碱性电池时为 9 V，用 NiMH 电池时为 7.2 V。",
     settings: AA_SETTINGS,
   },
+  "lipo-1s": {
+    description:
+      "带 JST-PH 插头和保护电路的单节（1S）锂聚合物电池，例如 Adafruit 的 1200 mAh 电池：标称 3.7 V，充满时 4.2 V，3.0 V 时切断。它是小型可穿戴设备和 Pico 常用的电池；请用 TP4056 模块这样的单节充电器充电，不要用 2S 或 3S 平衡充电器。引线的额定电流是 2 A。",
+    settings: { capacityMah: { label: "容量", help: "你的电池上印的 mAh 数。" } },
+  },
   "lipo-2s": {
     description:
       "小型两节（2S）锂聚合物电池组，例如 1000 mAh 20C 的航模电池：标称 7.4 V，充满时 8.4 V。需要用 LiPo 平衡充电器充电。",
@@ -456,6 +469,15 @@ export const PARTS_ZH: Record<string, PartZh> = {
   lm2596: {
     description:
       "常见的蓝色可调 LM2596S 降压模块，带调节电位器和 IN+/IN−/OUT+/OUT− 焊盘。连接任何东西之前，先用万用表把输出调好；输入必须比输出至少高 2 V。",
+    settings: { outVolts: { label: "输出电压", help: "你用电位器调好的电压。连接输出之前请先测量。" } },
+  },
+  "tp4056-module": {
+    description:
+      "常见的带 DW01A 和 FS8205A 保护电路的 TP4056 1S 单节锂电池充电模块：5 V 输入接 IN+/IN−（USB 插座或焊盘），电池接 B+/B−，负载接 OUT+/OUT−，这是受保护的一侧。它以 1 A（估计值：很多模块是这样设置的）充到 4.2 V；OUT 焊盘给出的是电池电压，不是 5 V。请把负载接在 OUT+/OUT− 上，不要接在 B+/B− 上，否则保护电路不起作用。只能充一节电池，千万不要接 2S 电池组。",
+  },
+  mt3608: {
+    description:
+      "常见的 2 A 升压模块，使用 MT3608 芯片，带调节电位器和 VIN+/VIN−/VOUT+/VOUT− 焊盘：把 2 V 到 24 V 升到 5 V 到 28 V（比如把 3.7 V 的电池升到 5 V）。输出总是高于输入，大多数模块没有短路保护。连接任何东西之前，先用万用表调好电位器：输入接 5 V、输出什么都不接，转动电位器直到万用表读到你想要的电压；电位器调得太高会烧坏芯片或它供电的设备。",
     settings: { outVolts: { label: "输出电压", help: "你用电位器调好的电压。连接输出之前请先测量。" } },
   },
   "rdk-x5-power-adapter": {

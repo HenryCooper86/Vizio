@@ -389,6 +389,7 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
     imu: (j) => helperRead(j, "imu_accel"),
     climate: (j) => helperRead(j, "climate"),
     lux: (j) => helperRead(j, "lux"),
+    orientation: (j) => helperRead(j, "orientation"),
     tof: (j) => helperRead(j, "range_mm"),
     clock: (j) => helperRead(j, "rtc_time"),
     gps() {

@@ -12,10 +12,11 @@ import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BH1750, BNO085, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
+import { orientationPython } from "../devices/bno085Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 import { rtcNatives } from "./rtc";
 import {
@@ -540,6 +541,26 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
     );
   }
 
+  const headSensor = wiredOfType(board, BNO085)[0];
+  const headSda = headSensor && setupPinOf(headSensor, "sda");
+  const headScl = headSensor && setupPinOf(headSensor, "scl");
+  if (headSensor && headSda && headScl && headSda.number === "2" && headScl.number === "3") {
+    imports.add("import time").add("import math").add("from smbus2 import SMBus, i2c_msg");
+    natives.orientation = fn("orientation", () => {
+      const o = orientationAt((a) => (bus1Wired() ? board.i2cDevice(a)?.i2c : null), board.now());
+      if (o === null) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return list(o.map((v) => float(v)), true);
+    });
+    src.push(
+      "def orientation():",
+      "    # BNO085 at 0x4A on I2C bus 1 (0x4B with DI high): switch the rotation vector on, read its packet, turn the quaternion into (yaw, pitch, roll) in degrees",
+      "    # (it takes no register byte before a read, so the reads are plain i2c_rdwr messages)",
+      "    with SMBus(1) as bus:",
+      ...orientationPython("smbus", "        "),
+      "",
+    );
+  }
+
   const rtc = wiredOfType(board, DS3231)[0];
   const rtcSda = rtc && setupPinOf(rtc, "sda");
   const rtcScl = rtc && setupPinOf(rtc, "scl");
@@ -679,6 +700,8 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
   // A WS2812B strip: the Pi 5 can only clock it out of the SPI MOSI pin, GPIO10.
   addPixelsHelper(board, natives, src, { mosi: "10", where: "the SPI0 MOSI pin (GPIO10)", busLine: "SPI_BUS = 0  # SPI0: enable it with dtparam=spi=on in /boot/firmware/config.txt" });
 
+  // One smbus2 import line when a helper needs i2c_msg too.
+  if (imports.has("from smbus2 import SMBus, i2c_msg")) imports.delete("from smbus2 import SMBus");
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
   return { modules: { gpiozero, "gpiozero.tones": tones, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };
 }

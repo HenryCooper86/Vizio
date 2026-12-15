@@ -97,6 +97,11 @@ const JD_URLS: [string, string][] = [
   ["lipo-2s", "https://search.jd.com/Search?keyword=2S%207.4V%20%E9%94%82%E7%94%B5%E6%B1%A0%20%E8%88%AA%E6%A8%A1%201000mAh&enc=utf-8"],
   ["lipo-3s", "https://search.jd.com/Search?keyword=3S%2011.1V%20%E9%94%82%E7%94%B5%E6%B1%A0%20%E8%88%AA%E6%A8%A1%201000mAh&enc=utf-8"],
   ["lm2596", "https://search.jd.com/Search?keyword=LM2596%20%E9%99%8D%E5%8E%8B%E6%A8%A1%E5%9D%97%20DC-DC%20%E5%8F%AF%E8%B0%83&enc=utf-8"],
+  ["bno085", "https://search.jd.com/Search?keyword=BNO085%20%E4%B9%9D%E8%BD%B4%E5%A7%BF%E6%80%81%E4%BC%A0%E6%84%9F%E5%99%A8%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["lipo-1s", "https://search.jd.com/Search?keyword=3.7V%20%E9%94%82%E7%94%B5%E6%B1%A0%20%E8%81%9A%E5%90%88%E7%89%A9%201200mAh%20JST&enc=utf-8"],
+  ["tp4056-module", "https://search.jd.com/Search?keyword=TP4056%20%E5%85%85%E7%94%B5%E6%A8%A1%E5%9D%97%20%E5%B8%A6%E4%BF%9D%E6%8A%A4%20Type-C&enc=utf-8"],
+  ["mt3608", "https://search.jd.com/Search?keyword=MT3608%20%E5%8D%87%E5%8E%8B%E6%A8%A1%E5%9D%97%20DC-DC%20%E5%8F%AF%E8%B0%83&enc=utf-8"],
+  ["neopixel-ring-16", "https://search.jd.com/Search?keyword=NeoPixel%20%E5%9C%86%E7%8E%AF%2016%E4%BD%8D%20WS2812&enc=utf-8"],
   ["rdk-x5-power-adapter", "https://search.jd.com/Search?keyword=RDK%20X5%20%E7%94%B5%E6%BA%90%E9%80%82%E9%85%8D%E5%99%A8%205V5A%2027W&enc=utf-8"],
   ["rdk-x5-poe-module", "https://search.jd.com/Search?keyword=RDK%20X5%20PoE%20%E4%BE%9B%E7%94%B5%E6%A8%A1%E5%9D%97&enc=utf-8"],
   // Added with the part (R157), after the refactor this list pins.

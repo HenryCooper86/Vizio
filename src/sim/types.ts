@@ -34,6 +34,7 @@ export type SimVisual =
   | { kind: "button"; pressed: boolean }
   | { kind: "line"; dark: boolean } // an IR line sensor over a dark (non-reflective) surface
   | { kind: "imu"; pitch: number; roll: number } // degrees
+  | { kind: "head"; yaw: number; pitch: number; roll: number } // an orientation sensor (BNO085): the three angles of the head it rides on, degrees
   | { kind: "climate"; celsius: number; humidity: number; hpa: number | null } // °C, %RH, hPa (null: the sensor has no pressure, as the DHT22)
   | { kind: "lux"; lux: number } // a light sensor (BH1750): the illuminance it sees, in lux
   | { kind: "clock"; text: string } // a real-time clock (DS3231): the date and time it holds, "YYYY-MM-DD HH:MM:SS"
@@ -70,7 +71,7 @@ export type BoardPinState =
 /** A knob in the scene strip: what the world does to a sensor. Labels come from i18n by `id`. */
 export type SceneKnob =
   | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" | "mm" }
-  | { id: "pitch" | "roll" | "latitude" | "longitude"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
+  | { id: "pitch" | "roll" | "yaw" | "latitude" | "longitude"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
   | { id: "charge" | "light" | "humidity" | "moisture" | "stickX" | "stickY" | "turn"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
   | { id: "position"; kind: "range"; min: number; max: number; step: number; value: number; unit: "detents" }
   | { id: "temperature"; kind: "range"; min: number; max: number; step: number; value: number; unit: "degC" }

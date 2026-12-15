@@ -6,6 +6,7 @@
 //   Pi 5, RDK  `pixels(colours)`: a list of (r, g, b), as the real helper in the shown code sends it over SPI
 
 import { PIXELS_SPI_PY } from "../devices/pixelPython";
+import { PIXEL_TYPES } from "../devices/ws2812b";
 import type { Device, SimBoard } from "../types";
 import { NONE, PyError, asInt, cls, fn, instance, int, list, module, parseArgs, type PyValue } from "./eval";
 
@@ -101,7 +102,7 @@ export function addPixelsHelper(
   src: string[],
   opts: { mosi: string; where: string; busLine: string },
 ): void {
-  const strip = board.devices.find((d) => d.part.type === WS2812B && d.pins.some((p) => p.devicePin === "din"));
+  const strip = board.devices.find((d) => PIXEL_TYPES.includes(d.part.type) && d.pins.some((p) => p.devicePin === "din"));
   const din = strip?.pins.find((p) => p.devicePin === "din")?.boardPin;
   if (!strip || !din) return;
   natives.pixels = fn("pixels", (a, k) => {

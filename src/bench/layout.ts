@@ -66,6 +66,7 @@ const LOOK_BY_TYPE: Record<string, Look> = {
   "n20-encoder-motor": "motor",
   "nema17-stepper": "motor",
   "ws2812b-strip": "strip",
+  "neopixel-ring-16": "strip",
   "ssd1306-oled-i2c": "screen",
   "lcd-1602-i2c": "screen",
   "max7219-matrix": "screen",

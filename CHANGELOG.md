@@ -22,6 +22,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - The 3D robot fits the view, its joints turn at a servo's speed instead of jumping, and the servo that moved is marked in the joint list, on the robot and in the diagram. The 3D tab opens taller and starts loading sooner.
 - The overview page has a new section, "From a plan to a robot that moves", with a card for each of Connect it for me, the starter program, the self-running console, live wires, the 3D robots, the bench's wires, the Picture view, the breadboard, the KiCad schematic, Find the fault, Wokwi import and the wiring guides. More in the box adds real MicroPython, Vizio Lab and the real board monitor, and the exports, the steps and the limits name what is new.
 
+- Parts for a helmet or wearable HUD: the BNO085 head tracker (drag Yaw, Pitch and Roll; `read orientation` in the Serial Monitor, `orientation()` in Python), the 1S LiPo cell, the TP4056 charger module, the MT3608 boost converter and the 16-LED NeoPixel ring.
+
 ### Changed
 
 - Screens have their own library category, Displays: the SSD1306 OLED, the LCD 1602 and the MAX7219 matrix are there now, between Sensors and Power. They look and export as before.

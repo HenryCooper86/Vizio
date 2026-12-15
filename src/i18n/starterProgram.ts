@@ -95,6 +95,7 @@ export interface StarterMessages {
   climate: string;
   climateMaths: string;
   lux: string;
+  orientation: string;
   tof: string;
   clock: string;
   gps: string;
@@ -146,6 +147,7 @@ export interface StarterMessages {
   imuReading: string;
   climateReading: string;
   luxReading: string;
+  orientationReading: string;
   tofReading: string;
   tofNothing: string;
   clockUnset: string;
@@ -254,6 +256,7 @@ const en: StarterMessages = {
   imu: "Acceleration (16384 counts is 1 g), temperature, and turn rate (131 counts is 1 degree a second)",
   climate: "The BME280 is at 0x77, or 0x76 with SDO on GND. Read its calibration, take one measurement, then work out the values",
   climateMaths: "The formulas from Bosch's BME280 data sheet (section 8.1)",
+  orientation: "The BNO085 is at 0x4A, or 0x4B with DI held high, and speaks SHTP: send a Set Feature packet for the rotation vector, read the packet header, then the packet again at the length it gives. The report holds a quaternion as four Q14 numbers; yaw, pitch and roll are worked out from it",
   lux: "The BH1750 is at 0x23, or 0x5C with ADDR held high. Start measuring, wait for the first result; lux is the count divided by 1.2",
   tof: "One measurement, in millimetres",
   clock: "The DS3231 keeps the time in seven registers, two decimal digits to a byte; bit 7 of register 0x0F says its clock stopped",
@@ -315,6 +318,7 @@ const en: StarterMessages = {
   imuReading: "acceleration {0} {1} {2} g, turning {3} {4} {5} deg/s",
   climateReading: "{0} C, humidity {1} %, pressure {2} hPa",
   luxReading: "{0} lx",
+  orientationReading: "yaw {0} deg, pitch {1} deg, roll {2} deg",
   tofReading: "{0} mm",
   tofNothing: "nothing in range",
   clockUnset: "the clock was never set, or its battery ran out",
@@ -422,6 +426,7 @@ const zh: StarterMessages = {
   imu: "加速度（16384 为 1 g）、温度和转动速度（131 为每秒 1 度）",
   climate: "BME280 的地址是 0x77，SDO 接 GND 时是 0x76。先读校准参数，测量一次，再算出数值",
   climateMaths: "Bosch 的 BME280 数据手册（8.1 节）里的公式",
+  orientation: "BNO085 的地址是 0x4A，DI 为高电平时是 0x4B，使用 SHTP 协议：先发送一个打开旋转矢量的 Set Feature 数据包，读数据包头，再按它给出的长度重新读取整个数据包。报告里是四个 Q14 数表示的四元数，偏航、俯仰和横滚由它算出",
   lux: "BH1750 的地址是 0x23，ADDR 为高电平时是 0x5C。开始测量，等第一个结果；光照度等于计数值除以 1.2",
   tof: "测量一次，单位是毫米",
   clock: "DS3231 用七个寄存器保存时间，每个字节存两位十进制数；寄存器 0x0F 的第 7 位表示时钟停过",
@@ -483,6 +488,7 @@ const zh: StarterMessages = {
   imuReading: "加速度 {0} {1} {2} g，转动 {3} {4} {5} 度/秒",
   climateReading: "{0} °C，湿度 {1} %，气压 {2} hPa",
   luxReading: "{0} lx",
+  orientationReading: "偏航 {0} 度，俯仰 {1} 度，横滚 {2} 度",
   tofReading: "{0} 毫米",
   tofNothing: "范围内没有物体",
   clockUnset: "时钟还没有设置过，或者电池用完了",

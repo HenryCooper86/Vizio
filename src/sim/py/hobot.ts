@@ -17,10 +17,11 @@ import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BH1750, BNO085, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
+import { orientationPython } from "../devices/bno085Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 import { rtcNatives } from "./rtc";
 import {
@@ -350,6 +351,24 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
+  const headSensor = wiredOfType(board, BNO085)[0];
+  if (headSensor && onI2c(headSensor)) {
+    imports.add("import time").add("import math").add("from smbus2 import SMBus, i2c_msg");
+    natives.orientation = fn("orientation", () => {
+      const o = orientationAt((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (o === null) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return list(o.map((v) => float(v)), true);
+    });
+    src.push(
+      "def orientation():",
+      "    # BNO085 at 0x4A (0x4B with DI high): switch the rotation vector on, read its packet, turn the quaternion into (yaw, pitch, roll) in degrees",
+      "    # (it takes no register byte before a read, so the reads are plain i2c_rdwr messages)",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...orientationPython("smbus", "        "),
+      "",
+    );
+  }
+
   const rtc = wiredOfType(board, DS3231)[0];
   if (rtc && onI2c(rtc)) {
     imports.add("from smbus2 import SMBus");
@@ -488,11 +507,13 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.lux || natives.rtc_time || natives.servo_driver || natives.range_mm)
+  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.lux || natives.orientation || natives.rtc_time || natives.servo_driver || natives.range_mm)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   // A WS2812B strip: Hobot.GPIO has no NeoPixel driver, so the helper clocks the strip out of the SPI MOSI pin (header pin 19).
   addPixelsHelper(board, natives, src, { mosi: "19", where: "the SPI MOSI pin (header pin 19)", busLine: "SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it" });
 
+  // One smbus2 import line when a helper needs i2c_msg too.
+  if (imports.has("from smbus2 import SMBus, i2c_msg")) imports.delete("from smbus2 import SMBus");
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
   return { modules: { "Hobot.GPIO": gpio, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };
 }

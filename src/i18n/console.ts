@@ -47,6 +47,7 @@ export interface ConsoleMessages {
     pressed: string;
     dark: string;
     pitch: string;
+    yaw: string;
     roll: string;
     temperature: string;
     humidity: string;
@@ -169,6 +170,7 @@ const en: ConsoleMessages = {
     pressed: "Pressed",
     dark: "Dark surface",
     pitch: "Pitch",
+    yaw: "Yaw",
     roll: "Roll",
     temperature: "Temperature",
     humidity: "Humidity",
@@ -288,6 +290,7 @@ const zh: ConsoleMessages = {
     pressed: "按下",
     dark: "深色表面",
     pitch: "俯仰",
+    yaw: "偏航",
     roll: "横滚",
     temperature: "温度",
     humidity: "湿度",
