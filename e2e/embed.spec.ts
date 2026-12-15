@@ -6,7 +6,7 @@ import { test, expect } from "./fixtures";
 async function shareLink(page: import("@playwright/test").Page): Promise<string> {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.getByText("Link copied")).toBeVisible();
   return page.evaluate(() => navigator.clipboard.readText());
 }

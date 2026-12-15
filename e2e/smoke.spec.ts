@@ -118,7 +118,7 @@ test("share link opens read-only", async ({ page, context }) => {
   await page.getByRole("button", { name: "Mark wired" }).click();
   const count = await page.locator("[data-part]").count();
 
-  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("#d=");
   const link = await page.evaluate(() => navigator.clipboard.readText());
 
@@ -430,7 +430,7 @@ for (const width of [940, 800]) {
     const height = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
     expect(height).toBeLessThan(70);
     await expect(page.getByRole("button", { name: "Designs" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
   });
 }
 
