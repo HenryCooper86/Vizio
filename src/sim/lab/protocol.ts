@@ -31,9 +31,12 @@ export const LAB_IMAGE_BY_FAMILY: Readonly<Record<LabFamily, string>> = Object.f
  * The lab images' version: package.json's, which `lab/publish.sh` tags the
  * images with (a test keeps the two in step). The panel's `docker run` line
  * names this tag, so a maker who copies it gets these images and never a
- * stale `latest` from Docker's cache; bump it with any change under `lab/`.
+ * stale `latest` from Docker's cache; bump it with any change under `lab/`, and
+ * with a new part or device model: the companion bundles the catalog, the design
+ * schema and the simulator, so an older image refuses a design with a newer part
+ * (ruling R208).
  */
-export const LAB_VERSION = "1.0.6";
+export const LAB_VERSION = "1.0.7";
 /** A family's image at this site's version. */
 export const labImage = (family: LabFamily): string => `${LAB_IMAGE_BY_FAMILY[family]}:${LAB_VERSION}`;
 /**
