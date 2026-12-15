@@ -27,6 +27,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 - Parts for a helmet or wearable HUD: the BNO085 head tracker (drag Yaw, Pitch and Roll; `read orientation` in the Serial Monitor, `orientation()` in Python), the 1S LiPo cell, the TP4056 charger module, the MT3608 boost converter and the 16-LED NeoPixel ring.
 
+- Two head-up display examples: Helmet HUD (an ESP32-S3 with a 0.49 inch OLED for a visor, a BNO085 head tracker and a 16-LED ring, on a 1S LiPo with a TP4056 charger and two 5 V boosts) and AR glasses (a Raspberry Pi 4 sending its picture over micro-HDMI to a micro OLED kit, with a BNO085). The ESP32-S3 now has an example too.
+
 ### Changed
 
 - Screens have their own library category, Displays: the SSD1306 OLED, the LCD 1602 and the MAX7219 matrix are there now, between Sensors and Power. They look and export as before.

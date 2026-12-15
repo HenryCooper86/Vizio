@@ -34,6 +34,8 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pi4-motion-camera": { title: "Motion camera", blurb: "A Raspberry Pi 4 with a Camera Module 3 takes a picture when its PIR sensor sees movement or its button is pressed, with a light and a buzzer to say so." },
     "picow-matrix-sign": { title: "Matrix sign", blurb: "A Raspberry Pi Pico W draws on a MAX7219 LED matrix through a level shifter, since the matrix reads 3.5 V as high; the matrix has its own pack of four rechargeable AA cells and a button changes the message." },
     "c3-distance-gauge": { title: "Distance gauge", blurb: "An ESP32-C3-DevKitM-1 reads a VL53L0X distance sensor and shows the distance on an OLED display, both on its one I²C bus, with a light and a buzzer for when something is too close." },
+    "s3-helmet-hud": { title: "Helmet HUD", blurb: "An ESP32-S3 reads a BNO085 head tracker and writes to a 0.49 inch OLED for a visor to reflect, and lights a 16-LED ring. A 1S LiPo on a TP4056 charger feeds two 5 V boosts, one for the board and one for the ring." },
+    "pi4-ar-glasses": { title: "AR glasses", blurb: "A Raspberry Pi 4 sends its picture over micro-HDMI to a 0.71 inch micro OLED kit on its own USB-C supply, and reads a BNO085 head tracker on its I²C pins." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -60,6 +62,8 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pi4-motion-camera": { title: "移动侦测相机", blurb: "Raspberry Pi 4 配 Camera Module 3，在人体红外传感器检测到有人移动或按下按钮时拍照，并用指示灯和蜂鸣器提示。" },
     "picow-matrix-sign": { title: "点阵显示牌", blurb: "Raspberry Pi Pico W 通过电平转换器驱动 MAX7219 LED 点阵，因为点阵要到 3.5 V 才算高电平；点阵由单独的 4 节 AA 充电电池供电，按钮用来切换显示的信息。" },
     "c3-distance-gauge": { title: "测距仪", blurb: "ESP32-C3-DevKitM-1 读取 VL53L0X 测距传感器，并把距离显示在 OLED 显示屏上，两者共用它唯一的 I²C 总线；物体过近时指示灯亮起、蜂鸣器发声。" },
+    "s3-helmet-hud": { title: "头盔抬头显示", blurb: "ESP32-S3 读取 BNO085 头部姿态传感器，把内容写到 0.49 英寸 OLED 上，由面罩反射出来，并点亮 16 灯的灯环。1S 锂电池接在 TP4056 充电模块上，为两个 5 V 升压模块供电：一个给主板，一个给灯环。" },
+    "pi4-ar-glasses": { title: "AR 眼镜", blurb: "树莓派 4 通过 micro-HDMI 把画面送到 0.71 英寸 micro OLED 套件，套件由自己的 USB-C 电源供电；树莓派还通过 I²C 引脚读取 BNO085 头部姿态传感器。" },
   },
 };
 

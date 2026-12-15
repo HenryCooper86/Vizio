@@ -60,9 +60,12 @@ export const tp4056Module: PartDef = {
       maxInVolts: IN_MAX,
       drawMa: IN_PEAK,
       typicalMa: IN_TYPICAL,
-      required: true,
+      // Not required: OUT+ is fed from the cell on B+ through the protection
+      // (DW01A and FS8205A), so the module works on the cell alone; IN+ and IN−
+      // matter only while a USB supply charges it. A design that never wires
+      // them is a device that is charged by plugging into the module's socket.
     },
-    { id: "in_minus", label: "IN−", kind: "ground", group: "input", side: "left", required: true },
+    { id: "in_minus", label: "IN−", kind: "ground", group: "input", side: "left" },
     // The cell. The charger holds it to 4.2 V, so a pack of more cells here is
     // an over-voltage. The cell supplies the output pads, and its current is
     // drawn on its own account: a battery on B+ is the supply of OUT+.

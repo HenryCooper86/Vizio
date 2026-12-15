@@ -45053,7 +45053,6 @@
             "source": "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf",
             "value": 4
           },
-          "required": true,
           "side": "left",
           "typicalMa": {
             "estimate": true,
@@ -45066,7 +45065,6 @@
           "id": "in_minus",
           "kind": "ground",
           "label": "IN−",
-          "required": true,
           "side": "left"
         },
         {

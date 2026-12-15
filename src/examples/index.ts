@@ -22,6 +22,7 @@ import { pi5Humanoid } from "./pi5Humanoid";
 import { pi5DualArm, pi5G2, pi5RobotDog, pi5WheeledDog } from "./pi5Robots";
 import { esp32CameraSlider, picoSunTracker, unoPlantMonitor } from "./sensorProjects";
 import { c3DistanceGauge, megaGpsRover, pi4MotionCamera, picoWMatrixSign } from "./newBoards";
+import { pi4ArGlasses, s3HelmetHud } from "./hudProjects";
 
 export type ExampleId =
   | "obstacle-car"
@@ -47,7 +48,9 @@ export type ExampleId =
   | "mega-gps-rover"
   | "pi4-motion-camera"
   | "picow-matrix-sign"
-  | "c3-distance-gauge";
+  | "c3-distance-gauge"
+  | "s3-helmet-hud"
+  | "pi4-ar-glasses";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -87,5 +90,7 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "pi4-motion-camera", board: "raspberry-pi-4", build: pi4MotionCamera },
   { id: "picow-matrix-sign", board: "pi-pico-w", build: picoWMatrixSign },
   { id: "c3-distance-gauge", board: "esp32-c3-devkitm-1", build: c3DistanceGauge },
+  { id: "s3-helmet-hud", board: "esp32-s3-devkitc-1", build: s3HelmetHud },
+  { id: "pi4-ar-glasses", board: "raspberry-pi-4", build: pi4ArGlasses },
 ];
 
