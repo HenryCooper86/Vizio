@@ -115,6 +115,18 @@ describe("pin spots on the parts' shapes (R182)", () => {
     expect(at("esp32-c3-devkitm-1", "gpio21")).toEqual([34.29, 1.27]);
   });
 
+  it("match Adafruit's board files on the MAX17048 and HUSB238 breakouts (R207)", () => {
+    // Adafruit-MAX17048-PCB: JP1 1X06 at (12.7, 2.54), VIN, GND, SCL, SDA, INT, QStart at x 6.35 to 19.05.
+    expect(at("max17048-fuel-gauge", "vin")).toEqual([6.35, 2.54]);
+    expect(at("max17048-fuel-gauge", "scl")).toEqual([11.43, 2.54]);
+    expect(at("max17048-fuel-gauge", "qstart")).toEqual([19.05, 2.54]);
+    // Adafruit-USB-Type-C-Power-Delivery-Dummy-Breakout-PCB: JP3 SDA, SCL, V+ at x 2.54, 5.08, 7.62; JP4 GND at x 12.7 (D- and D+ are not pins here); y 2.54.
+    expect(at("husb238-pd", "sda")).toEqual([2.54, 2.54]);
+    expect(at("husb238-pd", "scl")).toEqual([5.08, 2.54]);
+    expect(at("husb238-pd", "vplus")).toEqual([7.62, 2.54]);
+    expect(at("husb238-pd", "gnd")).toEqual([12.7, 2.54]);
+  });
+
   it("leave unmapped what no document places", () => {
     // The RDK boards' header row order is an assumption in their shapes; the Nano's ICSP and the A4988's rows are unsaid.
     for (const type of ["rdk-x5", "rdk-x3", "rdk-s100", "rdk-x3-module", "a4988", "drv8825"]) expect(pinSpots(SHAPES[type]).size, type).toBe(0);

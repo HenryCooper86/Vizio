@@ -693,7 +693,7 @@
           "group": "header",
           "id": "sck",
           "kind": "input",
-          "label": "SCK",
+          "label": "SCLK",
           "logic": {
             "followsPin": "vcc"
           },
@@ -17664,7 +17664,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/adafruit/Adafruit-MAX17048-PCB",
-            "value": 1.5
+            "value": 1.8
           },
           "group": "header",
           "id": "vin",
@@ -22125,8 +22125,9 @@
           "drawsFrom": {
             "converter": "switching",
             "efficiency": {
+              "estimate": true,
               "source": "https://www.pololu.com/product/2872",
-              "value": 0.85
+              "value": 0.8
             },
             "pins": [
               "vin"
@@ -22189,12 +22190,17 @@
           "logic": {
             "followsPin": "vin"
           },
+          "maxSignalVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
           "minHigh": {
             "source": "https://www.pololu.com/product/2872",
             "value": 0.8
           },
           "pullUp": true,
-          "side": "left"
+          "side": "left",
+          "tolerant5V": true
         },
         {
           "group": "header",
@@ -22272,12 +22278,17 @@
           "logic": {
             "followsPin": "vin"
           },
+          "maxSignalVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
           "minHigh": {
             "source": "https://www.pololu.com/product/2872",
             "value": 0.8
           },
           "pullUp": true,
-          "side": "left"
+          "side": "left",
+          "tolerant5V": true
         },
         {
           "group": "header",
@@ -22292,8 +22303,9 @@
           "drawsFrom": {
             "converter": "switching",
             "efficiency": {
+              "estimate": true,
               "source": "https://www.pololu.com/product/2872",
-              "value": 0.85
+              "value": 0.8
             },
             "pins": [
               "vin"
@@ -22356,12 +22368,17 @@
           "logic": {
             "followsPin": "vin"
           },
+          "maxSignalVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
           "minHigh": {
             "source": "https://www.pololu.com/product/2872",
             "value": 0.8
           },
           "pullUp": true,
-          "side": "left"
+          "side": "left",
+          "tolerant5V": true
         },
         {
           "group": "header",
@@ -22439,12 +22456,17 @@
           "logic": {
             "followsPin": "vin"
           },
+          "maxSignalVolts": {
+            "source": "https://www.pololu.com/product/2872",
+            "value": 16
+          },
           "minHigh": {
             "source": "https://www.pololu.com/product/2872",
             "value": 0.8
           },
           "pullUp": true,
-          "side": "left"
+          "side": "left",
+          "tolerant5V": true
         },
         {
           "group": "header",
@@ -22498,8 +22520,9 @@
           "drawsFrom": {
             "converter": "switching",
             "efficiency": {
+              "estimate": true,
               "source": "https://www.pololu.com/product/2836",
-              "value": 0.85
+              "value": 0.8
             },
             "pins": [
               "vin"
@@ -45665,6 +45688,11 @@
     "pins": {
       "(no settings)": [
         {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/22070a.pdf",
+            "value": 0.22
+          },
           "group": "header",
           "id": "vin",
           "kind": "power-in",
@@ -45678,7 +45706,12 @@
             "value": 3.3
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/22070a.pdf",
+            "value": 0.12
+          }
         },
         {
           "drawsFrom": {

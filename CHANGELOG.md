@@ -42,6 +42,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Fixed
 
+- Corrections from a second review of the wearable power and screen parts: the HUSB238's current options say what the chip asks for (1.25, 2.25, 3.25 A) and that it falls back to a lower voltage if the charger can't give it, and a reset returns to the jumper voltage; the Pololu regulators read 80% efficient on a cell; the S9V11F3S5's EN takes up to 16 V; the MAX17048's and the Sharp LCD's supply currents; and the Picture view places the MAX17048's and HUSB238's pins from Adafruit's board files.
 - The wiring guides and Connect it for me put the LD19 LiDAR and the bus servo adapter on serial pins that the board's own USB chip holds: the LD19 on the three ESP32 boards, the adapter on those and the Mega. They now go to free pins, and the checks' advice names those pins first. If you wired either from its guide to GPIO1 or GPIO3 (GPIO43 or GPIO44 on the S3, GPIO20 or GPIO21 on the C3, D1 on the Mega), move those wires to the pins the guide now gives.
 - The NRF24L01's guides for the ESP32-S3 and the ESP32-C3 put two of its signals on one pin, CE with a data line and CSN with another, and said all checks passed. Each signal now has its own pin. If you wired a radio from either guide, move CE and CSN to the pins it now gives.
 - On the Raspberry Pi, Pico and RDK boards, the GPS and Bluetooth modules were put on pins with no serial port. They now go to one.

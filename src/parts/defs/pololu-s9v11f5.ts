@@ -24,6 +24,11 @@ const IN_TYPICAL: Figure = { value: 0.15, source: PAGE, estimate: true };
 // current reads high rather than low. Its efficiency graph at 3.6 V in runs
 // from about 88% at light load to 80% at 1.15 A.
 const EFFICIENCY: Figure = { value: 0.85, source: PAGE };
+// On the cell range (3 to 4.2 V in) Pololu's efficiency graphs at a 3.6 V
+// input read about 80% near the cell budgets, down to 72 to 74% at the top of
+// the range, so the low end of the family's 85 to 95% is too kind there: an
+// estimate read off the graph, which keeps the input current from reading low.
+const EFFICIENCY_CELL: Figure = { value: 0.8, source: PAGE, estimate: true };
 
 // The output current depends on the input voltage (the "Maximum continuous
 // output current" graph), so the budget follows a setting. "Max continuous
@@ -63,7 +68,7 @@ function pins(s: SettingValues): PinDef[] {
       side: "right",
       volts: { value: 5, source: PAGE },
       maxCurrentMa: budget(String(s.input)),
-      drawsFrom: { pins: ["vin"], converter: "switching", efficiency: EFFICIENCY },
+      drawsFrom: { pins: ["vin"], converter: "switching", efficiency: s.input === "cell" ? EFFICIENCY_CELL : EFFICIENCY },
       required: true,
     },
   ];

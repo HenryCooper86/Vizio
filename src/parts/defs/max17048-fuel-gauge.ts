@@ -27,8 +27,9 @@ const VIN_MAX: Figure = { value: 5, source: ADA };
 // Estimate. No document gives VIN's current. The board file puts 10 kΩ in
 // series with the green LED and 10 kΩ pull-ups on SCL, SDA and INT, so at 5 V
 // the LED takes about 0.3 mA and each pulled-up line at most 0.5 mA while it
-// is held low: 1.5 mA is a ceiling, 0.3 mA the usual.
-const VIN_PEAK: Figure = { value: 1.5, source: BOARD, estimate: true };
+// is held low: three lines (SCL, SDA, INT) at 0.5 mA plus the LED's 0.3 mA
+// make 1.8 mA, a ceiling; 0.3 mA the usual.
+const VIN_PEAK: Figure = { value: 1.8, source: BOARD, estimate: true };
 const VIN_TYPICAL: Figure = { value: 0.3, source: BOARD, estimate: true };
 
 // "Supply Voltage VDD 2.5 … 4.5 V" and "Supply Current … Active mode 23 typ,
@@ -60,7 +61,7 @@ export const max17048FuelGauge: PartDef = {
   name: "MAX17048 LiPo fuel gauge",
   category: "Sensors",
   description:
-    "Adafruit's MAX17048 LiPoly/LiIon fuel gauge and battery monitor (product 5580): it reports a single cell's voltage and its percent charge over I²C at 0x36, and can pull INT low when the charge or the voltage crosses a threshold. The chip is powered by the cell, not by VIN: with no battery on Bat (or one under 2.5 V) it does not answer on the bus at all. VIN (3 V to 5 V, your logic level) feeds only the 10 kΩ pull-ups on SCL, SDA and INT and the power LED. Bat is the cell's positive lead: the two JST-PH ports and the Bat pad are one connection, so put the battery on one port and the load or charger on the other (watch the polarity of a cell that is not Adafruit's). INT is open drain, pulled up to VIN; QStart resets the chip's gauge when taken high (it is pulled low on the board). Use a 1S cell, 3.7 V nominal and 4.2 V full.",
+    "Adafruit's MAX17048 LiPoly/LiIon fuel gauge and battery monitor (product 5580): it reports a single cell's voltage and its percent charge over I²C at 0x36, and can pull INT low when the charge or the voltage crosses a threshold. The chip is powered by the cell, not by VIN: with no battery on Bat (or one under 2.5 V) it does not answer on the bus at all. VIN (3 V to 5 V, your logic level) feeds only the 10 kΩ pull-ups on SCL, SDA and INT and the power LED. The chip's own VDD is set by a jumper on the back, to Bat as shipped; moved to Vin at 5 V it would pass VDD's 4.5 V maximum. Bat is the cell's positive lead: the two JST-PH ports and the Bat pad are one connection, so put the battery on one port and the load or charger on the other (watch the polarity of a cell that is not Adafruit's). INT is open drain, pulled up to VIN; QStart resets the chip's gauge when taken high (it is pulled low on the board). Use a 1S cell, 3.7 V nominal and 4.2 V full.",
   keywords: ["max17048", "fuel gauge", "battery monitor", "battery gauge", "lipo gauge", "state of charge", "soc", "i2c", "stemma qt", "qwiic", "adafruit 5580", "battery level", "percent", "helmet", "wearable"],
   priceUsd: 5.95,
   priceCny: estimatedCny(5.95, "MAX17048 锂电池 电量计 模块"),

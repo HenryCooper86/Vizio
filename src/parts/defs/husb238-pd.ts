@@ -21,6 +21,11 @@ const VOLTS = ["5", "9", "12", "15", "18", "20"];
 // "You can also select the desired current from 2A to 3A … To select 3A, leave
 // both the 1A and 2A jumpers open" (Adafruit).
 const AMPS = ["1", "2", "3"];
+// What the chip asks for (datasheet Table 6, the ISET pin): ISET to GND asks
+// 1.25 A, 13.7 kΩ asks 2.25 A, open asks 3.25 A. It takes a charger's offer
+// only if that offer's current is at least the asked current, else it falls
+// back to the highest voltage whose offer passes.
+const ASKS: Record<string, string> = { "1": "1.25", "2": "2.25", "3": "3.25" };
 
 function pins(s: SettingValues): PinDef[] {
   const volts = Number(s.volts);
@@ -36,6 +41,8 @@ function pins(s: SettingValues): PinDef[] {
       group: "output",
       side: "right",
       volts: { value: volts, source: GUIDE },
+      // The V+ budgets 1000/2000/3000 mA are conservative: the chip asks a little
+      // more (1.25, 2.25 or 3.25 A, Table 6), so the charger gives at least these.
       maxCurrentMa: { value: amps * 1000, source: GUIDE } satisfies Figure,
       required: true,
     },
@@ -64,7 +71,7 @@ export const husb238Pd: PartDef = {
   name: "HUSB238 USB-C PD dummy breakout",
   category: "Power",
   description:
-    "Adafruit's USB Type C Power Delivery Dummy Breakout (product 5807), on Hynetek's HUSB238: plug a USB-C power-delivery charger into its socket and it asks the charger for 5, 9, 12, 15, 18 or 20 V, then gives that voltage on V+ and GND (and the terminal block). It is the supply here: the charger it plugs into is not a part, and the part always has it. No microcontroller is needed: the jumpers set the request, 5 V and 1 A as shipped (cut the 5 V jumper and close the 9, 12, 15 or 18 V one; leave every voltage jumper open for 20 V, or the highest the charger offers; close 2 A, or open both current jumpers for 3 A). Over I²C (0x08, SDA and SCL, which need pull-ups to your logic level, as the board has none) a program can read what the charger offers and pick a voltage instead; the jumpers set what it asks for at power-up. V+ is the output at whatever voltage is chosen, up to 20 V, so check it before wiring anything that takes less. If the charger cannot give the current you ask for, the chip may settle on a different voltage. The D+ and D− data pads are left out.",
+    "Adafruit's USB Type C Power Delivery Dummy Breakout (product 5807), on Hynetek's HUSB238: plug a USB-C power-delivery charger or power bank into its socket and it asks the charger for 5, 9, 12, 15, 18 or 20 V, then gives that voltage on V+ and GND (and the terminal block). It is the supply here: the charger it plugs into is not a part, and the part always has it. No microcontroller is needed: the jumpers set the request, 5 V and 1 A as shipped (cut the 5 V jumper and close the 9, 12, 15 or 18 V one; leave every voltage jumper open for 20 V, or the highest the charger offers; close 2 A, or open both current jumpers for 3 A). Over I²C (0x08, SDA and SCL, which need pull-ups to your logic level, as the board has none) a program can read what the charger offers and pick a voltage instead; the jumpers set what it asks for at power-up. V+ is the output at whatever voltage is chosen, up to 20 V, so check it before wiring anything that takes less. The chip asks for a little more than each jumper's name (1.25, 2.25 or 3.25 A); if the charger cannot give the asked current at the chosen voltage, the chip falls back to a lower voltage the charger offers with enough current. The D+ and D− data pads are left out.",
   keywords: ["husb238", "usb-c", "usb c", "usb type c", "power delivery", "pd", "pd trigger", "pd decoy", "dummy", "adafruit 5807", "charger", "wearable", "helmet"],
   priceUsd: 5.95,
   priceCny: estimatedCny(5.95, "HUSB238 USB-C PD 诱骗 快充 触发 模块"),
@@ -84,8 +91,8 @@ export const husb238Pd: PartDef = {
       label: "Current jumper",
       type: "choice",
       default: "1",
-      options: AMPS.map((a) => ({ value: a, label: a === "3" ? "3 A (both open)" : `${a} A` })),
-      help: "The current it asks the charger for: 1 A as shipped, 2 A when that jumper is closed, 3 A with both open. If the charger can't give it you may get the wrong voltage.",
+      options: AMPS.map((a) => ({ value: a, label: a === "3" ? `3 A, both open (asks ${ASKS[a]} A: a 3 A charger falls short)` : `${a} A (asks ${ASKS[a]} A)` })),
+      help: "The current it asks the charger for: 1 A as shipped, 2 A when that jumper is closed, 3 A with both open. If the charger can't give the asked current (1.25, 2.25 or 3.25 A) at that voltage, the chip falls back to a lower voltage the charger offers with enough current.",
     },
   ],
   pins,

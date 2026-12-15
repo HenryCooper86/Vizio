@@ -15,7 +15,9 @@ describe("Pololu S9V11F5", () => {
     expect([f(vin.minInVolts), f(vin.maxInVolts), f(vin.drawMa)]).toEqual([[3, false], [16, false], [0.2, false]]);
     const vout = pin("pololu-s9v11f5", "vout");
     expect(f(vout.volts)).toEqual([5, false]);
-    expect(vout.drawsFrom).toMatchObject({ pins: ["vin"], converter: "switching", efficiency: { value: 0.85 } });
+    expect(vout.drawsFrom).toMatchObject({ pins: ["vin"], converter: "switching", efficiency: { value: 0.8, estimate: true } });
+    expect(pin("pololu-s9v11f5", "vout", { input: "mid" }).drawsFrom).toMatchObject({ efficiency: { value: 0.85 } });
+    expect(pin("pololu-s9v11f5", "vout", { input: "high" }).drawsFrom).toMatchObject({ efficiency: { value: 0.85 } });
     for (const p of pins("pololu-s9v11f5")) expect(getPart("pololu-s9v11f5")!.sources, p.id).toContain(p.volts?.source ?? getPart("pololu-s9v11f5")!.sources[0]);
   });
 

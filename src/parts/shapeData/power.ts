@@ -10,6 +10,9 @@ const S9V11F3S5 = "https://www.pololu.com/product/2872";
 const GAUGE_SHOP = "https://www.adafruit.com/product/5580";
 const GAUGE_DS = "https://cdn.sparkfun.com/assets/3/e/b/0/b/MAX17048-MAX17049_Datasheet.pdf";
 const PD_SHOP = "https://www.adafruit.com/product/5807";
+// R207: places read from the makers' Eagle board files (Adafruit's PCB repositories).
+const GAUGE_BOARD = "https://github.com/adafruit/Adafruit-MAX17048-PCB";
+const PD_BOARD = "https://github.com/adafruit/Adafruit-USB-Type-C-Power-Delivery-Dummy-Breakout-PCB";
 
 const pad = (source: string, x: number, y: number, z: number): Feature => ({
   kind: "cylinder", source, estimate: true, x, y, z, diameter: 1.7, h: 0.15, axis: "z", finish: "metal",
@@ -45,19 +48,22 @@ export const POWER_SHAPES: Record<string, PartShape> = {
       { kind: "chip", source: GAUGE_DS, estimate: true, x: 9, y: 9, z: T_ADA, w: 2, d: 2, h: 0.75, package: "qfn", pins: 8, label: "MAX17048" },
       { kind: "box", source: GAUGE_SHOP, estimate: true, x: 2, y: 12, z: T_ADA, w: 8, d: 5.7, h: 5.5, finish: "white" }, // JST-PH battery port: size from the part's type
       { kind: "box", source: GAUGE_SHOP, estimate: true, x: 14, y: 12, z: T_ADA, w: 8, d: 5.7, h: 5.5, finish: "white" },
-      { kind: "header", source: GAUGE_SHOP, estimate: true, x: 3.8, y: 2.54, z: T_ADA, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-down" },
-      { kind: "led", source: GAUGE_SHOP, estimate: true, x: 21, y: 6, z: T_ADA, size: 1.6, colour: "green", pin: "power" },
+      // JP1 in the board file: 1X06 at (12.7, 2.54), pads at x 6.35 to 19.05, and the silk reads VIN, GND, SCL, SDA, INT, QStart left to right. The LED D1 is at (2.667, 13.208).
+      { kind: "header", source: GAUGE_BOARD, x: 6.35, y: 2.54, z: T_ADA, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-down", pinIds: ["vin", "gnd", "scl", "sda", "int", "qstart"] },
+      { kind: "led", source: GAUGE_BOARD, x: 2.667, y: 13.208, z: T_ADA, size: 1.6, colour: "green", pin: "power" },
     ],
   },
   "husb238-pd": {
-    // "24.5mm x 20.2mm x 4.9mm" (Adafruit). The USB-C socket is at the top of the board; its size and the other places are read from the photos.
-    size: { source: PD_SHOP, w: 24.5, d: 20.2, h: 4.9 },
+    // The board file's outline is 20.32 x 23.495 mm (the page's "24.5mm x 20.2mm" is the rounded product size; the file's is used), 4.9 mm high (Adafruit). The USB-C socket is at the top edge, centred at x 10.16.
+    size: { source: PD_BOARD, w: 20.32, d: 23.5, h: 4.9 },
     features: [
-      { kind: "pcb", source: PD_SHOP, x: 0, y: 0, w: 24.5, d: 20.2, t: T_ADA, finish: "pcb-purple" },
-      { kind: "box", source: PD_SHOP, estimate: true, x: 7.7, y: 13.5, z: T_ADA, w: 9, d: 7.3, h: 3.2, finish: "metal" }, // USB-C receptacle
-      { kind: "chip", source: PD_SHOP, estimate: true, x: 10, y: 8, z: T_ADA, w: 3, d: 3, h: 0.8, package: "qfn", pins: 10, label: "HUSB238" },
-      { kind: "box", source: PD_SHOP, estimate: true, x: 17, y: 2, z: T_ADA, w: 6, d: 5, h: 3.3, finish: "green", terminals: 2 }, // the terminal block
-      { kind: "header", source: PD_SHOP, estimate: true, x: 2.5, y: 2.54, z: T_ADA, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-down" },
+      { kind: "pcb", source: PD_BOARD, x: 0, y: 0, w: 20.32, d: 23.5, t: T_ADA, finish: "pcb-purple" },
+      { kind: "box", source: PD_SHOP, estimate: true, x: 5.66, y: 16.2, z: T_ADA, w: 9, d: 7.3, h: 3.2, finish: "metal" }, // USB-C receptacle: its size is read from the photos, its centre (x 10.16) from the board file
+      { kind: "chip", source: PD_SHOP, estimate: true, x: 5.1, y: 12, z: T_ADA, w: 3, d: 3, h: 0.8, package: "qfn", pins: 10, label: "HUSB238" }, // the board file puts the chip at (6.604, 13.462)
+      { kind: "box", source: PD_BOARD, x: 6.66, y: 3.6, z: T_ADA, w: 7, d: 5.2, h: 3.3, finish: "green", terminals: 2 }, // the terminal block, centred at x 10.16 (the board file's X4, 3.5 mm pitch); its depth is an estimate
+      // JP3 (SDA, SCL, V+ at x 2.54, 5.08, 7.62) and JP4 (GND, D-, D+ at x 12.7, 15.24, 17.78), both at y 2.54, along the 20.32 mm edge. D- and D+ are not pins here.
+      { kind: "header", source: PD_BOARD, x: 2.54, y: 2.54, z: T_ADA, pins: 3, rows: 1, pitch: 2.54, along: "x", style: "male-down", pinIds: ["sda", "scl", "vplus"] },
+      { kind: "header", source: PD_BOARD, x: 12.7, y: 2.54, z: T_ADA, pins: 3, rows: 1, pitch: 2.54, along: "x", style: "male-down", pinIds: ["gnd", null, null] },
     ],
   },
 };

@@ -50,6 +50,11 @@ export const sharpMemoryLcd144x168: PartDef = {
       side: "left",
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
+      // Estimate: the panel itself draws microwatts, so the MCP1824's own input
+      // quiescent current is the floor: "Input Quiescent Current … 120 … 220 µA"
+      // (datasheet), 0.22 mA at most and 0.12 mA typical.
+      drawMa: { value: 0.22, source: MCP1824, estimate: true },
+      typicalMa: { value: 0.12, source: MCP1824, estimate: true },
       required: true,
     },
     {

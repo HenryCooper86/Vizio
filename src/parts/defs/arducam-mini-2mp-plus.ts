@@ -35,7 +35,7 @@ export const arducamMini2mpPlus: PartDef = {
   name: "Arducam Mini 2MP Plus (OV2640)",
   category: "Sensors",
   description:
-    "Arducam's Mini 2MP Plus (B0067): an OV2640 2-megapixel camera with an 8 MB frame buffer behind an SPI chip (the ArduChip), for boards that have no camera connector. Its 8-pin header is CS, MOSI, MISO, SCK, GND, VCC, SDA, SCL. SPI (mode 0, up to 8 MHz) carries the camera's commands and the picture; I²C (the sensor's address is 0x30, written as 0x60) sets the sensor up, and the sensor must be set up before it sends anything. CS goes to any pin that can send signals; MOSI, MISO and SCK to the board's SPI pins; SDA and SCL to its I²C pins. Power VCC from 3.3 V to 5 V (about 70 mA). All its pins take 5 V logic. Vizio's simulator gives it a small synthetic picture of the scene, not a photograph.",
+    "Arducam's Mini 2MP Plus (B0067): an OV2640 2-megapixel camera with an 8 MB frame buffer behind an SPI chip (the ArduChip), for boards that have no camera connector. Its 8-pin header is CS, MOSI, MISO, SCLK, GND, VCC, SDA, SCL. SPI (mode 0, up to 8 MHz) carries the camera's commands and the picture; I²C (the sensor's address is 0x30, written as 0x60) sets the sensor up, and the sensor must be set up before it sends anything. CS goes to any pin that can send signals; MOSI, MISO and SCLK to the board's SPI pins; SDA and SCL to its I²C pins. Power VCC from 3.3 V to 5 V (about 70 mA). All its pins take 5 V logic. Vizio's simulator gives it a small synthetic picture of the scene, not a photograph.",
   keywords: ["arducam", "camera", "ov2640", "2mp", "spi camera", "mini 2mp plus", "b0067", "arduchip", "jpeg", "esp32", "uno", "rear view", "helmet"],
   // Estimate: Arducam's product page could not be read when this was written, so the price is a typical one.
   priceUsd: 25,
@@ -60,7 +60,7 @@ export const arducamMini2mpPlus: PartDef = {
     signal("mosi", "MOSI", "input", "left", { needs: ["spi-mosi"] }),
     // "MISO  Output  SPI master input slave output".
     signal("miso", "MISO", "output", "left", { needs: ["spi-miso"] }),
-    signal("sck", "SCK", "input", "left", { needs: ["spi-sck"] }),
+    signal("sck", "SCLK", "input", "left", { needs: ["spi-sck"] }),
     { id: "gnd", label: "GND", kind: "ground", group: "header", side: "bottom", required: true },
     {
       id: "vcc",

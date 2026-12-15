@@ -3879,6 +3879,7 @@ describe("pinned figures", () => {
       "sharp-memory-lcd-144x168 [] emd.logic": "3.3",
       "sharp-memory-lcd-144x168 [] mosi.logic": "3.3",
       "sharp-memory-lcd-144x168 [] sck.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] vin.drawMa": "0.22e",
       "sharp-memory-lcd-144x168 [] vin.maxInVolts": "5",
       "sharp-memory-lcd-144x168 [] vin.minInVolts": "3.3",
       "ssd1331-oled-96x64 [] ccs.logic": "3.3",
@@ -4134,7 +4135,7 @@ describe("pinned figures", () => {
   "max17048-fuel-gauge [] bat.drawMa": "0.04",
   "max17048-fuel-gauge [] bat.maxInVolts": "4.5",
   "max17048-fuel-gauge [] bat.minInVolts": "2.5",
-  "max17048-fuel-gauge [] vin.drawMa": "1.5e",
+  "max17048-fuel-gauge [] vin.drawMa": "1.8e",
   "max17048-fuel-gauge [] vin.maxInVolts": "5",
   "max17048-fuel-gauge [] vin.minInVolts": "3",
   "pololu-s9v11f3s5 [output=3.3,input=cell] vin.drawMa": "0.2",
@@ -5309,7 +5310,10 @@ describe("signal-pin maximum and VSYS top", () => {
             part.id === "arduino-uno-r3" || part.id === "arduino-nano" || part.id === "arduino-mega-2560-r3";
           const wants = board && pin.kind === "io" && !pin.analogOnly;
           const at = `${part.id} ${pin.id}`;
-          if (wants) {
+          if (part.id === "pololu-s9v11f3s5" && pin.id === "en") {
+            // EN is pulled up to VIN (up to 16 V, the page): R207.
+            expect(pin.maxSignalVolts?.value, at).toBe(16);
+          } else if (wants) {
             expect(pin.maxSignalVolts?.value, at).toBe(5.5);
             expect(pin.maxSignalVolts?.source, at).toBeTruthy();
           } else {
@@ -5888,7 +5892,7 @@ describe("SPI colour screens (R198)", () => {
     ]);
     expect(required("sharp-memory-lcd-144x168")).toEqual(["vin", "gnd", "sck", "mosi", "cs"]);
     const vin = pinOf("sharp-memory-lcd-144x168", "vin");
-    expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa]).toEqual([3.3, 5, undefined]);
+    expect([vin.minInVolts?.value, vin.maxInVolts?.value, fig(vin.drawMa), fig(vin.typicalMa)]).toEqual([3.3, 5, { value: 0.22, estimate: true }, { value: 0.12, estimate: true }]);
     expect(fig(pinOf("sharp-memory-lcd-144x168", "3v3").maxCurrentMa)).toEqual({ value: 300, estimate: true });
     expect(pinOf("sharp-memory-lcd-144x168", "cs").needs).toBeUndefined();
     expect(pinsOf("sharp-memory-lcd-144x168").some((x) => /^(dc|rst|reset)$/i.test(x.label))).toBe(false);

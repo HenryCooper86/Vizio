@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { builder } from "../checks/testing";
+import { getPart } from "../parts/catalog";
+import { resolvePins } from "../parts/types";
 import { simModel } from "./model";
 import { gaugeReading } from "./devices/max17048Math";
 import { contractOf } from "./devices/husb238Math";
@@ -77,8 +79,8 @@ describe("HUSB238 PD breakout", () => {
     p.i2c!.write([0x09, 0x01], 0); // request it
     expect(contractOf(p.i2c!.read(1, 0x00, 1)[0])).toEqual({ volts: 20, amps: 2 });
     expect(p.visual(0)).toMatchObject({ volts: 20 });
-    p.i2c!.write([0x09, 0x10], 0); // reset: back to 5 V
-    expect(contractOf(p.i2c!.read(1, 0x00, 2)[0])?.volts).toBe(5);
+    p.i2c!.write([0x09, 0x10], 0); // reset: back to the jumper voltage (9 V here)
+    expect(contractOf(p.i2c!.read(1, 0x00, 2)[0])?.volts).toBe(9);
   });
 });
 
@@ -116,5 +118,21 @@ describe("the regulators and the PD breakout in the checks", () => {
     b.wire([reg, "vout"], [servo, "vplus"]);
     b.wire([servo, "gnd"], [reg, "gnd"]);
     expect(names(b.design).some((id) => id.startsWith("too-much-current:"))).toBe(true);
+  });
+
+  it("a 5 V Uno pin driving the S9V11F3S5's EN while VIN is a 1S LiPo raises no over-voltage warning; EN's limit is VIN's own 16 V", () => {
+    const b = builder();
+    const board = b.add("arduino-uno-r3");
+    const cell = b.add("lipo-1s");
+    const reg = b.add("pololu-s9v11f3s5");
+    b.wire([cell, "plus"], [reg, "vin"]);
+    b.wire([cell, "minus"], [reg, "gnd"]);
+    b.wire([reg, "gnd"], [board, "gnd1"]);
+    b.wire([board, "d2"], [reg, "en"]);
+    const ids = names(b.design);
+    expect(ids.filter((id) => /voltage|over/i.test(id)), ids.join(", ")).toEqual([]);
+    // Rule 2 reads maxSignalVolts for a tolerant5V input: without the figure the limit would be unknown, with it 16 V.
+    const en = resolvePins(getPart("pololu-s9v11f3s5")!, {}).find((p) => p.id === "en")!;
+    expect([en.tolerant5V, en.maxSignalVolts?.value]).toEqual([true, 16]);
   });
 });

@@ -21,6 +21,11 @@ const IN_TYPICAL: Figure = { value: 0.13, source: PAGE, estimate: true };
 // "typical efficiencies of 85% to 95%" (the S9V11x family's page text): the
 // low end, so the input current reads high rather than low.
 const EFFICIENCY: Figure = { value: 0.85, source: PAGE };
+// On the cell range (3 to 4.2 V in) Pololu's efficiency graphs at a 3.6 V
+// input read about 80% near the cell budgets, down to 72 to 74% at the top of
+// the range, so the low end of the family's 85 to 95% is too kind there: an
+// estimate read off the graph, which keeps the input current from reading low.
+const EFFICIENCY_CELL: Figure = { value: 0.8, source: PAGE, estimate: true };
 
 // "EN … reducing the voltage on the EN below 0.7 V" sleeps it and "increasing
 // the voltage on EN past 0.8 V" wakes it; "a 100 kΩ pull-up resistor from
@@ -49,7 +54,7 @@ function pins(s: SettingValues): PinDef[] {
       side: "right",
       volts: { value: out, source: PAGE },
       maxCurrentMa: budget(String(s.input), out),
-      drawsFrom: { pins: ["vin"], converter: "switching", efficiency: EFFICIENCY },
+      drawsFrom: { pins: ["vin"], converter: "switching", efficiency: s.input === "cell" ? EFFICIENCY_CELL : EFFICIENCY },
       required: true,
     },
     { id: "gnd", label: "GND", kind: "ground", group: "header", side: "bottom", required: true },
@@ -74,6 +79,11 @@ function pins(s: SettingValues): PinDef[] {
       group: "header",
       side: "left",
       logic: { followsPin: "vin" },
+      // "a 100 kΩ pull-up resistor from ENABLE to VIN" and VIN may be up to
+      // 16 V, so EN takes whatever VIN is: a 5 V board's pin may drive it while
+      // VIN is a cell, and its limit is VIN's own maximum.
+      tolerant5V: true,
+      maxSignalVolts: IN_MAX,
       minHigh: EN_HIGH,
       pullUp: true,
     },

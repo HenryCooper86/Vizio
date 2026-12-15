@@ -18,7 +18,8 @@ export const husb238: DeviceFactory = (ctx) => {
   const volts0 = Number(ctx.part.settings?.volts ?? 5);
   const amps = Number(ctx.part.settings?.amps ?? 1);
   const code = currentCode(amps);
-  let contract = Math.max(0, HUSB238_VOLTS.indexOf(volts0 as (typeof HUSB238_VOLTS)[number]));
+  const jumper = Math.max(0, HUSB238_VOLTS.indexOf(volts0 as (typeof HUSB238_VOLTS)[number]));
+  let contract = jumper;
   let select = contract; // the SRC_PDO choice, an index into HUSB238_VOLTS
   let pointer = 0;
 
@@ -48,7 +49,7 @@ export const husb238: DeviceFactory = (ctx) => {
           if (i >= 0) select = i;
         } else if (pointer === HUSB238_REG.go) {
           if (bytes[1] & HUSB238_GO.request) contract = select;
-          if (bytes[1] & HUSB238_GO.reset) contract = 0;
+          if (bytes[1] & HUSB238_GO.reset) contract = jumper; // a hard reset: back to what the jumpers ask for
         }
       },
       read(count, register) {
