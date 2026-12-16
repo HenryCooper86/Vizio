@@ -146,10 +146,17 @@ describe("the car", () => {
     }
   });
 
-  it("stands on three wheels: one on each motor and a free caster", async () => {
+  it("stands on three wheels: one on each motor at the back, and a free caster in front", async () => {
     const { container } = await shown();
-    expect([...container.querySelectorAll("[data-wheel]")].map((w) => w.getAttribute("data-wheel")).sort()).toEqual(["caster", "left", "right"]);
-    expect(demoCar("en").motors).toHaveLength(2);
+    const wheels = new Map([...container.querySelectorAll("[data-wheel]")].map((w) => [w.getAttribute("data-wheel")!, /translate\((\S+) (\S+)\)/.exec(w.getAttribute("transform")!)!.slice(1).map(Number)]));
+    expect([...wheels.keys()].sort()).toEqual(["caster", "left", "right"]);
+    const car = demoCar("en");
+    expect(car.motors).toHaveLength(2);
+    // Facing right, forward is x: the caster is past every part, on the car's middle line.
+    const front = Math.max(...car.loose.parts.map((p) => p.picture!.x));
+    expect(wheels.get("caster")![0]).toBeGreaterThan(front);
+    for (const id of ["left", "right"]) expect(wheels.get(id)![0]).toBeLessThan(front / 2);
+    expect(wheels.get("caster")![1]).toBe(car.loose.parts.find((p) => p.id === car.sensor)!.picture!.y);
   });
 
   it("stands plugged in and still where motion can't be asked about, and says what the checks say for each pin", async () => {

@@ -57,7 +57,7 @@
 .car-view { display: block; width: 100%; height: auto; max-height: calc(100svh - 220px); overflow: visible; user-select: none; }
 /* The parts' names are said once, on the drawing as a whole; their plates would hide the car. */
 .car-view [data-picture-name] { display: none; }
-.car-chassis { fill: color-mix(in srgb, var(--panel) 78%, transparent); stroke: var(--line-strong); stroke-width: 1; }
+.car-chassis { fill-rule: evenodd; fill: color-mix(in srgb, var(--panel) 78%, transparent); stroke: var(--line-strong); stroke-width: 1; }
 .car-axle { fill: none; stroke: #aeb4bf; stroke-width: 5; }
 .car-fork { fill: none; stroke: #aeb4bf; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .car-pivot { fill: #aeb4bf; }

@@ -26,16 +26,17 @@ const REACH = 24;
 const PRINTED: Record<Socket, string> = { "5v": "5V", vin: "VIN" };
 
 /** The drawing's window, the chassis's corners and the resting plug, in the car's millimetres facing right. */
-const VIEW = { x: -44, y: -138, w: 406, h: 276 };
-const CHASSIS: [number, number][] = [[-14, -108], [206, -108], [304, -52], [304, 42], [264, 112], [-14, 112]];
+const VIEW = { x: -22, y: -138, w: 426, h: 276 };
+const CHASSIS: [number, number][] = [[-14, -108], [206, -108], [396, -42], [396, 30], [264, 112], [-14, 112]];
 const REST: Point = { x: 134, y: 78 };
 /** How far inside the window's edge the plug stops. */
 const PLUG_MARGIN = 10;
 /** A wheel, seen from above, and how far out along each motor's shaft it sits: the right motor's pin list lies beside its shaft. */
 const WHEEL = { long: 66, wide: 25, fore: 21, out: [-36, 49] };
-/** The third wheel, which two driven ones need to stand: a free caster behind the battery pack, the
- *  heaviest part, hung from `pivot` under the chassis and trailing it. */
-const CASTER = { long: 28, wide: 12, at: { x: -25, y: 0 }, pivot: { x: -6, y: 0 } };
+/** The third wheel: the two driven ones are at the back, so a free caster carries the nose. It hangs
+ *  from `pivot` under the deck and trails it; `slot` is the hole in the deck it is seen through, ahead
+ *  of the sensor, where no wire or pin list crosses it. */
+const CASTER = { long: 34, wide: 17, at: { x: 361, y: -6 }, pivot: { x: 381, y: -6 }, slot: { x: 341, y: -21, w: 47, h: 30 } };
 
 const step = (p: Point, d: Dir, by: number): Point => ({ x: p.x + d[0] * by, y: p.y + d[1] * by });
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -81,7 +82,7 @@ function Wheel({ at, upright, side, long = WHEEL.long, wide = WHEEL.wide }: { at
 function Caster({ heading }: { heading: Heading }) {
   const { at, pivot, long, wide } = CASTER;
   const p = turned(pivot, heading), side = wide / 2 + 2;
-  const fork = `M${at.x} ${-side}L${at.x + long / 2} ${-side}L${pivot.x} 0L${at.x + long / 2} ${side}L${at.x} ${side}`;
+  const fork = `M${at.x} ${at.y - side}L${at.x + long / 4} ${at.y - side}L${pivot.x} ${pivot.y}L${at.x + long / 4} ${at.y + side}L${at.x} ${at.y + side}`;
   return (
     <g>
       <Wheel at={turned(at, heading)} upright={heading === "up"} side="caster" long={long} wide={wide} />
@@ -230,7 +231,9 @@ export default function RobotCar({ moving, heading, onDrive }: { moving: boolean
   };
 
   const target = held ? near(loose) : null;
-  const chassis = rounded(CHASSIS.map(([x, y]) => turned({ x, y }, heading)), 24);
+  const outline = (corners: [number, number][], r: number) => rounded(corners.map(([x, y]) => turned({ x, y }, heading)), r);
+  const { x: sx, y: sy, w: sw, h: sh } = CASTER.slot;
+  const deck = outline(CHASSIS, 24) + outline([[sx, sy], [sx + sw, sy], [sx + sw, sy + sh], [sx, sy + sh]], 9);
   const partOf = (id: string): PicPart => picture.parts.find((p) => p.id === id)!;
   // Each wheel with the axle that carries it out from its motor's shaft.
   const wheels = car.motors.map((id, i) => {
@@ -248,7 +251,7 @@ export default function RobotCar({ moving, heading, onDrive }: { moving: boolean
       <svg ref={svg} className="car-view" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} role="group" aria-label={t.label}>
         <g className="car-body">
           <Caster heading={heading} />
-          <path className="car-chassis" d={chassis} />
+          <path className="car-chassis" d={deck} />
           {wheels.map(({ at, from }, i) => (
             <g key={i}>
               <path className="car-axle" d={`M${from.x} ${from.y}L${at.x} ${at.y}`} />
