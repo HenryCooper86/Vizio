@@ -19,7 +19,7 @@ vizio = "vizio_lab.gpiozero_factory:VizioFactory"
 
 [tool.setuptools]
 packages = ["vizio_lab", "RPi", "Hobot", "picamera2", "hobot_vio"]
-py-modules = ["smbus2", "smbus", "pyrealsense2"]
+py-modules = ["smbus2", "smbus", "pyrealsense2", "spidev"]
 # Plain scripts, copied to the PATH by the installer; the Dockerfile also
 # copies bin/i2cdetect to /usr/local/bin/i2cdetect.
 script-files = ["bin/i2cdetect"]

@@ -5,10 +5,14 @@
 // VIZIO_LAB_IT is set, so `npm test` never needs Docker.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runChecks } from "../../src/checks";
+import { builder } from "../../src/checks/testing";
+import { planWithParts } from "../../src/connect/withParts";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
 import { rdkX5Vision } from "../../src/examples/rdkX5Vision";
 import { piBattery, piSonar } from "../src/fixtures";
-import { run as runIn, startLab, type Client, type Lab } from "./harness";
+import { starterProgram } from "../../src/program/starterProgram";
+import { heredoc, run as runIn, startLab, waitUntil, type Client, type Lab } from "./harness";
 
 const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab:test";
 let lab: Lab;
@@ -160,12 +164,50 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
     c.ws.close();
   }, 90_000);
 
+  it("Pi 5 with an ST7789 screen and the Arducam (R209): spidev reaches both, the screen draws and the camera answers", async () => {
+    const b = builder();
+    const board = b.add("raspberry-pi-5");
+    const screen = b.add("st7789-tft-240x240");
+    const camera = b.add("arducam-mini-2mp-plus");
+    let d = b.design;
+    for (const id of [screen, camera]) {
+      const plan = planWithParts(d, id, { board });
+      if (!plan.ok || !plan.complete) throw new Error(`could not wire ${id}`);
+      d = plan.design;
+    }
+    expect(runChecks(d).filter((w) => w.severity === "problem")).toEqual([]);
+    const program = starterProgram(d, board, "en")!;
+    expect(program.code).toContain("spidev.SpiDev()");
+    const c = await session(d, "raspberry-pi-5");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/pi@[\w-]+:~ \$ /);
+    const type = (data: string) => c.ws.send(JSON.stringify({ type: "term.in", data }));
+    type(`stty -echo\r${heredoc("starter.py", program.code)}\recho wrote-$((40+2))\r`);
+    await c.waitText(/wrote-42/, 30_000);
+    // The port and its chip enables: the other numbers are not a node on this board.
+    await run(c, `python3 -c "import spidev; s = spidev.SpiDev(); s.open(0, 1); print('open', s.xfer2([1, 2]))"`, /open \[\d+, \d+\]/);
+    await run(c, `python3 -c "import spidev; spidev.SpiDev().open(1, 0)"`, /No such file or directory: '\/dev\/spidev1\.0'/);
+    const from = c.text().length;
+    type("timeout 120 python3 -u starter.py\r");
+    const picture = await c.waitText(/Arducam Mini 2MP Plus \(OV2640\): picture taken, \d+ bytes, a JPEG/, 110_000);
+    expect(picture).toMatch(/picture taken, [1-9]\d* bytes/);
+    expect(c.text().slice(from)).not.toMatch(/Traceback|no echo|didn't open/);
+    type("\x03");
+    const moved = () =>
+      c.out.flatMap((m) => (m.type === "visuals" ? m.entries.filter(([id]) => id === screen).map(([, v]) => v as { kind: string; version?: number }) : []));
+    await waitUntil(c, () => moved().some((v) => (v.version ?? 0) > 0), 10_000, "the screen's picture to move");
+    expect(moved().at(-1)).toMatchObject({ kind: "screen" });
+    c.ws.close();
+  }, 180_000);
+
   it("RDK X5 with its camera: /dev/video0 exists", async () => {
     const c = await session(rdkX5Vision(), "rdk-x5");
     await c.waitFor("ready", 30_000);
     await c.waitText(/sunrise@ubuntu:~ \$ /);
     expect(c.text()).toContain("Camera: /dev/video0");
     await run(c, "ls /dev/video*", /\/dev\/video0/);
+    // The RDK boards' documents give no spidev bus number, so there is no /dev/spidev node (R209).
+    await run(c, `python3 -c "import spidev; spidev.SpiDev().open(0, 0)"`, /No such file or directory: '\/dev\/spidev0\.0'/);
     c.ws.close();
   }, 60_000);
 });
