@@ -402,6 +402,7 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
       if (strip) {
         let dec = strips.get(strip);
         if (!dec) strips.set(strip, (dec = new Ws2812SpiDecoder((c) => strip.setPixels?.(c))));
+        dec.pause(hz); // the time since the last write is a reset on the line
         dec.feed(data, hz);
       }
       if (req.read === false) return {};

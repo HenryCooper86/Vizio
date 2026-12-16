@@ -61,6 +61,24 @@ describe("the WS2812B decoder", () => {
     expect(frames).toEqual([[[255, 0, 0]]]);
   });
 
+  it("a pause between writes latches a frame sent without its trailing low, and drops a part-LED", () => {
+    const frames: [number, number, number][][] = [];
+    const d = new Ws2812SpiDecoder((c) => frames.push(c));
+    const bytes = encode([[9, 8, 7], [6, 5, 4]]);
+    const noTail = bytes.slice(0, bytes.length - 15); // 120 low bits are 15 bytes
+    d.pause(2400000);
+    d.feed(noTail, 2400000);
+    expect(frames).toEqual([]);
+    d.pause(2400000);
+    expect(frames).toEqual([[[9, 8, 7], [6, 5, 4]]]);
+    d.feed(noTail.slice(0, 5), 2400000); // under one LED's 24 bits
+    d.pause(2400000);
+    expect(frames.length).toBe(1);
+    d.feed(noTail, 2400000);
+    d.pause(2400000);
+    expect(frames[1]).toEqual([[9, 8, 7], [6, 5, 4]]);
+  });
+
   it("does nothing without a clock rate, and ignores a short low (under the reset time)", () => {
     const frames: unknown[] = [];
     const d = new Ws2812SpiDecoder((c) => frames.push(c));

@@ -42,6 +42,20 @@ export class Ws2812SpiDecoder {
     }
   }
 
+  /**
+   * The line rested low between two writes: a program on a Linux board takes far longer than the 50 us reset between
+   * one `spi.transfer` and the next, so a frame sent without its own trailing low still shows, as on a real strip.
+   * (A strip of at most 60 LEDs is 540 bytes at 2.4 MHz, so one frame never spans the bridge's 8192-byte pieces.)
+   */
+  pause(hz: number): void {
+    // A write that ended high: the line falls when it ends, so that bit is read by the high time it had.
+    if (this.high > 0 && hz > 0) this.bits.push(this.high / hz > (T0H_S + T1H_S) / 2 ? 1 : 0);
+    this.high = 0;
+    this.low = 0;
+    if (this.bits.length >= LED_BITS) this.latch();
+    else this.bits = [];
+  }
+
   private latch(): void {
     const colours: [number, number, number][] = [];
     for (let at = 0; at + LED_BITS <= this.bits.length; at += LED_BITS) {
