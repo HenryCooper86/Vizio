@@ -165,8 +165,9 @@ class SpiDev:
         ces = self._need_open()[2]
         bridge.call("gpio.write", pin=ces[self._device], numbering="bcm", level=level)
 
-    def _send(self, data: list[int], read: bool) -> list[int]:
+    def _send(self, data: list[int], read: bool, speed_hz: int = 0) -> list[int]:
         sck, mosi, _ = self._need_open()
+        hz = int(speed_hz) if speed_hz else int(self.max_speed_hz or 0)
         if not data:
             return []
         out: list[int] = []
@@ -179,6 +180,9 @@ class SpiDev:
                     out.extend([0] * len(piece))
                     continue
                 fields = {"sck": sck, "mosi": mosi, "numbering": "bcm", "bytes": piece}
+                if hz > 0:
+                    # the port's clock rate: a WS2812B strip on MOSI is read by timing (lab/src/ws2812Spi.ts)
+                    fields["hz"] = hz
                 if read:
                     out.extend(int(b) & 0xFF for b in bridge.call("spi.transfer", **fields)["bytes"])
                 else:
@@ -188,7 +192,7 @@ class SpiDev:
         return out
 
     def xfer(self, values, speed_hz=0, delay_usecs=0, bits_per_word=0) -> list[int]:
-        return self._send(_ints(values), True)
+        return self._send(_ints(values), True, speed_hz)
 
     xfer2 = xfer
     xfer3 = xfer

@@ -210,7 +210,7 @@ describe("the SPI master", () => {
     attachSpi(port, cpu, () => sim, { sck: "d13", mosi: "d11" });
     port.onByte(0x12);
     expect(calls).toEqual([32]);
-    expect(done).toBe(0xff); // the camera's CS is high: its MISO floats high, as the bridge says
+    expect(done).toBe(0); // the camera's CS is high: nothing answers, so zeros
     expect(cycle).toBe(32);
   });
 

@@ -36,7 +36,7 @@ function host(d: Device = arducam(ctx())) {
       d.write("cs", level(0), t);
       const back = d.spiExchange!(bytes, t);
       d.write("cs", level(1), t);
-      return back;
+      return back ?? [];
     },
     i2cWrite: (bytes) => (d.i2c!.write(bytes, t), true),
     i2cRead: (n) => d.i2c!.read(n, undefined, t),
@@ -139,7 +139,7 @@ describe("Arducam Mini 2MP Plus device", () => {
     const single = [0, 1, 2, 3].map(() => link.spi([ARDUCHIP.single, 0])[1]);
     expect(single.slice(0, 2)).toEqual([0xff, 0xd8]);
     // a read with CS high gets nothing
-    expect(d.spiExchange!([ARDUCHIP.test, 0], 0)).toEqual([0xff, 0xff]);
+    expect(d.spiExchange!([ARDUCHIP.test, 0], 0)).toBeNull();
   });
 
   it("clocked bit by bit on SCK and MOSI, MISO read before each rising edge, it answers the same", () => {

@@ -28,10 +28,17 @@
 #define SPI_CLOCK_DIV32 0x013c1001
 #define SPI_CLOCK_DIV64 0x027c1001
 
+// Bus numbers as arduino-esp32 3.3.0 gives them (cores/esp32/esp32-hal-spi.h): the ESP32 has FSPI 1, HSPI 2 and VSPI 3;
+// every other chip FSPI 0 and HSPI 1, with no VSPI. The global SPI is VSPI on the ESP32 and FSPI elsewhere
+// (libraries/SPI/src/SPI.cpp, last lines).
+#if defined(CONFIG_IDF_TARGET_ESP32)
+#define FSPI 1
+#define HSPI 2
+#define VSPI 3
+#else
 #define FSPI 0
 #define HSPI 1
-#define VSPI 2
-
+#endif
 class SPISettings {
  public:
   SPISettings() : _clock(1000000), _bitOrder(MSBFIRST), _dataMode(SPI_MODE0) {}

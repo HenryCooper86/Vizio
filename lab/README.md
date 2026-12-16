@@ -22,7 +22,8 @@ What a session gives you:
 - **SPI**: `spidev.SpiDev().open(0, 0)` or `open(0, 1)` on the Pi 5 and Pi 4 is SPI0
   (SCLK GPIO11, MOSI GPIO10, CE0 GPIO8 or CE1 GPIO7), driving the chip enable
   low around each transfer as the kernel driver does; the colour screens and the
-  Arducam answer there. The RDK boards' documents give no `/dev/spidevB.D` number
+  Arducam answer there, and a WS2812B strip on MOSI (read by timing from `max_speed_hz`).
+  Only mode 0, MSB first, `bits_per_word` 8 sends bytes. The RDK boards' documents give no `/dev/spidevB.D` number
   for their SPI header pins, so `open()` there says the device isn't there.
 - **UART**: the header UART exists (`/dev/ttyAMA0` on the Pi 5 and on the Pi 4,
   which is that board after `dtoverlay=disable-bt`, as its pin setup code says;
@@ -185,7 +186,7 @@ line. A request is `{"id": n, "op": "...", ...}`; the reply is
 | `i2c.scan` | `bus` | `addresses` |
 | `i2c.write` | `bus`, `addr`, `bytes` | |
 | `i2c.read` | `bus`, `addr`, `reg` (or null), `n` | `bytes` |
-| `spi.transfer` | `sck`, `mosi`, `numbering`?, `bytes` (up to 8192), `read`? | `bytes`, what the devices on those pins clock back (zeros when none answers); nothing with `read: false`. Mode 0, MSB first; CS and DC are GPIO the code drives first (R209) |
+| `spi.transfer` | `sck`, `mosi`, `numbering`?, `bytes` (up to 8192), `read`? | `bytes`, what the devices on those pins clock back (zeros when none answers, the first answer from a part whose CS is low); nothing with `read: false`. Mode 0, MSB first; CS and DC are GPIO the code drives first (R209). With `hz` (the port's clock rate, which `spidev` sends from `max_speed_hz`) the bytes on MOSI also reach a WS2812B strip's DIN, read by timing |
 
 A pin that isn't a header GPIO, or BCM on an RDK board, is a `ValueError`. A
 pin nothing is wired to reads its pull (else 0) and drives nothing; an output
@@ -263,7 +264,7 @@ with `mpy-cross`. Your code, the REPL, raw REPL and paste mode are
 MicroPython's own. `machine` is Vizio's module (`lab/mpy/machine.py`) over
 the bridge: `Pin` (with `Pin("LED")`, GP25, and `irq` by polling at 1 kHz),
 `PWM`, `I2C` (0 and 1, on the pins the code picks), `SPI` and `SoftSPI`
-(SPI(0) defaults to SCK GP18, MOSI GP19; mode 0, MSB first, R209), `ADC` (GP26–28),
+(SPI(0) defaults to SCK GP18, MOSI GP19, SPI(1) to GP10 and GP11; mode 0, MSB first, `bits` ignored, R209), `ADC` (GP26–28),
 `UART` (to a serial device wired to its pins), `time_pulse_us`, `Timer`,
 `unique_id`, `freq`, `reset`/`soft_reset`.
 
@@ -412,9 +413,9 @@ Bluetooth (`WiFi.status()` is `WL_NO_SHIELD`; `BluetoothSerial`, `esp_now`,
 `driver/rmt.h`, `esp_wifi.h` and the like fails the build with "not emulated by
 Vizio Lab" and the peripheral's name. `SPI` reaches the diagram's SPI parts
 (the colour screens and the Arducam) through the bridge, on the pins given to
-`SPI.begin` or the board's default SPI pins; only mode 0, MSB first, reaches
+`SPI.begin` or the board's default SPI pins (the global `SPI` is VSPI on the ESP32, FSPI on the S3 and C3, as in arduino-esp32 3.3.0); only mode 0, MSB first, reaches
 them, and writes that need no answer are sent in batches, in the sketch's order
-with its pin writes (R209). A library that writes the GPIO registers itself
+with its pin writes, and sent after 20 ms at the latest (R209). A library that writes the GPIO registers itself
 compiles, but its writes don't reach the pins; NeoPixel/WS2812 libraries use the
 RMT and stop the build. Why stock QEMU wasn't used is in rulings R134.
 

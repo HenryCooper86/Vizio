@@ -183,7 +183,7 @@ export const arducam: DeviceFactory = (ctx) => {
     },
     spiExchange(bytes, t) {
       now = t;
-      if (cs) return Array.from({ length: bytes.length }, () => 0xff);
+      if (cs) return null;
       const out: number[] = [];
       for (let i = 0; i < bytes.length; i++) {
         out.push(respond(t));

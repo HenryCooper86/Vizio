@@ -4,7 +4,10 @@ import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { builder } from "../../src/checks/testing";
 import { s3SmartHelmet } from "../../src/examples/hudProjects";
+import { simModel } from "../../src/sim/model";
+import { labBoard } from "./boards";
 import { SPI_CHUNK, createBridge, serveBridge, type BridgeReply, type BridgeRequest } from "./bridge";
 import { built, esp32SonarExample, lidarExample, picoExample, piSonar, x5Example } from "./fixtures";
 
@@ -169,8 +172,8 @@ describe("spi.transfer over the smart helmet (R209): SSD1331 and Arducam on GPIO
     ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 0 }));
     expect(ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x00, 0x00] })).bytes).toEqual([0x00, 0x55]);
     ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 1 }));
-    // CS high: the camera lets MISO go, and nothing else answers.
-    expect(ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x00, 0x00] })).bytes).toEqual([0xff, 0xff]);
+    // CS high: the camera is not selected and nothing else answers, so the bus reads zeros.
+    expect(ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x00, 0x00] })).bytes).toEqual([0, 0]);
   });
 
   it("the screen takes the bytes as a write and answers nothing; with read: false nothing comes back", () => {
@@ -241,5 +244,40 @@ describe("the echo reply names the Echo pin in every numbering the board has", (
   it("ESP32: gpio 18, no header pin", () => {
     const { call } = bridgeOf(esp32SonarExample());
     expect(ping(call, 5, "gpio")).toMatchObject({ pin: null, bcm: null, gp: null, gpio: 18 });
+  });
+});
+
+describe("spi.transfer with hz over a WS2812B strip on MOSI (R209)", () => {
+  // The Pi 5's MOSI (GPIO10, header pin 19) wired to the strip's DIN, as the starter program's pixels() helper expects.
+  const strip = () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const led = b.add("ws2812b-strip");
+    b.wire([pi, "pin19"], [led, "din"]);
+    b.wire([pi, "pin2"], [led, "5v"]);
+    b.wire([pi, "pin6"], [led, "gnd"]);
+    const d = b.design;
+    const board = d.parts.find((p) => p.type === "raspberry-pi-5")!;
+    // The design has a warning of its own (3.3 V data into a 5 V strip), so the model is built with none.
+    return { sim: simModel(d, [], board.id), lab: labBoard(d, board)! };
+  };
+  const bytes = (colours: [number, number, number][]) => {
+    let bits = "";
+    for (const [r, g, b] of colours) for (const x of [g, r, b]) bits += x.toString(2).padStart(8, "0");
+    let st = [...bits].map((x) => (x === "1" ? "110" : "100")).join("") + "0".repeat(120);
+    st += "0".repeat((8 - (st.length % 8)) % 8);
+    return Array.from({ length: st.length / 8 }, (_, i) => parseInt(st.slice(i * 8, i * 8 + 8), 2));
+  };
+
+  it("lights the strip from the bit stream; without hz nothing reaches it", () => {
+    const b = strip();
+    const { call } = bridgeOf(b as ReturnType<typeof built>);
+    const dev = b.sim.devices.find((sd) => sd.device?.type === "ws2812b-strip")!.device!;
+    const colours = (): number[][] => (dev.visual(0) as { colours: number[][] }).colours;
+    const data = bytes([[255, 0, 0], [0, 64, 9]]);
+    ok(call("spi.transfer", { sck: 11, mosi: 10, numbering: "bcm", bytes: data, read: false }));
+    expect(colours().every((c) => c.every((x) => x === 0))).toBe(true);
+    ok(call("spi.transfer", { sck: 11, mosi: 10, numbering: "bcm", bytes: data, read: false, hz: 2400000 }));
+    expect(colours().slice(0, 2)).toEqual([[255, 0, 0], [0, 64, 9]]);
   });
 });

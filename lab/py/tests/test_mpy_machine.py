@@ -393,10 +393,12 @@ def test_spi_defaults_and_repr(fake_tcp):
         from machine import SPI, Pin
         print(SPI(0))
         print(SPI(1, 2000000, sck=Pin(10), mosi=Pin(11)))
+        print(SPI(1))  # rp2's own defaults: SCK GP10, MOSI GP11 (MicroPython v1.29.0 ports/rp2/machine_spi.c)
     """, fake_tcp))
     assert out.splitlines() == [
         "SPI(0, baudrate=1000000, polarity=0, phase=0, bits=8, sck=18, mosi=19)",
         "SPI(1, baudrate=2000000, polarity=0, phase=0, bits=8, sck=10, mosi=11)",
+        "SPI(1, baudrate=1000000, polarity=0, phase=0, bits=8, sck=10, mosi=11)",
     ]
     assert fake_tcp.of("spi.transfer") == []
 

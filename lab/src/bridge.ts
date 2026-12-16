@@ -19,6 +19,9 @@ import { mkdirSync, chmodSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
 import { onboardPin } from "../../src/sim/py/common";
+import { spiBusTransfer } from "../../src/sim/spiBus";
+import { stripOn } from "../../src/sim/py/pixels";
+import { Ws2812SpiDecoder } from "./ws2812Spi";
 import type { Device, Drive, Level, SimBoard, SimDevice } from "../../src/sim/types";
 import type { HeaderPin, LabBoard, LabI2c } from "./boards";
 import { cameraModel } from "./cameras";
@@ -89,6 +92,7 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
   const state = new Map<string, PinState>(); // by the board's pin id
   /** Echo pulses worked out when a Trig write ended (the write consumes the model's pulse), by the Echo's board pin. */
   const echoes = new Map<string, { us: number; at: number }>();
+  const strips = new WeakMap<Device, Ws2812SpiDecoder>();
   const uarts = new Map<number, { tx: string | null; rx: string | null; baud: number }>();
   let nextUart = 0;
 
@@ -374,7 +378,8 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
      * The board's SPI port (R209): `bytes` clocked out on MOSI by SCK, in mode 0, MSB first, reach the simulated
      * devices whose SCK and MOSI are wired to those two pins, each taking them while its own CS is low (the code
      * drives CS, and a screen's DC, as GPIO). What a device that answers clocks back (the Arducam's ArduChip) comes
-     * back, one byte for each sent; a screen, or nothing wired, gives zeros, as a MISO line pulled low would. With
+     * back, one byte for each sent; a screen, or nothing wired, gives zeros (a request that carries `hz`, the port's clock rate, also
+     * reaches a WS2812B strip whose DIN is on the MOSI pin: its bit stream is read by timing, `ws2812Spi.ts`), as a MISO line pulled low would. With
      * `read: false` nothing comes back. The same as the browser's real MicroPython bridge (`spi_write`, `spi_transfer`).
      */
     "spi.transfer": (req) => {
@@ -390,13 +395,17 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
       const sckBp = wired(sck);
       const mosiBp = wired(mosi);
       const targets = sckBp && mosiBp ? b.spiOn(sckBp, mosiBp) : [];
-      let back: number[] | null = null;
-      for (const d of targets) {
-        if (d.spiExchange) back ??= d.spiExchange(data, b.now());
-        else d.spiWrite?.(data, b.now());
+      const back = spiBusTransfer(targets, data, b.now());
+      // A WS2812B strip has only DIN: with the port's clock rate (`hz`), the bytes on MOSI are read by timing (R209).
+      const hz = typeof req.hz === "number" ? req.hz : 0;
+      const strip = hz > 0 ? stripOn(b, mosiBp) : null;
+      if (strip) {
+        let dec = strips.get(strip);
+        if (!dec) strips.set(strip, (dec = new Ws2812SpiDecoder((c) => strip.setPixels?.(c))));
+        dec.feed(data, hz);
       }
       if (req.read === false) return {};
-      return { bytes: back ? Array.from({ length: data.length }, (_, i) => (back![i] ?? 0) & 0xff) : Array.from({ length: data.length }, () => 0) };
+      return { bytes: back };
     },
 
     "i2c.scan": (req) => {

@@ -546,12 +546,15 @@ class SPI:
     MSB = 0
     LSB = 1
 
+    # rp2 defaults, MicroPython v1.29.0 ports/rp2/machine_spi.c (MICROPY_HW_SPI0/1_SCK, _MOSI, _MISO), the board's
+    # PICO_DEFAULT_SPI being 0 on the Pico, Pico 2, Pico W and Pico 2 W (pico-sdk 2.1.1 boards/*.h): SPI(0) is SCK GP18,
+    # MOSI GP19, MISO GP16; SPI(1) is SCK GP10, MOSI GP11, MISO GP8.
     def __init__(self, id=0, baudrate=1000000, *, polarity=0, phase=0, bits=8, firstbit=0, sck=None, mosi=None, miso=None):
         if id not in (0, 1):
             raise ValueError("SPI(%s) doesn't exist" % (id,))
         self._id = id
-        self._sck = (18 if id == 0 else -1) if sck is None else _gp_of(sck)
-        self._mosi = (19 if id == 0 else -1) if mosi is None else _gp_of(mosi)
+        self._sck = (18 if id == 0 else 10) if sck is None else _gp_of(sck)
+        self._mosi = (19 if id == 0 else 11) if mosi is None else _gp_of(mosi)
         self.init(baudrate, polarity=polarity, phase=phase, bits=bits, firstbit=firstbit)
 
     def init(self, baudrate=1000000, *, polarity=0, phase=0, bits=8, firstbit=0, sck=None, mosi=None, miso=None):

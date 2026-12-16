@@ -10,6 +10,7 @@ import { PICO_LED_GP, ledPinNumber, onboardPin } from "../py/common";
 import { dhtDecode } from "../devices/dht22Math";
 import { objectRadius } from "../scene";
 import type { SimBoard } from "../types";
+import { spiBusTransfer } from "../spiBus";
 
 export type BridgeOptions = {
   /** Converts a Python list or bytes proxy to a JS value (the runtime passes `PyProxy.toJs`). */
@@ -187,13 +188,9 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
       const targets = onMosi && onSck ? board.spiOn(onSck, onMosi) : [];
       const js = toJs(bytes);
       const data = js instanceof Uint8Array ? js : byteList(bytes);
-      let back: number[] | null = null;
-      for (const d of targets) {
-        if (d.spiExchange) back ??= d.spiExchange(data, board.now());
-        else d.spiWrite?.(data, board.now());
-      }
+      const back = spiBusTransfer(targets, data, board.now());
       activity();
-      return back ?? Array.from({ length: data.length }, () => 0);
+      return back;
     },
     /** Text on the display at `addr` (the SSD1306): Vizio's text path, as the scripted shells use. */
     oled_text(addr: number, lines: unknown) {

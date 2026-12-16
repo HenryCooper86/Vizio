@@ -10,10 +10,12 @@
 // writes SPDR, and the runner applies a pin write to the board the moment the
 // port register changes, so they are always in place before the byte.
 //
-// The byte takes the cycles it takes on the wire (8 clocks at SPCR's divider).
+// The devices get the byte the moment SPDR is written; the transfer completes (SPIF, the answer in SPDR) after the
+// cycles it takes on the wire (8 clocks at SPCR's divider).
 
 import type { AVRSPI } from "avr8js";
 import type { SimBoard } from "../../../src/sim/types";
+import { spiBusTransfer } from "../../../src/sim/spiBus";
 
 export type SpiPort = Pick<
   AVRSPI,
@@ -35,12 +37,7 @@ export function attachSpi(
     if (spi.isMaster && spi.spiMode === 0 && spi.dataOrder === "msbFirst") {
       const b = board();
       const byte = [value & 0xff];
-      let answer: number[] | null = null;
-      for (const d of b.spiOn(pins.sck, pins.mosi)) {
-        if (d.spiExchange) answer ??= d.spiExchange(byte, b.now());
-        else d.spiWrite?.(byte, b.now());
-      }
-      back = (answer?.[0] ?? 0) & 0xff;
+      back = spiBusTransfer(b.spiOn(pins.sck, pins.mosi), byte, b.now())[0];
       touched();
     }
     cpu.addClockEvent(() => spi.completeTransfer(back), spi.transferCycles);

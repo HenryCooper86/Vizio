@@ -3,6 +3,9 @@
 
 #include <string.h>
 
+#include <pthread.h>
+#include <time.h>
+
 #include <atomic>
 #include <mutex>
 #include <vector>
@@ -10,7 +13,12 @@
 #include "vizio_bridge.h"
 #include "vizio_internal.h"
 
+// As arduino-esp32 3.3.0's libraries/SPI/src/SPI.cpp: VSPI on the ESP32, FSPI on every other chip.
+#if defined(CONFIG_IDF_TARGET_ESP32)
 SPIClass SPI(VSPI);
+#else
+SPIClass SPI(FSPI);
+#endif
 
 namespace {
 
@@ -18,28 +26,58 @@ namespace {
 const size_t CHUNK = 8192;
 
 // Writes waiting for the bridge: one run of bytes on one SCK/MOSI pair. Any
-// other bridge call, any sleep, and the end of setup() and each loop() flush
-// it first (vizio::spiFlush), so GPIO and SPI reach the bridge in the order
-// the sketch made them.
+// other bridge call, any sleep, yield(), delayMicroseconds(), and the end of
+// setup() and each loop() flush it first (vizio::spiFlush), so GPIO and SPI
+// reach the bridge in the order the sketch made them. A sketch that then only
+// spins (`while (1) {}`) reaches none of those, so a timer thread sends what
+// has waited FLUSH_AFTER_S under the same lock: the sketch's own flush waits
+// for it, and `pendingSize` drops only after the bridge has the bytes, so a
+// GPIO call never overtakes a send that is under way.
 std::mutex pendingLock;
 std::vector<uint8_t> pending;
 int pendSck = -1, pendMosi = -1;
 std::atomic<size_t> pendingSize{0};
+std::atomic<double> pendingSince{0};
+const double FLUSH_AFTER_S = 0.020;
 
 void sendLocked() {
   if (pending.empty()) return;
   vizio::Request req("spi.transfer");
   req.integer("sck", pendSck).integer("mosi", pendMosi).str("numbering", "gpio");
   req.bytes("bytes", pending.data(), pending.size()).boolean("read", false);
+  vizio::Reply r = vizio::call(req);
   pending.clear();
   pendingSize = 0;
-  vizio::check(vizio::call(req), "spi");
+  vizio::check(r, "spi");
 }
 
 void flushPending() {
   if (pendingSize.load() == 0) return;
   std::lock_guard<std::mutex> g(pendingLock);
   sendLocked();
+}
+
+void *flushLoop(void *) {
+  for (;;) {
+    struct timespec ts = {0, 5 * 1000 * 1000};
+    nanosleep(&ts, nullptr);
+    if (pendingSize.load() == 0 || vizio::stopping) continue;
+    if (vizio::now() - pendingSince.load() < FLUSH_AFTER_S) continue;
+    flushPending();
+  }
+  return nullptr;
+}
+
+std::atomic<bool> timerStarted{false};
+
+void startTimer() {
+  if (timerStarted.exchange(true)) return;
+  pthread_t t;
+  pthread_attr_t a;
+  pthread_attr_init(&a);
+  pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+  pthread_create(&t, &a, flushLoop, nullptr);
+  pthread_attr_destroy(&a);
 }
 
 struct Hook {
@@ -53,16 +91,36 @@ SPIClass::~SPIClass() {}
 
 bool SPIClass::begin(int8_t sck, int8_t miso, int8_t mosi, int8_t ss) {
   if (sck < 0 && miso < 0 && mosi < 0 && ss < 0) {
-    // The variant's own default pins belong to the default bus (the global SPI,
-    // VSPI); another bus has different ones that this core doesn't carry.
-    if (_bus != VSPI) {
-      vizio_log('E', "spi", "this bus has no default pins in Vizio Lab: call begin(sck, miso, mosi, ss)");
+    // The default pins, as arduino-esp32 3.3.0's SPIClass::begin gives them. ESP32: the variant's pins on VSPI, GPIO14, 12,
+    // 13 and 15 (SCK, MISO, MOSI, SS) on the other bus. ESP32-S2 and S3: the variant's pins on FSPI, none on another bus.
+    // ESP32-C3 (and C2, C6, H2, P4, C5): the variant's pins whichever bus.
+#if defined(CONFIG_IDF_TARGET_ESP32)
+    if (_bus == VSPI) {
+      sck = SCK;
+      miso = MISO;
+      mosi = MOSI;
+      ss = SS;
+    } else {
+      sck = 14;
+      miso = 12;
+      mosi = 13;
+      ss = 15;
+    }
+#elif defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    if (_bus != FSPI) {
+      vizio_log('E', "spi", "this bus has no default pins: call begin(sck, miso, mosi, ss)");
       return false;
     }
     sck = SCK;
     miso = MISO;
     mosi = MOSI;
     ss = SS;
+#else
+    sck = SCK;
+    miso = MISO;
+    mosi = MOSI;
+    ss = SS;
+#endif
   } else {
     if (sck < 0) sck = SCK;
     if (miso < 0) miso = MISO;
@@ -160,6 +218,8 @@ void SPIClass::put(const uint8_t *data, size_t n) {
   {
     std::lock_guard<std::mutex> g(pendingLock);
     if (!pending.empty() && (pendSck != _sck || pendMosi != _mosi)) sendLocked();
+    if (pending.empty()) pendingSince = vizio::now();
+    startTimer();
     pendSck = _sck;
     pendMosi = _mosi;
     size_t at = 0;

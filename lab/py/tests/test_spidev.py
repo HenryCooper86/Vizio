@@ -114,3 +114,16 @@ def test_context_manager(fake):
     with spidev.SpiDev(0, 0) as s:
         s.writebytes([1])
     assert s.fileno() == -1
+
+
+def test_max_speed_hz_goes_to_the_bridge_as_hz(fake, spi):
+    # a WS2812B strip on MOSI is read by timing, so the bridge needs the clock rate (the starter program sets 2400000)
+    spi.writebytes([1])
+    assert "hz" not in fake.of("spi.transfer")[0]
+    spi.max_speed_hz = 2400000
+    spi.xfer2([1, 2])
+    spi.writebytes2([3])
+    assert [r["hz"] for r in fake.of("spi.transfer")[1:]] == [2400000, 2400000]
+    # a speed given to one call wins for that call
+    spi.xfer2([4], 1000000)
+    assert fake.of("spi.transfer")[-1]["hz"] == 1000000

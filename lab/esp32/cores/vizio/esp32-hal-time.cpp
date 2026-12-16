@@ -84,6 +84,7 @@ void delay(uint32_t ms) {
 
 void delayMicroseconds(uint32_t us) {
   vizio::activity = vizio::activity + 1;
+  vizio::spiFlush();
   if (us >= 200) {
     vizio::sleepSeconds(us / 1e6);
     return;
@@ -96,6 +97,7 @@ void delayMicroseconds(uint32_t us) {
 
 void yield(void) {
   vizio::activity = vizio::activity + 1;
+  vizio::spiFlush();
   sched_yield();
 }
 

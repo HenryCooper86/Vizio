@@ -39,6 +39,7 @@ import {
   avrInstruction,
 } from "avr8js";
 import type { Drive, Level, SimBoard } from "../../../src/sim/types";
+import { SCREEN_SPECS, isScreenType } from "../../../src/sim/devices/screenMath";
 import { attachAdc } from "./adc";
 import { ATMEGA328P, chipOf, type ChipUsart } from "./chips";
 import { parseHex } from "./hex";
@@ -220,8 +221,11 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
       }
     // A device on the SPI port takes CS and DC as levels, however evenly the sketch toggles them.
     for (const sd of board.devices)
-      if (sd.device?.spiWrite || sd.device?.spiExchange)
-        for (const p of sd.pins) edgePins.add(p.boardPin.boardPin);
+      if (sd.device?.spiWrite || sd.device?.spiExchange) {
+        // ...except a screen's backlight, which a sketch dims with analogWrite and the meter must still read as PWM.
+        const lit = isScreenType(sd.part.type) ? SCREEN_SPECS[sd.part.type].backlight?.pin : undefined;
+        for (const p of sd.pins) if (p.devicePin !== lit) edgePins.add(p.boardPin.boardPin);
+      }
     for (const [id, mt] of meters) mt.allowed = !edgePins.has(id);
   };
   survey();

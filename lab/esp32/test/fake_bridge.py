@@ -14,6 +14,8 @@ Scenarios:
                the Echo window (1160 us); an SSD1306 answers at 0x3C on bus 0.
   sonar-pulse  the same, but with no window: pulseIn() asks gpio.pulse.
   wifi         WiFi.status() is WL_NO_SHIELD (255).
+  spi-yield    five SPI bytes queued, then `for (;;) yield();` (and spi-spin,
+               `for (;;) {}`): all five reach the bridge, once.
   spi          chip select and DC as GPIO, then SPI writes (batched), a read
                that answers the complement of each byte, and mode 3 (nothing sent).
   api          a button on GPIO4 falling 5 times a second (attachInterrupt),
@@ -107,7 +109,7 @@ def install(fake: FakeBridge, scenario: str, board: str, stamps: list) -> None:
     fake.on("i2c.write", i2c)
     fake.on("i2c.read", i2c)
 
-    if scenario == "spi":
+    if scenario.startswith("spi"):
         def spi(req):
             if req.get("read") is False:
                 return {}
@@ -142,7 +144,7 @@ def run(scenario: str, elf: str, board: str, led: int) -> None:
     stamps: list = []
     install(fake, scenario, board, stamps)
     env = dict(os.environ, VIZIO_BOARD_SOCK=fake.path, HOME=fake.dir)
-    seconds = {"blink": 3.8, "sonar": 2.0, "sonar-pulse": 2.0, "wifi": 1.5, "api": 1.6, "spi": 1.5}[scenario]
+    seconds = {"blink": 3.8, "sonar": 2.0, "sonar-pulse": 2.0, "wifi": 1.5, "api": 1.6, "spi": 1.5, "spi-yield": 1.0, "spi-spin": 1.0}[scenario]
     proc = subprocess.Popen([elf], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     chunks = {"out": [], "err": []}
 
@@ -308,6 +310,10 @@ def check(scenario, out, err, fake, stamps, led, board):
             fail(f"GPIO and SPI should reach the bridge in order, batched: {seq}", out, err, fake)
         if "spi: 128 254 253 252 0" not in out:
             fail("the answers should be 128, 254 253 252 and, in mode 3, 0", out, err, fake)
+    elif scenario in ("spi-yield", "spi-spin"):
+        got = [bytes(r["bytes"]) for r in fake.of("spi.transfer")]
+        if got != [bytes([1, 2, 3, 4, 5])]:
+            fail(f"the five queued SPI bytes should reach the bridge once while the sketch only yields or spins: {got}", out, err, fake)
     elif scenario == "wifi":
         if "WiFi.status(): 255" not in out or "WL_NO_SHIELD" not in out:
             fail("WiFi.status() should be WL_NO_SHIELD (255)", out, err, fake)
@@ -317,7 +323,7 @@ def check(scenario, out, err, fake, stamps, led, board):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenario", choices=["blink", "sonar", "sonar-pulse", "wifi", "api", "spi"])
+    ap.add_argument("scenario", choices=["blink", "sonar", "sonar-pulse", "wifi", "api", "spi", "spi-yield", "spi-spin"])
     ap.add_argument("elf")
     ap.add_argument("--board", required=True)
     ap.add_argument("--led", type=int, default=2)
