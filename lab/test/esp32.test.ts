@@ -285,21 +285,19 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
     if (process.env.VIZIO_LAB_TIMES) appendFileSync(process.env.VIZIO_LAB_TIMES, `ILI9341 fill: ${ms} ms\n`);
     // The 1.0.8 image took about 1.1 s on an Apple M-series Mac, one bridge round trip a byte; with R210 about 20 ms.
     expect(ms).toBeLessThan(500);
-    // The fill can end before the companion's next visuals message: wait for it.
-    const best = () =>
-      Math.max(
-        0,
-        ...c.out.flatMap((m) => {
-          if (m.type !== "visuals") return [];
-          const v = m.entries.find(([id]) => id === screen)?.[1] as { kind: string; version?: number } | undefined;
-          return v?.kind === "screen" ? [Number(v.version)] : [];
-        }),
-      );
-    await waitUntil(c, () => best() > 0, 10_000, "the screen's picture to change");
     // Every pixel under the two lines of text (rows 48 to 319) is the fill's dark blue: no byte was lost or misread.
-    const last = c.out.flatMap((m) => (m.type === "visuals" ? [m.entries.find(([id]) => id === screen)?.[1] as { kind: string; pixels?: Record<string, number> } | undefined] : [])).filter((v) => v?.kind === "screen").at(-1)!;
-    const wrong = Array.from({ length: 240 * 272 }, (_, i) => 240 * 48 + i).filter((i) => last.pixels![String(i)] !== 0x0010);
-    expect(wrong.length, "pixels not the fill colour below the text").toBe(0);
+    // Pictures come at most every 100 ms, so the first can show the fill half done: wait for the finished one.
+    const wrong = () => {
+      const shown = c.out.flatMap((m) => {
+        if (m.type !== "visuals") return [];
+        const v = m.entries.find(([id]) => id === screen)?.[1] as { kind: string; pixels?: Record<string, number> } | undefined;
+        return v?.kind === "screen" ? [v] : [];
+      });
+      const last = shown.at(-1);
+      return Array.from({ length: 240 * 272 }, (_, i) => 240 * 48 + i).filter((i) => last?.pixels?.[String(i)] !== 0x0010).length;
+    };
+    await waitUntil(c, () => wrong() === 0, 10_000, "every pixel below the text to be the fill colour").catch(() => {});
+    expect(wrong(), "pixels not the fill colour below the text").toBe(0);
     c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
     c.ws.close();
   }, 400_000);
