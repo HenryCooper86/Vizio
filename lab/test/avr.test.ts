@@ -6,6 +6,11 @@
 // VIZIO_LAB_IT is set.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runChecks } from "../../src/checks";
+import { builder } from "../../src/checks/testing";
+import { planWithParts } from "../../src/connect/withParts";
+import type { Design } from "../../src/design/types";
+import { starterProgram } from "../../src/program/starterProgram";
 import { megaBench, unoRelay } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
@@ -78,6 +83,22 @@ void loop() {
   n++;
   delay(500);
 }`;
+
+/** An Uno with an SSD1331 colour OLED and an Arducam Mini 2MP Plus, wired by "Connect it for me" so the checks say nothing (R209). */
+function unoSpi(): { design: Design; board: string } {
+  const b = builder();
+  const uno = b.add("arduino-uno-r3");
+  const screen = b.add("ssd1331-oled-96x64");
+  const camera = b.add("arducam-mini-2mp-plus");
+  let design = b.design;
+  for (const id of [screen, camera]) {
+    const r = planWithParts(design, id);
+    if (!r.ok || !r.complete) throw new Error("the SPI parts did not wire");
+    design = r.design;
+  }
+  expect(runChecks(design).filter((w) => w.severity === "problem")).toEqual([]);
+  return { design, board: uno };
+}
 
 describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the Uno/Nano image", () => {
   beforeAll(async () => {
@@ -183,6 +204,31 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the Uno/Nano image", () =
     await waitUntil(c, () => /\[vizio\] stopped[\s\S]*maker@mega:~\/sketch \$ $/.test(c.text()), 10_000, "the stop");
     await run(c, "arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:mega ~/sketch", /is running on the Mega 2560/, 60_000);
     await run(c, "vizio stop", /stopped/);
+    c.ws.close();
+  }, 480_000);
+
+  it("hardware SPI (R209): the starter program drives an SSD1331 and an Arducam through SPI.h, on the Uno's SCK/MOSI", async () => {
+    const { design, board } = unoSpi();
+    const program = starterProgram(design, board, "en")!;
+    expect(program.left).toEqual([]);
+    const c = await lab.session(design, "arduino-uno-r3");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/maker@uno:~\/sketch \$ /);
+    await run(c, "stty -echo\r" + heredoc("sketch.ino", program.code) + "\recho wrote-$((40+2))", /wrote-42/, 30_000);
+    const screenId = design.parts.find((p) => p.type === "ssd1331-oled-96x64")!.id;
+    const versions = () =>
+      c.out.flatMap((m) => {
+        if (m.type !== "visuals") return [];
+        const v = m.entries.find(([x]) => x === screenId)?.[1] as { kind: string; version?: number } | undefined;
+        return v?.kind === "screen" ? [v.version ?? 0] : [];
+      });
+    await run(c, "vizio run", /Untitled robot: starter program/, 240_000);
+    // The camera's ArduChip answers over SPI (the test register echoes, the JPEG burst clocks back) and the sensor over I²C.
+    await c.waitText(/Arducam Mini 2MP Plus \(OV2640\): picture taken, \d+ bytes, a JPEG/, 60_000);
+    // The screen's frame memory moved: the start-up, the fill and the text all went through SPDR.
+    await waitUntil(c, () => Math.max(0, ...versions()) > 0, 30_000, "the screen's picture to change");
+    c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
+    await waitUntil(c, () => /\[vizio\] stopped/.test(c.text()), 10_000, "the stop");
     c.ws.close();
   }, 480_000);
 });
