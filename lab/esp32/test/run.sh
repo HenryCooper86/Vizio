@@ -25,7 +25,7 @@ PLATFORM="$(cd "$HERE/.." && pwd)"
 CLI_VERSION=1.5.1
 LIBS=("Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.13.0" "Adafruit SSD1306@2.5.17")
 FQBNS=(vizio:esp32:devkitc vizio:esp32:s3devkitc1 vizio:esp32:c3devkitm1)
-SKETCHES=(blink sonar_oled wifi api)
+SKETCHES=(blink sonar_oled wifi api spi)
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vizio-esp32-test.XXXXXX")"
 if [ "${VIZIO_KEEP:-}" = 1 ]; then
@@ -150,5 +150,8 @@ python3 "$HERE/fake_bridge.py" blink "$out/c3devkitm1/blink/blink.ino.elf" --boa
 python3 "$HERE/fake_bridge.py" sonar "$out/c3devkitm1/sonar_oled/sonar_oled.ino.elf" --board esp32-c3-devkitm-1
 python3 "$HERE/fake_bridge.py" wifi "$out/c3devkitm1/wifi/wifi.ino.elf" --board esp32-c3-devkitm-1
 python3 "$HERE/fake_bridge.py" api "$out/c3devkitm1/api/api.ino.elf" --board esp32-c3-devkitm-1
+python3 "$HERE/fake_bridge.py" spi "$out/devkitc/spi/spi.ino.elf" --board esp32-devkitc
+python3 "$HERE/fake_bridge.py" spi "$out/s3devkitc1/spi/spi.ino.elf" --board esp32-s3-devkitc-1
+python3 "$HERE/fake_bridge.py" spi "$out/c3devkitm1/spi/spi.ino.elf" --board esp32-c3-devkitm-1
 
 step "all passed"

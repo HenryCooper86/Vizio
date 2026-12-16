@@ -14,6 +14,8 @@ Scenarios:
                the Echo window (1160 us); an SSD1306 answers at 0x3C on bus 0.
   sonar-pulse  the same, but with no window: pulseIn() asks gpio.pulse.
   wifi         WiFi.status() is WL_NO_SHIELD (255).
+  spi          chip select and DC as GPIO, then SPI writes (batched), a read
+               that answers the complement of each byte, and mode 3 (nothing sent).
   api          a button on GPIO4 falling 5 times a second (attachInterrupt),
                LEDC and analogWrite, the ADC at 1.65 V, a FreeRTOS task,
                Preferences, Serial2 (Serial1 on the C3) on a part that answers
@@ -105,6 +107,14 @@ def install(fake: FakeBridge, scenario: str, board: str, stamps: list) -> None:
     fake.on("i2c.write", i2c)
     fake.on("i2c.read", i2c)
 
+    if scenario == "spi":
+        def spi(req):
+            if req.get("read") is False:
+                return {}
+            return {"bytes": [b ^ 0xFF for b in req["bytes"]]}
+
+        fake.on("spi.transfer", spi)
+
     if scenario == "api":
         t0 = time.monotonic()
         sent = {"ok": False}
@@ -132,7 +142,7 @@ def run(scenario: str, elf: str, board: str, led: int) -> None:
     stamps: list = []
     install(fake, scenario, board, stamps)
     env = dict(os.environ, VIZIO_BOARD_SOCK=fake.path, HOME=fake.dir)
-    seconds = {"blink": 3.8, "sonar": 2.0, "sonar-pulse": 2.0, "wifi": 1.5, "api": 1.6}[scenario]
+    seconds = {"blink": 3.8, "sonar": 2.0, "sonar-pulse": 2.0, "wifi": 1.5, "api": 1.6, "spi": 1.5}[scenario]
     proc = subprocess.Popen([elf], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     chunks = {"out": [], "err": []}
 
@@ -169,7 +179,11 @@ def run(scenario: str, elf: str, board: str, led: int) -> None:
                 fail("HardwareSerial(2).begin() should log one error: the C3 has no UART2", out, err, fake)
         elif errors:
             fail("the program logged an error", out, err, fake)
-        if "W (" in err:
+        warns = [l for l in err.splitlines() if l.startswith("W (")]
+        if scenario == "spi":
+            if len(warns) != 1 or "mode 0, MSB first only" not in warns[0]:
+                fail("mode 3 should log one warning: mode 0, MSB first only", out, err, fake)
+        elif warns:
             fail("the program logged a warning", out, err, fake)
         check(scenario, out, err, fake, stamps, led, board)
     finally:
@@ -277,6 +291,23 @@ def check(scenario, out, err, fake, stamps, led, board):
             fail("Ctrl-C should close the UART", out, err, fake)
         if [r["pin"] for r in fake.of("adc.read")] != [36 if board == "esp32-devkitc" else 0 if c3 else 1] * 2:
             fail("analogRead(A0) should read GPIO36 (ESP32), GPIO1 (ESP32-S3) or GPIO0 (ESP32-C3)", out, err, fake)
+    elif scenario == "spi":
+        sck, mosi = {"esp32-devkitc": (18, 23), "esp32-s3-devkitc-1": (12, 11), "esp32-c3-devkitm-1": (4, 6)}[board]
+        seq = []
+        for r in fake.requests:
+            if r["op"] == "gpio.write" and r["pin"] in (4, 5):
+                seq.append(("gpio", r["pin"], r["level"]))
+            elif r["op"] == "spi.transfer":
+                if (r["sck"], r["mosi"], r["numbering"]) != (sck, mosi, "gpio"):
+                    fail(f"spi.transfer should name SCK {sck} and MOSI {mosi}: {r}", out, err, fake)
+                seq.append(("spi", tuple(r["bytes"]), r.get("read", True)))
+        want = [("gpio", 4, 0), ("gpio", 5, 0), ("spi", (0x15, 0x12, 0x34), False), ("gpio", 5, 1),
+                ("spi", (0xF8, 0x00, 0x07, 0xE0, 1, 2, 1, 2, 1, 2), False), ("spi", (0x7F,), True),
+                ("spi", (1, 2, 3), True), ("gpio", 4, 1)]
+        if seq != want:
+            fail(f"GPIO and SPI should reach the bridge in order, batched: {seq}", out, err, fake)
+        if "spi: 128 254 253 252 0" not in out:
+            fail("the answers should be 128, 254 253 252 and, in mode 3, 0", out, err, fake)
     elif scenario == "wifi":
         if "WiFi.status(): 255" not in out or "WL_NO_SHIELD" not in out:
             fail("WiFi.status() should be WL_NO_SHIELD (255)", out, err, fake)
@@ -286,7 +317,7 @@ def check(scenario, out, err, fake, stamps, led, board):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenario", choices=["blink", "sonar", "sonar-pulse", "wifi", "api"])
+    ap.add_argument("scenario", choices=["blink", "sonar", "sonar-pulse", "wifi", "api", "spi"])
     ap.add_argument("elf")
     ap.add_argument("--board", required=True)
     ap.add_argument("--led", type=int, default=2)
