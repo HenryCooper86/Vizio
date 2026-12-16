@@ -222,7 +222,8 @@ describe("tutorial run", () => {
     });
     await screen.findByRole("button", { name: "Make my own copy" });
     expect(card()).toBeNull();
-    expect(readTutorial().running).toBeUndefined();
+    // The card goes with the render; the record is cleared in an effect just after it.
+    await waitFor(() => expect(readTutorial().running).toBeUndefined());
     expect(readTutorial().answer).toBe("started");
   });
 
