@@ -3,8 +3,9 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { createBridge, serveBridge, type BridgeReply, type BridgeRequest } from "./bridge";
+import { describe, expect, it, vi } from "vitest";
+import { s3SmartHelmet } from "../../src/examples/hudProjects";
+import { SPI_CHUNK, createBridge, serveBridge, type BridgeReply, type BridgeRequest } from "./bridge";
 import { built, esp32SonarExample, lidarExample, picoExample, piSonar, x5Example } from "./fixtures";
 
 const bridgeOf = (b: ReturnType<typeof built>) => {
@@ -149,6 +150,45 @@ describe("bridge over a Pi 5 with an HC-SR04 and an MPU-6050", () => {
     br.setBoard(again.sim, again.lab);
     expect(ok(call("gpio.read", { pin: 23, numbering: "bcm" })).level).toBe(1);
     expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toMatchObject({ bcm: 24 });
+  });
+});
+
+describe("spi.transfer over the smart helmet (R209): SSD1331 and Arducam on GPIO15/16, MISO GPIO17", () => {
+  const setUp = () => {
+    const b = built(s3SmartHelmet(), "esp32-s3-devkitc-1");
+    const { call } = bridgeOf(b);
+    for (const pin of [4, 7]) ok(call("gpio.write", { pin, numbering: "gpio", level: 1 })); // both CS high
+    return { b, call };
+  };
+
+  it("the camera answers while its CS is low: a test-register write reads back", () => {
+    const { call } = setUp();
+    ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 0 }));
+    ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x80, 0x55], read: false }));
+    ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 1 }));
+    ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 0 }));
+    expect(ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x00, 0x00] })).bytes).toEqual([0x00, 0x55]);
+    ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 1 }));
+    // CS high: the camera lets MISO go, and nothing else answers.
+    expect(ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x00, 0x00] })).bytes).toEqual([0xff, 0xff]);
+  });
+
+  it("the screen takes the bytes as a write and answers nothing; with read: false nothing comes back", () => {
+    const { b, call } = setUp();
+    const screen = b.sim.devices.find((sd) => sd.part.type === "ssd1331-oled-96x64")!.device!;
+    const spy = vi.spyOn(screen, "spiWrite");
+    const r = ok(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: [0xaf], read: false }));
+    expect(r.bytes).toBeUndefined();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(Array.from(spy.mock.calls[0][0])).toEqual([0xaf]);
+  });
+
+  it("pins with nothing on them, or swapped, give zeros; bad requests are ValueErrors", () => {
+    const { call } = setUp();
+    expect(ok(call("spi.transfer", { sck: 16, mosi: 15, numbering: "gpio", bytes: [1, 2, 3] })).bytes).toEqual([0, 0, 0]);
+    expect(err(call("spi.transfer", { sck: 15, mosi: 15, numbering: "gpio", bytes: [1] })).type).toBe("ValueError");
+    expect(err(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: ["x"] })).type).toBe("ValueError");
+    expect(err(call("spi.transfer", { sck: 15, mosi: 16, numbering: "gpio", bytes: new Array(SPI_CHUNK + 1).fill(0) })).type).toBe("ValueError");
   });
 });
 

@@ -70,6 +70,11 @@ const MAX_UARTS = 16;
 const UART_CHUNK = 4096;
 /** The most bytes one `i2c.write` carries. */
 const I2C_WRITE_MAX = 4096;
+/**
+ * The most bytes one `spi.transfer` moves (R209): its request must fit in `LINE_CAP` as JSON, so a port sends a
+ * longer write (a 240x320 RGB565 frame is 153,600 bytes) in pieces of this many, its CS held low between them.
+ */
+export const SPI_CHUNK = 8192;
 
 const errorReply = (id: number | null, e: unknown): BridgeReply => {
   if (e instanceof BridgeError) return { id, ok: false, error: { type: e.type, errno: e.errno, message: e.message } };
@@ -363,6 +368,35 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
           });
       }
       return { rails };
+    },
+
+    /**
+     * The board's SPI port (R209): `bytes` clocked out on MOSI by SCK, in mode 0, MSB first, reach the simulated
+     * devices whose SCK and MOSI are wired to those two pins, each taking them while its own CS is low (the code
+     * drives CS, and a screen's DC, as GPIO). What a device that answers clocks back (the Arducam's ArduChip) comes
+     * back, one byte for each sent; a screen, or nothing wired, gives zeros, as a MISO line pulled low would. With
+     * `read: false` nothing comes back. The same as the browser's real MicroPython bridge (`spi_write`, `spi_transfer`).
+     */
+    "spi.transfer": (req) => {
+      const numbering = typeof req.numbering === "string" ? req.numbering : l.native;
+      const sck = headerPin(l, req.sck, numbering);
+      const mosi = headerPin(l, req.mosi, numbering);
+      if (sck.id === mosi.id) throw new BridgeError("ValueError", "SCK and MOSI are the same pin");
+      const v = req.bytes;
+      if (!Array.isArray(v) || v.some((x) => typeof x !== "number" || !Number.isInteger(x)))
+        throw new BridgeError("ValueError", "bytes must be a list of whole numbers");
+      if (v.length > SPI_CHUNK) throw new BridgeError("ValueError", `bytes is longer than ${SPI_CHUNK}`);
+      const data = Uint8Array.from(v as number[], (x) => x & 0xff);
+      const sckBp = wired(sck);
+      const mosiBp = wired(mosi);
+      const targets = sckBp && mosiBp ? b.spiOn(sckBp, mosiBp) : [];
+      let back: number[] | null = null;
+      for (const d of targets) {
+        if (d.spiExchange) back ??= d.spiExchange(data, b.now());
+        else d.spiWrite?.(data, b.now());
+      }
+      if (req.read === false) return {};
+      return { bytes: back ? Array.from({ length: data.length }, (_, i) => (back![i] ?? 0) & 0xff) : Array.from({ length: data.length }, () => 0) };
     },
 
     "i2c.scan": (req) => {
