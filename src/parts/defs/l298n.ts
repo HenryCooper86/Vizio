@@ -74,6 +74,10 @@ const LOGIC: Figure = { value: 5, source: L298 };
 // The minimum high is that ViH, 2.3 V.
 const MIN_HIGH: Figure = { value: 2.3, source: L298 };
 
+// "Peak output current (each channel) … DC operation … 2 A" (L298), and the
+// module's sheet says the same: "two motors of up to 2A each" (Handsontec).
+const CHANNEL: Figure = { value: 2000, source: L298 };
+
 function input(id: string, label: string): PinDef {
   return {
     id,
@@ -220,5 +224,6 @@ export const l298n: PartDef = {
       help: "Fitted, both motors run at full speed with no wire to ENA/ENB. Removed, wire ENA and ENB to PWM pins to set speed.",
     },
   ],
+  channelMaxMa: CHANNEL,
   pins: l298nPins,
 };

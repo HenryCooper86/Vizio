@@ -1,7 +1,8 @@
 // Rule 4: more current drawn from a supply than it can give. On a net with one
 // live source that has a budget, the power-in pins' worst-case draw is added
 // up. A driver's supply pin counts only its own draw: motor current isn't
-// followed through the driver (R6). A board fed through one of its rails (a
+// followed through the driver (R6); what its channels can give is checked in
+// driverChannels.ts (R212). A board fed through one of its rails (a
 // rail that isn't live, so a sink) counts its own draw. Each load counts once
 // per tie group: a bus servo's two tied Vcc lines, both on the net when the
 // chain runs through it, are one servo's draw.

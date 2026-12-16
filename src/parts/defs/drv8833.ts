@@ -37,6 +37,11 @@ function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
   };
 }
 
+// "LimitCurrent (amps) = 0.2 V / RSENSE. By default, there are two 1206-sized
+// 0.2Ω resistors on the board for both motors. That means you have a limit of
+// 1 Amp per" motor (Adafruit): the board itself holds each channel to it.
+const CHANNEL: Figure = { value: 1000, source: ADAFRUIT };
+
 function out(id: string, label: string): PinDef {
   // Motor current comes from the VM pin.
   return {
@@ -60,6 +65,7 @@ export const drv8833: PartDef = {
   priceCny: estimatedCny(5, "DRV8833 电机驱动模块"),
   buy: searchBuy("DRV8833 电机驱动模块"),
   sources: [ADAFRUIT, TI],
+  channelMaxMa: CHANNEL,
   // Grouped by what the pins do: the guide's text does not give the order
   // they are printed in.
   pins: [

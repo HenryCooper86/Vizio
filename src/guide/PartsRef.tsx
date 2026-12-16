@@ -176,7 +176,7 @@ const Entry = memo(function Entry({ def, lang }: { def: PartDef; lang: Lang }) {
                 <span className="parts-pin-kind">{kind}</span>
               </th>
               <td>
-                <Figures items={pinFigures(pin, pins, lang)} sources={def.sources} t={t} />
+                <Figures items={pinFigures(pin, pins, lang, def.channelMaxMa)} sources={def.sources} t={t} />
               </td>
             </tr>
           );

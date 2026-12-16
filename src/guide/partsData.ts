@@ -111,7 +111,7 @@ export function pinKindWords(pin: PinDef, lang: Lang): string {
 }
 
 /** The pin's numbers, each with the source it was taken from. A pin with none has an empty list. */
-export function pinFigures(pin: PinDef, pins: PinDef[], lang: Lang): FigureItem[] {
+export function pinFigures(pin: PinDef, pins: PinDef[], lang: Lang, channelMaxMa?: Figure): FigureItem[] {
   const t = PARTS_REF[lang];
   const m = UI[lang].pin;
   const items: FigureItem[] = [];
@@ -152,6 +152,7 @@ export function pinFigures(pin: PinDef, pins: PinDef[], lang: Lang): FigureItem[
   one(t.figure.suppliesMax, pin.maxVolts, V);
   const supply = pin.kind === "power-out" || pin.kind === "power-rail";
   one(supply ? t.figure.supplyLimit : t.figure.pinLimit, pin.maxCurrentMa, mA);
+  if (pin.kind === "motor-out") one(t.figure.channelLimit, channelMaxMa, mA);
 
   const { minInVolts: lo, maxInVolts: hi } = pin;
   if (lo || hi) {

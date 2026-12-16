@@ -238,6 +238,10 @@ export type PartDef = {
   // their stall currents (rule 4), because the maker documents that supply
   // for that many. Each figure carries the maker's page as its source.
   kitSupply?: { count: number; volts: Figure; minMa: Figure };
+  // A motor driver: the most current each of its channels is rated to give for
+  // as long as the motor runs (not a peak). Which outputs make one channel is
+  // in src/connect/channels.ts. Rule 4 holds motors sharing a channel to it.
+  channelMaxMa?: Figure;
   poweredBySetting?: string; // boolean setting id that powers the part (USB)
 };
 

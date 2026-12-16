@@ -33,6 +33,11 @@ const VCC_TYPICAL: Figure = { value: 1.5, source: DATASHEET };
 // signal is over the limit. The minimum high is 0.7 × VCC (3.5 V at 5 V), so a
 // 3.3 V board needs VCC on 3.3 V.
 const MIN_HIGH: Figure = { value: 0.7, source: DATASHEET };
+// "Output current … Iout … 1.2 A … Per 1ch" (datasheet); the 3.2 A beside it
+// is a "tw=10ms Single pulse" peak. SparkFun's guide: "capable of 1.2A
+// continuous current and 3.2A peak current (per channel)".
+const CHANNEL: Figure = { value: 1200, source: DATASHEET };
+
 function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
   return {
     id,
@@ -91,6 +96,7 @@ export const tb6612fng: PartDef = {
   priceCny: estimatedCny(5, "TB6612FNG 电机驱动模块"),
   buy: searchBuy("TB6612FNG 电机驱动模块"),
   sources: [DATASHEET, GUIDE],
+  channelMaxMa: CHANNEL,
   // "Common Ground for both motor voltage and logic voltage (all GND pins are
   // connected)" (SparkFun guide).
   ties: [["gnd1", "gnd2", "gnd3"]],

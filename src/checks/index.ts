@@ -3,6 +3,7 @@
 import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { analyzePower, buildNets } from "./nets";
+import { driverChannels } from "./rules/driverChannels";
 import { missingGround } from "./rules/missingGround";
 import { motorOnPin } from "./rules/motorOnPin";
 import { outputsFighting } from "./rules/outputsFighting";
@@ -26,6 +27,7 @@ export const RULES: Rule[] = [
   voltageMismatch,
   powerWrongPlace,
   tooMuchCurrent,
+  driverChannels, // rule 4 too: a motor driver's channels
   missingGround,
   outputsFighting,
   unfinished,

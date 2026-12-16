@@ -142,6 +142,7 @@ function partSheet(def: PartDef, lang: Lang): string {
     lines.push("Ports (take cables):");
     for (const p of def.ports) lines.push(`- ${p.id} = "${p.label}": ${p.type}${p.required ? "; must be plugged" : ""}`);
   }
+  if (def.channelMaxMa) lines.push(`Each motor channel is rated for ${fig(def.channelMaxMa, "mA")}.`);
   lines.push("Pins:");
   for (const p of resolvePins(def, {})) lines.push(pinLine(p));
   if (def.ties?.length) lines.push(`Joined inside the part: ${def.ties.map((t) => t.join("=")).join("; ")}`);

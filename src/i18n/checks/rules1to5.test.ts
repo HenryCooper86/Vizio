@@ -17,6 +17,7 @@ import { missingGroundMessages } from "./missingGround";
 import { motorOnPinMessages } from "./motorOnPin";
 import { powerWrongPlaceMessages } from "./powerWrongPlace";
 import { sharedMessages } from "./shared";
+import { driverChannelMessages } from "./driverChannels";
 import { tooMuchCurrentMessages } from "./tooMuchCurrent";
 import type { PullAdvice } from "./pull";
 import { voltageMismatchMessages } from "./voltageMismatch";
@@ -259,6 +260,19 @@ checkModule("motor-on-pin", motorOnPinMessages.en, motorOnPinMessages.zh, motorC
 checkModule("voltage-mismatch", voltageMismatchMessages.en, voltageMismatchMessages.zh, voltageCases);
 checkModule("power-wrong-place", powerWrongPlaceMessages.en, powerWrongPlaceMessages.zh, wrongPlaceCases);
 checkModule("too-much-current", tooMuchCurrentMessages.en, tooMuchCurrentMessages.zh, currentCases);
+const TT = ["TT gear motor", "TT gear motor 2"];
+const DRIVER = "L298N motor driver";
+const channelCases: Cases<typeof driverChannelMessages.zh> = {
+  what: [
+    [{ motors: TT, driver: DRIVER, outputs: ["OUT1", "OUT2"], total: fig(3000, true), stalls: true }],
+    { args: [{ motors: ["a", "b", "c"], driver: DRIVER, outputs: ["OUT1", "OUT2"], total: fig(4500), stalls: false }], absent: ["a", "b", "c"] },
+  ],
+  whatEach: [[{ driver: DRIVER, outputs: [["OUT1", "OUT2"], ["OUT3", "OUT4"]], total: fig(3000, true), stalls: true }]],
+  why: [[DRIVER, fig(2000)]],
+  spareFix: [[["TT gear motor 2"], ["OUT3", "OUT4"], DRIVER]],
+  secondFix: [[TT, DRIVER, false, fig(3000, true)], { args: [["a", "b", "c"], DRIVER, true, fig(6000)], absent: ["a", "b", "c"] }],
+};
+checkModule("too-much-current, a driver's channels", driverChannelMessages.en, driverChannelMessages.zh, channelCases);
 checkModule("missing-ground", missingGroundMessages.en, missingGroundMessages.zh, groundCases);
 
 describe("Chinese hedges and verdicts (fix round 1)", () => {

@@ -777,6 +777,29 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
 
+  // Rule 4 again, a motor driver's channels (R212).
+  ...(
+    [
+      ["two motors on one L298N channel: move one to the free channel", [0, 0], "the free channel on"],
+      ["two motors on each L298N channel: a second driver", [0, 0, 1, 1], "from a second L298N motor driver"],
+      ["four motors on one L298N channel: a count of motors", [0, 0, 0, 0], "4 motors share"],
+    ] as const
+  ).map(
+    ([name, on, says]): RuleFixture => ({
+      name,
+      rule: "too-much-current",
+      says,
+      build: make((b) => {
+        const driver = b.add("l298n");
+        for (const ch of on) {
+          const motor = b.add("tt-gear-motor");
+          b.wire([motor, "m1"], [driver, ch ? "out3" : "out1"]);
+          b.wire([motor, "m2"], [driver, ch ? "out4" : "out2"]);
+        }
+      }),
+    }),
+  ),
+
   // Rule 5: missing-ground.
   {
     name: "two boards share a signal wire but no ground",
