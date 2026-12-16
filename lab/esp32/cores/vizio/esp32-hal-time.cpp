@@ -48,6 +48,7 @@ void sleepSeconds(double s) {
 }
 
 void sleepUntil(double t) {
+  spiFlush();
   for (;;) {
     if (stopping && !shutdownThread) {
       // Shutting down: park this thread; shutdown() ends the process.

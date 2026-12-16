@@ -1,6 +1,12 @@
-// Vizio Lab: SPI compiles (libraries such as Adafruit BusIO include it) but
-// is not emulated: the bridge has no SPI, and no part in Vizio's catalog
-// talks SPI. A transfer returns 0 and the first use says so.
+// Vizio Lab: SPI over the board bridge's spi.transfer (R209). Bytes clocked out
+// on the SCK and MOSI pins reach the simulated devices wired to them (the SPI
+// colour screens, the Arducam), each while its own chip select is low; the
+// sketch drives CS and a screen's DC as GPIO, as on a real board. Mode 0, MSB
+// first only, as in the browser's simulator: another mode or bit order sends
+// nothing and reads zeros, and says so once. Writes that need no answer wait
+// in a buffer until anything else reaches the bridge or the program sleeps, so
+// a screen fill is a few requests, never one per byte; the order of GPIO and
+// SPI is exactly the sketch's.
 #pragma once
 
 #include <stdint.h>
@@ -68,10 +74,22 @@ class SPIClass {
   int8_t pinSS() { return _ss; }
 
  private:
-  void notEmulated();
-  uint8_t _bus __attribute__((unused));
+  bool live();
+  void put(const uint8_t *data, size_t n);
+  void exchange(const uint8_t *out, uint8_t *in, size_t n);
+  void csLow();
+  void csHigh();
+  uint8_t _bus;
+  int8_t _sck = -1, _miso = -1, _mosi = -1;
   int8_t _ss = -1;
   uint32_t _div = 0;
+  uint32_t _freq = 1000000;
+  uint8_t _bitOrder = MSBFIRST;
+  uint8_t _dataMode = SPI_MODE0;
+  bool _begun = false;
+  bool _hwCs = false;
+  bool _inTx = false;
+  bool _saidMode = false;
 };
 
 extern SPIClass SPI;

@@ -6,6 +6,9 @@
 // VIZIO_LAB_IT is set.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { EXAMPLES } from "../../src/examples";
+import { boardLanguage } from "../../src/export/pinSetupModel";
+import { starterProgram } from "../../src/program/starterProgram";
 import { c3Bench, esp32Bench, esp32Sonar } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
@@ -239,4 +242,24 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
     expect(Math.abs(us - 42 * 58)).toBeLessThan(800); // the model's 42 cm, give or take scheduling
     c.ws.close();
   }, 240_000);
+
+  it("hardware SPI (R209): the smart helmet's starter program draws on its SSD1331 and reads the Arducam through SPI.begin(15, 17, 16)", async () => {
+    // The ESP32-S3 helmet: screen on GPIO15 SCK / GPIO16 MOSI (CS 4, DC 5, RST 6), camera on the same two, MISO 17, CS 7.
+    const d = EXAMPLES.find((e) => e.id === "s3-smart-helmet")!.build("en");
+    const board = d.parts.find((p) => boardLanguage(p.type))!.id;
+    const program = starterProgram(d, board, "en")!;
+    expect(program.code).toContain("SPI.begin(COLOUR_HUD_SCK, REAR_CAMERA_MISO, COLOUR_HUD_MOSI)");
+    const screen = d.parts.find((p) => p.type === "ssd1331-oled-96x64")!.id;
+    const c = await lab.session(d, "esp32-s3-devkitc-1");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/maker@esp32-s3:~\/sketch \$ /);
+    await run(c, heredoc("sketch.ino", program.code), /\$ $/);
+    await run(c, "vizio run", /Rear camera: picture taken, \d+ bytes, a JPEG/, 240_000);
+    expect(c.text().slice(c.text().lastIndexOf("vizio run"))).not.toMatch(/SPI is not emulated|Rear camera: no answer|SPI\.begin\(\) was not called/);
+    const versions = c.out.flatMap((m) => (m.type === "visuals" ? [m.entries.find(([id]) => id === screen)?.[1] as { kind: string; version?: number } | undefined] : []));
+    const best = Math.max(0, ...versions.map((v) => (v?.kind === "screen" ? Number(v.version) : 0)));
+    expect(best, "the screen's picture changed").toBeGreaterThan(0);
+    c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
+    c.ws.close();
+  }, 400_000);
 });

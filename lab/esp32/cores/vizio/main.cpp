@@ -94,9 +94,11 @@ int main(int argc, char **argv) {
   boot(argv);
   initArduino();
   setup();
+  vizio::spiFlush();
   for (;;) {
     unsigned long before = vizio::activity;
     loop();
+    vizio::spiFlush();
     serialEventRun();
     // A loop() that only reads millis() would spin a host core flat out;
     // a short nap keeps it at thousands of runs a second.

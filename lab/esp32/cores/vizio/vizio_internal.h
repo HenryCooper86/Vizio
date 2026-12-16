@@ -5,6 +5,14 @@
 
 namespace vizio {
 
+// SPI keeps writes that need no answer until something else could depend on
+// them (SPI.cpp). Every bridge call, every sleep and shutdown run this first,
+// so the bridge sees GPIO and SPI in the order the sketch made them.
+extern void (*spiFlushHook)();
+static inline void spiFlush() {
+  if (spiFlushHook) spiFlushHook();
+}
+
 // Seconds on the monotonic clock since the program started.
 double now();
 // Sleeps until now() >= t (returns early only on shutdown).
