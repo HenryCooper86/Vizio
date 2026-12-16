@@ -64,7 +64,7 @@ const en: WelcomeMessages = {
   run: {
     title: "It runs before the parts arrive",
     text: "Vizio writes a starter program and runs it on simulated parts. Each wire shows what it carries.",
-    clip: "Recording: the starter program types motor commands in the console while the car's wires light up on the 3D bench",
+    clip: "Recording: the starter program types motor commands in the console while the car's motors turn and its wires light up on the 3D bench",
     open: "Run this car",
   },
   robots: {
@@ -131,7 +131,7 @@ const zh: WelcomeMessages = {
   run: {
     title: "零件还没到，先跑起来",
     text: "Vizio 写好入门程序，并在模拟的元件上运行。每条导线都显示它正在传送什么。",
-    clip: "录屏：入门程序在控制台里输入电机命令，3D 工作台上小车的导线随之点亮",
+    clip: "录屏：入门程序在控制台里输入电机命令，3D 工作台上小车的电机随之转动，导线也亮起来",
     open: "运行这辆小车",
   },
   robots: {

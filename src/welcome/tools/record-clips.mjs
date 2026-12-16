@@ -217,25 +217,41 @@ async function run(browser, lang) {
   await fill(page, ".console-log", [520, 800]);
   await page.addStyleTag({ content: ".console-log{padding:28px!important;background:var(--panel)!important;font-size:15.5px!important;line-height:1.65!important;box-sizing:border-box;scrollbar-width:none}" });
   await sleep(1500);
-  await page.locator("[data-bench-zoom=in]").evaluate((b) => b.click());
-  // Past the opening lines, to where the wheels turn.
-  await sleep(3500);
-  const seconds = 12;
-  const shot = await film(page, async (mark) => {
-    // The desk turns slowly one way and back, dragged as a visitor would.
-    const from = [980, 420];
-    await page.mouse.move(...from);
+  // The camera turns by a drag on the empty ground in the corner. A drag that starts on a part slides
+  // that part over the desk instead, which is nothing the program does.
+  const corner = [1425, 15];
+  const orbit = async (dx, dy) => {
+    await page.mouse.move(...corner);
     await page.mouse.down();
-    mark("from");
-    const began = Date.now();
-    for (let t = 0; t < seconds + 0.6; t = (Date.now() - began) / 1000) {
-      await page.mouse.move(from[0] + 130 * Math.sin((t / seconds) * 2 * Math.PI), from[1] + 24 * Math.sin((t / seconds) * 4 * Math.PI));
+    for (let i = 1; i <= 20; i++) {
+      await page.mouse.move(corner[0] + (dx * i) / 20, corner[1] + (dy * i) / 20);
       await sleep(12);
     }
-    mark("to");
     await page.mouse.up();
+    await sleep(500);
+  };
+  // Low and close, a motor in front and the other behind: the red flags on their shafts are what moves.
+  await orbit(-250, 0);
+  await page.locator("[data-bench-zoom=in]").evaluate((b) => b.click());
+  await orbit(-60, -60);
+  // From the program's own loop: both motors run, stop while it reads the distance, and run again. The
+  // camera stands still, so the motors and the live wires are all that moves.
+  const reads = () => page.locator(".console-log").evaluate((el) => el.textContent.split("read distance").length - 1);
+  const nextRead = async () => {
+    for (const n = await reads(); (await reads()) <= n; ) await sleep(20);
+    return Date.now();
+  };
+  const turn = -(await nextRead()) + (await nextRead());
+  const seconds = (3 * turn) / 1000;
+  const shot = await film(page, async (mark) => {
+    await nextRead();
+    mark("from");
+    await sleep(seconds * 1000 + 600);
+    mark("to");
   });
-  encode(`run-${lang}`, { ...shot, length: seconds + 0.6 }, { blend: 0.6, crf: 28, crop: [1440, 800, 0, 0] });
+  const moved = await page.locator("[data-moved]").getAttribute("data-moved");
+  if (moved !== "0") throw new Error(`run-${lang}: ${moved} part(s) slid over the desk while filming`);
+  encode(`run-${lang}`, { ...shot, length: seconds + 0.6 }, { blend: 0.6, crf: 25, crop: [1440, 800, 0, 0], poster: 1.5 });
   await page.context().close();
 }
 
