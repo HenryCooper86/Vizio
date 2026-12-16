@@ -18,7 +18,12 @@ What a session gives you:
   pin factory (`GPIOZERO_PIN_FACTORY=vizio` is set), `RPi.GPIO`/`Hobot.GPIO`
   take BOARD numbers (and BCM on the Pi boards; `RPi.GPIO.RPI_INFO` names the
   board, a Pi 5 or a Pi 4 Model B), `smbus2.SMBus(n)` opens the
-  board's bus. `i2cdetect -y <bus>` scans it; `/dev/i2c-<bus>` is a placeholder.
+  board's bus (`i2c_rdwr` with `i2c_msg` too). `i2cdetect -y <bus>` scans it; `/dev/i2c-<bus>` is a placeholder.
+- **SPI**: `spidev.SpiDev().open(0, 0)` or `open(0, 1)` on the Pi 5 and Pi 4 is SPI0
+  (SCLK GPIO11, MOSI GPIO10, CE0 GPIO8 or CE1 GPIO7), driving the chip enable
+  low around each transfer as the kernel driver does; the colour screens and the
+  Arducam answer there. The RDK boards' documents give no `/dev/spidevB.D` number
+  for their SPI header pins, so `open()` there says the device isn't there.
 - **UART**: the header UART exists (`/dev/ttyAMA0` on the Pi 5 and on the Pi 4,
   which is that board after `dtoverlay=disable-bt`, as its pin setup code says;
   UART3, 4 and 5 with a wire on GPIO4/5, 8/9 or 12/13 are `/dev/ttyAMA3`–`5`
@@ -180,6 +185,7 @@ line. A request is `{"id": n, "op": "...", ...}`; the reply is
 | `i2c.scan` | `bus` | `addresses` |
 | `i2c.write` | `bus`, `addr`, `bytes` | |
 | `i2c.read` | `bus`, `addr`, `reg` (or null), `n` | `bytes` |
+| `spi.transfer` | `sck`, `mosi`, `numbering`?, `bytes` (up to 8192), `read`? | `bytes`, what the devices on those pins clock back (zeros when none answers); nothing with `read: false`. Mode 0, MSB first; CS and DC are GPIO the code drives first (R209) |
 
 A pin that isn't a header GPIO, or BCM on an RDK board, is a `ValueError`. A
 pin nothing is wired to reads its pull (else 0) and drives nothing; an output
@@ -256,7 +262,8 @@ What's real: MicroPython itself, the unix port of v1.29.0 built from source,
 with `mpy-cross`. Your code, the REPL, raw REPL and paste mode are
 MicroPython's own. `machine` is Vizio's module (`lab/mpy/machine.py`) over
 the bridge: `Pin` (with `Pin("LED")`, GP25, and `irq` by polling at 1 kHz),
-`PWM`, `I2C` (0 and 1, on the pins the code picks), `ADC` (GP26–28),
+`PWM`, `I2C` (0 and 1, on the pins the code picks), `SPI` and `SoftSPI`
+(SPI(0) defaults to SCK GP18, MOSI GP19; mode 0, MSB first, R209), `ADC` (GP26–28),
 `UART` (to a serial device wired to its pins), `time_pulse_us`, `Timer`,
 `unique_id`, `freq`, `reset`/`soft_reset`.
 
@@ -305,8 +312,9 @@ fetches it for you.
 What's real: your sketch, compiled by the real toolchain, and its `.hex`
 running on avr8js, an ATmega328P emulator (CPU, timers, ports, USART, TWI,
 ADC, SPI, EEPROM, watchdog), with the diagram's parts answering on the AVR's
-own cycle clock. A sonar echo, an I²C read or an ADC conversion lands on the
-cycle it would on the chip.
+own cycle clock. A sonar echo, an I²C read, an SPI byte or an ADC conversion lands on the
+cycle it would on the chip. The SPI port reaches the parts on D13/D11 (D52/D51 on
+the Mega) in mode 0, MSB first (R209).
 
 - `~/sketch/sketch.ino` is the pin setup code. `~/console/console.ino` is the
   scripted console's sketch: `vizio run console` runs it for real. It has a
@@ -402,8 +410,11 @@ instruction sets are the computer's, not the chip's. There is no Wi-Fi or
 Bluetooth (`WiFi.status()` is `WL_NO_SHIELD`; `BluetoothSerial`, `esp_now`,
 `esp_camera` are refused), and no ESP-IDF drivers: a sketch that includes
 `driver/rmt.h`, `esp_wifi.h` and the like fails the build with "not emulated by
-Vizio Lab" and the peripheral's name. SPI compiles but sends nothing (no part in
-Vizio's catalog talks SPI). A library that writes the GPIO registers itself
+Vizio Lab" and the peripheral's name. `SPI` reaches the diagram's SPI parts
+(the colour screens and the Arducam) through the bridge, on the pins given to
+`SPI.begin` or the board's default SPI pins; only mode 0, MSB first, reaches
+them, and writes that need no answer are sent in batches, in the sketch's order
+with its pin writes (R209). A library that writes the GPIO registers itself
 compiles, but its writes don't reach the pins; NeoPixel/WS2812 libraries use the
 RMT and stop the build. Why stock QEMU wasn't used is in rulings R134.
 
