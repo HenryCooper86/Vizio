@@ -215,6 +215,32 @@ def i2c_read(bus, sda, scl, addr, reg, n):
     return bytes(call("i2c.read", bus=bus, sda=sda, scl=scl, addr=addr, reg=reg, n=n)["bytes"])
 
 
+# -- SPI (R209). The bridge takes at most SPI_CHUNK bytes a request, so a longer
+# write goes in pieces; the program keeps CS low (it is a plain GPIO) between them.
+
+SPI_CHUNK = 8192
+
+
+def spi_write(sck, mosi, data):
+    n = len(data)
+    i = 0
+    while i < n or i == 0:
+        call("spi.transfer", sck=sck, mosi=mosi, numbering=NUMBERING, bytes=_b(data[i:i + SPI_CHUNK]), read=False)
+        i += SPI_CHUNK
+
+
+def spi_transfer(sck, mosi, data):
+    """The bytes clocked back for the bytes sent, as many."""
+    n = len(data)
+    out = []
+    i = 0
+    while i < n or i == 0:
+        got = call("spi.transfer", sck=sck, mosi=mosi, numbering=NUMBERING, bytes=_b(data[i:i + SPI_CHUNK]))["bytes"]
+        out.extend(got)
+        i += SPI_CHUNK
+    return bytes(out)
+
+
 # -- UART
 
 def uart_open(port, baud, tx, rx):

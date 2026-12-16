@@ -373,3 +373,100 @@ def test_vizio_rail_and_battery_prefer_the_boards_rails(fake_tcp):
         print(vizio.rail(), vizio.battery(), vizio.rail("motor"))
     """, fake_tcp))
     assert out.split() == ["5.1", "(7.2,", "60)", "5.0"]
+
+
+# -- SPI (R209): machine.SPI over the bridge's spi.transfer
+
+def _spi_log(fake_tcp):
+    log = []
+
+    def handler(req):
+        log.append(req)
+        return {} if req.get("read") is False else {"bytes": [(b + 1) & 0xFF for b in req["bytes"]]}
+
+    fake_tcp.on("spi.transfer", handler)
+    return log
+
+
+def test_spi_defaults_and_repr(fake_tcp):
+    out = ok(run_mpy("""
+        from machine import SPI, Pin
+        print(SPI(0))
+        print(SPI(1, 2000000, sck=Pin(10), mosi=Pin(11)))
+    """, fake_tcp))
+    assert out.splitlines() == [
+        "SPI(0, baudrate=1000000, polarity=0, phase=0, bits=8, sck=18, mosi=19)",
+        "SPI(1, baudrate=2000000, polarity=0, phase=0, bits=8, sck=10, mosi=11)",
+    ]
+    assert fake_tcp.of("spi.transfer") == []
+
+
+def test_spi_write_sends_bytes_without_asking_for_a_reply(fake_tcp):
+    log = _spi_log(fake_tcp)
+    ok(run_mpy("""
+        from machine import SPI
+        SPI(0).write(b"\\x01\\xff")
+    """, fake_tcp))
+    assert log == [{"op": "spi.transfer", "sck": 18, "mosi": 19, "numbering": "gp", "bytes": [1, 255], "read": False}]
+
+
+def test_spi_reads_clock_back_what_the_device_answers(fake_tcp):
+    _spi_log(fake_tcp)
+    out = ok(run_mpy("""
+        from machine import SPI
+        s = SPI(0)
+        print(list(s.read(3, 0x10)))
+        b = bytearray(2)
+        s.readinto(b, 0x20)
+        print(list(b))
+        r = bytearray(3)
+        s.write_readinto(b"\\x05\\x06\\x07", r)
+        print(list(r))
+    """, fake_tcp))
+    assert out.splitlines() == ["[17, 17, 17]", "[33, 33]", "[6, 7, 8]"]
+
+
+def test_spi_other_modes_send_nothing_and_read_zeros(fake_tcp):
+    log = _spi_log(fake_tcp)
+    out = ok(run_mpy("""
+        from machine import SPI
+        s = SPI(0, polarity=1)
+        s.write(b"abc")
+        print(list(s.read(2)))
+        t = SPI(0, firstbit=SPI.LSB)
+        t.write(b"x")
+        print(list(t.read(2)))
+    """, fake_tcp))
+    assert out.splitlines() == ["[0, 0]", "[0, 0]"]
+    assert log == []
+
+
+def test_spi_splits_a_long_transfer_into_bridge_sized_pieces(fake_tcp):
+    log = _spi_log(fake_tcp)
+    out = ok(run_mpy("""
+        from machine import SPI
+        s = SPI(0)
+        s.write(bytes(20000))
+        back = bytearray(17000)
+        s.write_readinto(bytes(17000), back)
+        print(len(back), back[0], back[-1], sum(back))
+    """, fake_tcp))
+    writes = [len(r["bytes"]) for r in log if r.get("read") is False]
+    reads = [len(r["bytes"]) for r in log if r.get("read") is not False]
+    assert writes == [8192, 8192, 3616]
+    assert reads == [8192, 8192, 616]
+    assert out.split() == ["17000", "1", "1", "17000"]
+
+
+def test_softspi_needs_both_pins_and_takes_any(fake_tcp):
+    log = _spi_log(fake_tcp)
+    out = ok(run_mpy("""
+        from machine import SoftSPI, Pin
+        try:
+            SoftSPI(sck=Pin(2))
+        except TypeError as e:
+            print("TypeError", e)
+        SoftSPI(sck=Pin(2), mosi=Pin(3), miso=Pin(4)).write(b"\\x09")
+    """, fake_tcp))
+    assert "TypeError SoftSPI needs sck and mosi" in out
+    assert [(r["sck"], r["mosi"]) for r in log] == [(2, 3)]

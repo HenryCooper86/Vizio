@@ -5,7 +5,11 @@
 // companion's visuals follow the pins. Skipped unless VIZIO_LAB_IT is set.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { builder } from "../../src/checks/testing";
+import { runChecks } from "../../src/checks";
+import { planWithParts } from "../../src/connect/withParts";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
+import { starterProgram } from "../../src/program/starterProgram";
 import { picoBench, picoWBench } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
@@ -133,4 +137,37 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the Pico 2 image", () => 
     expect(out).toMatch(/distance_cm|accel|button|line|lidar|\b1\b/);
     c.ws.close();
   }, 90_000);
+
+  it("machine.SPI (R209): the starter program draws on the SSD1331 on SPI(0) and takes a picture with the Arducam", async () => {
+    // A Pico 2 with the colour screen and the camera, each wired by "Connect it for me" (SPI(0)'s GP18/GP19 shared, GP16 MISO).
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const screen = b.add("ssd1331-oled-96x64");
+    const camera = b.add("arducam-mini-2mp-plus");
+    let d = b.design;
+    for (const id of [screen, camera]) {
+      const r = planWithParts(d, id, { board: pico });
+      if (!r.ok || !r.complete) throw new Error(`could not wire ${id}`);
+      d = r.design;
+    }
+    expect(runChecks(d, "en").filter((w) => w.severity === "problem")).toEqual([]);
+    const code = starterProgram(d, pico, "en")!.code;
+    expect(code).toContain("SSD1331_OLED_96X64_SCK = 18");
+    expect(code).toContain("SSD1331_OLED_96X64_MOSI = 19");
+    const c = await lab.session(d, "pi-pico-2");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/maker@pico2:~\/pico \$ /);
+    await run(c, heredoc("main.py", code), /\$ $/);
+    const versions = () =>
+      c.out
+        .filter((m) => m.type === "visuals")
+        .map((m) => (m as { entries: [string, { kind: string; version?: number }][] }).entries.find(([id]) => id === screen)?.[1])
+        .filter((v): v is { kind: string; version: number } => !!v && v.kind === "screen" && typeof v.version === "number");
+    c.ws.send(JSON.stringify({ type: "term.in", data: "vizio run\r" }));
+    await waitUntil(c, () => versions().some((v) => v.version > 0), 60_000, "the screen's picture to change");
+    await waitUntil(c, () => /picture taken, \d+ bytes, a JPEG/.test(c.text()), 60_000, "the camera's picture");
+    expect(c.text().split("vizio run\r")[1] ?? c.text().split("$ vizio run")[1]).not.toMatch(/Traceback|no echo/);
+    c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
+    c.ws.close();
+  }, 180_000);
 });

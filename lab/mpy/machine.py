@@ -1,4 +1,4 @@
-# machine for Vizio Lab's Pico 2: Pin, PWM, I2C, ADC, UART, Timer and
+# machine for Vizio Lab's Pico 2: Pin, PWM, I2C, SPI, ADC, UART, Timer and
 # time_pulse_us over the board bridge (the vizio_board module), in MicroPython's
 # unix port. It follows the rp2 port's quick reference,
 # https://docs.micropython.org/en/latest/rp2/quickref.html, and keeps the
@@ -445,6 +445,67 @@ class I2C:
 
     def writeto_mem(self, addr, memaddr, buf, *, addrsize=8):
         self._write(addr, self._mem(memaddr, addrsize), buf)
+
+
+# -- SPI (R209): the bytes reach the simulated device whose SCK and MOSI are wired to these pins, while its CS (a plain
+# GPIO the program drives) is low. rp2's SPI(0) defaults are SCK GP18, MOSI GP19, MISO GP16, the Pico's "SPI (default)" pins.
+# Only mode 0, MSB first reaches a device (as in the browser's shim); another mode sends nothing and reads zeros.
+
+class SPI:
+    MSB = 0
+    LSB = 1
+
+    def __init__(self, id=0, baudrate=1000000, *, polarity=0, phase=0, bits=8, firstbit=0, sck=None, mosi=None, miso=None):
+        if id not in (0, 1):
+            raise ValueError("SPI(%s) doesn't exist" % (id,))
+        self._id = id
+        self._sck = (18 if id == 0 else -1) if sck is None else _gp_of(sck)
+        self._mosi = (19 if id == 0 else -1) if mosi is None else _gp_of(mosi)
+        self.init(baudrate, polarity=polarity, phase=phase, bits=bits, firstbit=firstbit)
+
+    def init(self, baudrate=1000000, *, polarity=0, phase=0, bits=8, firstbit=0, sck=None, mosi=None, miso=None):
+        self._baudrate = baudrate
+        self._mode = (polarity, phase, firstbit)
+
+    def deinit(self):
+        pass
+
+    def __repr__(self):
+        return "SPI(%d, baudrate=%d, polarity=%d, phase=%d, bits=8, sck=%d, mosi=%d)" % (self._id, self._baudrate, self._mode[0], self._mode[1], self._sck, self._mosi)
+
+    def write(self, buf):
+        if self._mode == (0, 0, 0):
+            _b.spi_write(self._sck, self._mosi, bytes(buf))
+        return None
+
+    def _xfer(self, out):
+        if self._mode == (0, 0, 0):
+            return bytes(_b.spi_transfer(self._sck, self._mosi, bytes(out)))
+        return bytes(len(out))
+
+    def read(self, nbytes, write=0x00):
+        return self._xfer(bytes([write]) * nbytes)
+
+    def readinto(self, buf, write=0x00):
+        data = self._xfer(bytes([write]) * len(buf))
+        for i in range(len(buf)):
+            buf[i] = data[i]
+
+    def write_readinto(self, write_buf, read_buf):
+        data = self._xfer(write_buf)
+        for i in range(len(read_buf)):
+            read_buf[i] = data[i]
+
+
+class SoftSPI(SPI):
+    # The same, clocked by the CPU on any pins: SoftSPI(baudrate, polarity, phase, bits, firstbit, sck=, mosi=, miso=).
+    def __init__(self, baudrate=500000, *, polarity=0, phase=0, bits=8, firstbit=0, sck=None, mosi=None, miso=None):
+        if sck is None or mosi is None:
+            raise TypeError("SoftSPI needs sck and mosi")
+        self._id = -1
+        self._sck = _gp_of(sck)
+        self._mosi = _gp_of(mosi)
+        self.init(baudrate, polarity=polarity, phase=phase, bits=bits, firstbit=firstbit)
 
 
 # -- ADC
