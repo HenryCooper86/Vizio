@@ -82,6 +82,19 @@ def test_blocks(SMBus, fake):
         b.write_i2c_block_data(0x68, 0, [0] * 33)
 
 
-def test_i2c_rdwr_not_implemented(SMBus, fake):
-    with pytest.raises(NotImplementedError):
-        SMBus(1).i2c_rdwr()
+def test_i2c_rdwr_writes_then_reads(SMBus, fake):
+    from smbus2 import i2c_msg
+    fake.i2c_mem[(0x68, None)] = [7, 8]
+    b = SMBus(1)
+    msg = i2c_msg.read(0x68, 2)
+    b.i2c_rdwr(i2c_msg.write(0x68, [0x75]), msg)
+    assert list(msg) == [7, 8] and bytes(msg) == b"\x07\x08"
+    assert fake.of("i2c.write")[-1] == {"op": "i2c.write", "bus": 1, "addr": 0x68, "bytes": [0x75]}
+    assert fake.of("i2c.read")[-1] == {"op": "i2c.read", "bus": 1, "addr": 0x68, "reg": None, "n": 2}
+
+
+def test_i2c_rdwr_missing_device(SMBus, fake):
+    from smbus2 import i2c_msg
+    with pytest.raises(OSError) as e:
+        SMBus(1).i2c_rdwr(i2c_msg.write(0x50, [1]))
+    assert e.value.errno == 121

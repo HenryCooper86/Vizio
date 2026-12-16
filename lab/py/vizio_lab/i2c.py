@@ -10,15 +10,41 @@ from . import bridge
 
 
 class i2c_msg:  # noqa: N801 (smbus2's name)
-    """Placeholder so `from smbus2 import i2c_msg` works; i2c_rdwr is not modelled."""
+    """smbus2's message for `SMBus.i2c_rdwr`: `i2c_msg.write(addr, data)` and `i2c_msg.read(addr, length)`.
+
+    A read message is filled in by `i2c_rdwr`; `list(msg)` and `bytes(msg)` give what it read.
+    """
+
+    I2C_M_RD = 0x0001
+
+    def __init__(self, addr, flags=0, buf=()):
+        self.addr = int(addr)
+        self.flags = flags
+        self.buf = [int(b) & 0xFF for b in buf]
+        self.len = len(self.buf)
 
     @staticmethod
     def read(address, length):
-        return ("read", address, length)
+        m = i2c_msg(address, i2c_msg.I2C_M_RD, [0] * int(length))
+        return m
 
     @staticmethod
     def write(address, buf):
-        return ("write", address, list(buf))
+        if isinstance(buf, str):
+            buf = buf.encode()
+        return i2c_msg(address, 0, list(buf))
+
+    def __iter__(self):
+        return iter(self.buf)
+
+    def __len__(self):
+        return self.len
+
+    def __bytes__(self):
+        return bytes(self.buf)
+
+    def __getitem__(self, i):
+        return self.buf[i]
 
 
 class SMBus:
@@ -99,5 +125,14 @@ class SMBus:
             raise ValueError("Desired block length over 32 bytes")
         return self._read(i2c_addr, int(register) & 0xFF, length)
 
-    def i2c_rdwr(self, *i2c_msgs):
-        raise NotImplementedError("i2c_rdwr is not available in Vizio Lab; use the byte, word and block calls")
+    def i2c_rdwr(self, *i2c_msgs) -> None:
+        """One message after another: a write goes to the device, a read takes its bytes
+        from where the last write left the device's register pointer (no repeated start is modelled)."""
+        for m in i2c_msgs:
+            if m.flags & i2c_msg.I2C_M_RD:
+                got: list[int] = []
+                while len(got) < m.len:
+                    got += self._read(m.addr, None, min(256, m.len - len(got)))
+                m.buf = got
+            else:
+                self._write(m.addr, m.buf)
