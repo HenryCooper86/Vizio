@@ -229,6 +229,13 @@ thumbnails carry their respective artwork licences above. None
 of these makers endorses Vizio or this use. Arduino, Adafruit and SparkFun
 are trademarks of their owners.
 
+The overview page's pictures and recordings (`src/welcome/clips/view-*`,
+`run-*` and `connect-*`) show the Arduino UNO R3 artwork, and the `connect-*`
+recordings the TB6612FNG's; those files carry the artwork's CC BY-SA 4.0
+licence. Its `robot-*` recordings show the SO-ARM100, Lite3, M20, Asimov 1 and
+G2 models under the licences given for each below. The page credits them in
+its footer.
+
 The DRV8833 and VL53L0X bench models in `src/parts/shapeData/controls.ts`
 and their catalog previews use component placements from Adafruit Industries'
 [DRV8833 Motor Driver Breakout PCB](https://github.com/adafruit/Adafruit-DRV8833-Motor-Driver-Breakout-PCB)
