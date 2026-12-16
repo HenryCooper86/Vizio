@@ -76,6 +76,9 @@ export type Chip = {
   sda: string;
   scl: string;
   spi: typeof spiConfig;
+  /** The board pins of the SPI port's SCK and MOSI. */
+  sck: string;
+  mosi: string;
   adc: ADCConfig;
   eeprom: typeof eepromConfig;
   clock: typeof clockConfig;
@@ -99,6 +102,9 @@ export const ATMEGA328P: Chip = {
   sda: "a4",
   scl: "a5",
   spi: spiConfig,
+  // D13 is PB5 (SCK) and D11 is PB3 (MOSI): the Uno's and Nano's part defs and the core's pins_arduino.h.
+  sck: "d13",
+  mosi: "d11",
   adc: adcConfig,
   eeprom: eepromConfig,
   clock: clockConfig,
@@ -276,6 +282,9 @@ export const ATMEGA2560: Chip = {
   sda: "d20",
   scl: "d21",
   spi: { ...spiConfig, spiInterrupt: vec(24) },
+  // D52 is PB1 (SCK) and D51 is PB2 (MOSI), in MEGA_PORT_BITS and the Mega's part def.
+  sck: "d52",
+  mosi: "d51",
   adc: {
     ...adcConfig,
     adcInterrupt: vec(29),

@@ -51,6 +51,7 @@ import {
   sameBaud,
 } from "./softSerial";
 import { ECHO_DELAY_US, sonarOn } from "./sonar";
+import { attachSpi } from "./spi";
 import { createTwiHandler } from "./twi";
 import { createUart, type Uart } from "./uart";
 
@@ -217,6 +218,10 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
         e.stop();
         encoders.delete(id);
       }
+    // A device on the SPI port takes CS and DC as levels, however evenly the sketch toggles them.
+    for (const sd of board.devices)
+      if (sd.device?.spiWrite || sd.device?.spiExchange)
+        for (const p of sd.pins) edgePins.add(p.boardPin.boardPin);
     for (const [id, mt] of meters) mt.allowed = !edgePins.has(id);
   };
   survey();
@@ -366,7 +371,14 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
     const clock = new AVRClock(cpu, CPU_HZ, chip.clock);
     new AVRWatchdog(cpu, chip.watchdog, clock);
     new AVREEPROM(cpu, eeprom, chip.eeprom);
-    new AVRSPI(cpu, chip.spi, CPU_HZ); // nothing on the bus: transfers read 0
+    // Mode 0 MSB first reaches the devices on SCK and MOSI (R209); another mode, or nothing wired, reads 0.
+    attachSpi(
+      new AVRSPI(cpu, chip.spi, CPU_HZ),
+      cpu,
+      () => board,
+      { sck: chip.sck, mosi: chip.mosi },
+      () => refreshInputs(withDevice),
+    );
     const usarts = hw.map((h) => {
       const u = new AVRUSART(cpu, h.config, CPU_HZ);
       h.uart.attach(u);
