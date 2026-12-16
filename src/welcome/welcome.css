@@ -59,9 +59,11 @@
 .car-view [data-picture-name] { display: none; }
 .car-chassis { fill: color-mix(in srgb, var(--panel) 78%, transparent); stroke: var(--line-strong); stroke-width: 1; }
 .car-axle { fill: none; stroke: #aeb4bf; stroke-width: 5; }
+.car-fork { fill: none; stroke: #aeb4bf; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.car-pivot { fill: #aeb4bf; }
 .car-tyre { fill: #23262d; }
 .car-treads path { fill: none; stroke: #4a4f5a; stroke-width: 1.6; }
-.car-tyre-shade { fill: none; stroke: #0c0e12; stroke-opacity: 0.55; stroke-width: 5; }
+.car-tyre-shade { fill: none; stroke: #0c0e12; stroke-opacity: 0.55; }
 .car-ping path { fill: none; stroke: var(--accent-2); stroke-width: 1.4; stroke-linecap: round; opacity: 0; }
 .car-mark { fill: none; stroke: var(--warning); stroke-width: 1.8; stroke-opacity: 0.8; }
 .car-flow { fill: none; stroke: #ffffff; stroke-opacity: 0.9; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0.1 31.9; }

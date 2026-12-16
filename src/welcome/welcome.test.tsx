@@ -146,6 +146,12 @@ describe("the car", () => {
     }
   });
 
+  it("stands on three wheels: one on each motor and a free caster", async () => {
+    const { container } = await shown();
+    expect([...container.querySelectorAll("[data-wheel]")].map((w) => w.getAttribute("data-wheel")).sort()).toEqual(["caster", "left", "right"]);
+    expect(demoCar("en").motors).toHaveLength(2);
+  });
+
   it("stands plugged in and still where motion can't be asked about, and says what the checks say for each pin", async () => {
     const { container } = await shown();
     const car = container.querySelector(".car")!;

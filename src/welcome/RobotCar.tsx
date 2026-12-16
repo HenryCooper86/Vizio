@@ -26,13 +26,16 @@ const REACH = 24;
 const PRINTED: Record<Socket, string> = { "5v": "5V", vin: "VIN" };
 
 /** The drawing's window, the chassis's corners and the resting plug, in the car's millimetres facing right. */
-const VIEW = { x: -22, y: -138, w: 384, h: 276 };
+const VIEW = { x: -44, y: -138, w: 406, h: 276 };
 const CHASSIS: [number, number][] = [[-14, -108], [206, -108], [304, -52], [304, 42], [264, 112], [-14, 112]];
 const REST: Point = { x: 134, y: 78 };
 /** How far inside the window's edge the plug stops. */
 const PLUG_MARGIN = 10;
 /** A wheel, seen from above, and how far out along each motor's shaft it sits: the right motor's pin list lies beside its shaft. */
 const WHEEL = { long: 66, wide: 25, fore: 21, out: [-36, 49] };
+/** The third wheel, which two driven ones need to stand: a free caster behind the battery pack, the
+ *  heaviest part, hung from `pivot` under the chassis and trailing it. */
+const CASTER = { long: 28, wide: 12, at: { x: -25, y: 0 }, pivot: { x: -6, y: 0 } };
 
 const step = (p: Point, d: Dir, by: number): Point => ({ x: p.x + d[0] * by, y: p.y + d[1] * by });
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -53,22 +56,37 @@ const Still = memo(function Still(p: { picture: Picture; design: Design; lang: L
   return <PictureLayers picture={p.picture} design={p.design} lang={p.lang} palette={p.palette} paper={p.palette.canvas} />;
 });
 
-function Wheel({ at, upright, side }: { at: Point; upright: boolean; side: string }) {
-  const treads = Array.from({ length: 13 }, (_, i) => -WHEEL.long / 2 - 6 + i * 6);
+function Wheel({ at, upright, side, long = WHEEL.long, wide = WHEEL.wide }: { at: Point; upright: boolean; side: string; long?: number; wide?: number }) {
+  const treads = Array.from({ length: Math.ceil(long / 6) + 2 }, (_, i) => -long / 2 - 6 + i * 6);
+  const tyre = { x: -long / 2, y: -wide / 2, width: long, height: wide };
   return (
     <g transform={`translate(${at.x} ${at.y})${upright ? " rotate(-90)" : ""}`} data-wheel={side}>
       <clipPath id={`welcome-tyre-${side}`}>
-        <rect x={-WHEEL.long / 2} y={-WHEEL.wide / 2} width={WHEEL.long} height={WHEEL.wide} rx={7} />
+        <rect {...tyre} rx={wide * 0.28} />
       </clipPath>
       <g clipPath={`url(#welcome-tyre-${side})`}>
-        <rect className="car-tyre" x={-WHEEL.long / 2} y={-WHEEL.wide / 2} width={WHEEL.long} height={WHEEL.wide} />
+        <rect className="car-tyre" {...tyre} />
         <g className="car-treads">
           {treads.map((x) => (
-            <path key={x} d={`M${x} ${-WHEEL.wide / 2}l3 ${WHEEL.wide / 2}l-3 ${WHEEL.wide / 2}`} />
+            <path key={x} d={`M${x} ${-wide / 2}l3 ${wide / 2}l-3 ${wide / 2}`} />
           ))}
         </g>
-        <rect className="car-tyre-shade" x={-WHEEL.long / 2} y={-WHEEL.wide / 2} width={WHEEL.long} height={WHEEL.wide} />
+        <rect className="car-tyre-shade" {...tyre} strokeWidth={wide / 5} />
       </g>
+    </g>
+  );
+}
+
+/** The caster: its fork runs back from the pivot, over the wheel's hub on both sides. */
+function Caster({ heading }: { heading: Heading }) {
+  const { at, pivot, long, wide } = CASTER;
+  const p = turned(pivot, heading), side = wide / 2 + 2;
+  const fork = `M${at.x} ${-side}L${at.x + long / 2} ${-side}L${pivot.x} 0L${at.x + long / 2} ${side}L${at.x} ${side}`;
+  return (
+    <g>
+      <Wheel at={turned(at, heading)} upright={heading === "up"} side="caster" long={long} wide={wide} />
+      <path className="car-fork" d={fork} transform={heading === "up" ? "rotate(-90)" : undefined} />
+      <circle className="car-pivot" cx={p.x} cy={p.y} r={5} />
     </g>
   );
 }
@@ -229,6 +247,7 @@ export default function RobotCar({ moving, heading, onDrive }: { moving: boolean
     <div className={`car${runs ? " is-driving" : ""}${problems.length ? " is-hurt" : ""}${held ? " is-held" : ""}`} data-car={socket ?? "loose"} data-showing={showing ? "" : undefined}>
       <svg ref={svg} className="car-view" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} role="group" aria-label={t.label}>
         <g className="car-body">
+          <Caster heading={heading} />
           <path className="car-chassis" d={chassis} />
           {wheels.map(({ at, from }, i) => (
             <g key={i}>
