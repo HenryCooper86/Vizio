@@ -186,7 +186,7 @@ line. A request is `{"id": n, "op": "...", ...}`; the reply is
 | `i2c.scan` | `bus` | `addresses` |
 | `i2c.write` | `bus`, `addr`, `bytes` | |
 | `i2c.read` | `bus`, `addr`, `reg` (or null), `n` | `bytes` |
-| `spi.transfer` | `sck`, `mosi`, `numbering`?, `bytes` (up to 8192), `read`? | `bytes`, what the devices on those pins clock back (zeros when none answers, the first answer from a part whose CS is low); nothing with `read: false`. Mode 0, MSB first; CS and DC are GPIO the code drives first (R209). With `hz` (the port's clock rate, which `spidev` sends from `max_speed_hz`) the bytes on MOSI also reach a WS2812B strip's DIN, read by timing |
+| `spi.transfer` | `sck`, `mosi`, `numbering`?, `bytes` (up to 8192), `read`? | `bytes`, what the devices on those pins clock back (zeros when none answers, the first answer from a part whose CS is low); nothing with `read: false`. Mode 0, MSB first; CS and DC are GPIO the code drives first (R209). `quiet` with the bytes when no part answered; a write that carries `quiet: true` (bytes the code already read as 0) is an error if a part answers it (R210). With `hz` (the port's clock rate, which `spidev` sends from `max_speed_hz`) the bytes on MOSI also reach a WS2812B strip's DIN, read by timing |
 
 A pin that isn't a header GPIO, or BCM on an RDK board, is a `ValueError`. A
 pin nothing is wired to reads its pull (else 0) and drives nothing; an output
@@ -415,7 +415,10 @@ Vizio Lab" and the peripheral's name. `SPI` reaches the diagram's SPI parts
 (the colour screens and the Arducam) through the bridge, on the pins given to
 `SPI.begin` or the board's default SPI pins (the global `SPI` is VSPI on the ESP32, FSPI on the S3 and C3, as in arduino-esp32 3.3.0); only mode 0, MSB first, reaches
 them, and writes that need no answer are sent in batches, in the sketch's order
-with its pin writes, and sent after 20 ms at the latest (R209). A library that writes the GPIO registers itself
+with its pin writes, and sent after 20 ms at the latest (R209). Once a transfer
+comes back `quiet` (no part on those pins answered), `SPI.transfer()` reads 0 at
+once and its bytes join the batch until the next pin write or other bridge call,
+so a screen filled a byte at a time costs a few requests (R210). A library that writes the GPIO registers itself
 compiles, but its writes don't reach the pins; NeoPixel/WS2812 libraries use the
 RMT and stop the build. Why stock QEMU wasn't used is in rulings R134.
 

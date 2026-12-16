@@ -186,6 +186,18 @@ describe("spi.transfer over the smart helmet (R209): SSD1331 and Arducam on GPIO
     expect(Array.from(spy.mock.calls[0][0])).toEqual([0xaf]);
   });
 
+  it("says quiet only while no device answers, and a quiet write a device answers is an error (R210)", () => {
+    const { call } = setUp();
+    const rd = { sck: 15, mosi: 16, numbering: "gpio", bytes: [0x00, 0x00] };
+    expect(ok(call("spi.transfer", rd)).quiet).toBe(true); // both CS high
+    expect(ok(call("spi.transfer", { ...rd, read: false, quiet: true })).bytes).toBeUndefined();
+    ok(call("gpio.write", { pin: 7, numbering: "gpio", level: 0 })); // the camera selected
+    expect(ok(call("spi.transfer", rd)).quiet).toBe(false);
+    const e = err(call("spi.transfer", { ...rd, read: false, quiet: true }));
+    expect(e.type).toBe("RuntimeError");
+    expect(e.message).toMatch(/already read as 0/);
+  });
+
   it("pins with nothing on them, or swapped, give zeros; bad requests are ValueErrors", () => {
     const { call } = setUp();
     expect(ok(call("spi.transfer", { sck: 16, mosi: 15, numbering: "gpio", bytes: [1, 2, 3] })).bytes).toEqual([0, 0, 0]);

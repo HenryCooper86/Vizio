@@ -6,7 +6,8 @@
 // nothing and reads zeros, and says so once. Writes that need no answer wait
 // in a buffer until anything else reaches the bridge or the program sleeps, so
 // a screen fill is a few requests, never one per byte; the order of GPIO and
-// SPI is exactly the sketch's.
+// SPI is exactly the sketch's. So are transfers whose answer the bridge has
+// said is zeros: after a `quiet` reply, until the next other bridge call (R210).
 #pragma once
 
 #include <stdint.h>

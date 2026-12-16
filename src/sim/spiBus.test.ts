@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { builder } from "../checks/testing";
 import { simModel } from "./model";
-import { spiBusTransfer } from "./spiBus";
+import { spiBusExchange, spiBusTransfer } from "./spiBus";
 
 // Two Arducams on one SCK/MOSI, each with its own CS: each is spoken to only while its CS is low,
 // and the answer is the selected one's.
@@ -50,5 +50,15 @@ describe("two answering devices on one SPI bus (R209)", () => {
     cs(x, high);
     cs(y, high);
     expect(spiBusTransfer(sim.spiOn("gpio15", "gpio16"), rd, 0)).toEqual([0, 0]);
+  });
+
+  it("says whether a device answered: only while one's CS is low (R210)", () => {
+    const targets = sim.spiOn("gpio15", "gpio16");
+    cs(x, high);
+    cs(y, high);
+    expect(spiBusExchange(targets, rd, 0)).toEqual({ bytes: [0, 0], answered: false });
+    cs(y, low);
+    expect(spiBusExchange(targets, rd, 0).answered).toBe(true);
+    cs(y, high);
   });
 });

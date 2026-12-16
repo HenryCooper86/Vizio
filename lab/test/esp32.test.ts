@@ -5,10 +5,13 @@
 // the terminal, and the companion's visuals follow the pins. Skipped unless
 // VIZIO_LAB_IT is set.
 
+import { appendFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EXAMPLES } from "../../src/examples";
 import { boardLanguage } from "../../src/export/pinSetupModel";
 import { starterProgram } from "../../src/program/starterProgram";
+import { getPart } from "../../src/parts/catalog";
+import { wiringOf } from "../../src/wiring/pairs";
 import { c3Bench, esp32Bench, esp32Sonar } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
@@ -259,6 +262,44 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
     const versions = c.out.flatMap((m) => (m.type === "visuals" ? [m.entries.find(([id]) => id === screen)?.[1] as { kind: string; version?: number } | undefined] : []));
     const best = Math.max(0, ...versions.map((v) => (v?.kind === "screen" ? Number(v.version) : 0)));
     expect(best, "the screen's picture changed").toBeGreaterThan(0);
+    c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
+    c.ws.close();
+  }, 400_000);
+
+  it("SPI.transfer() a byte at a time fills a 240x320 ILI9341 in seconds (R210): bytes no device can answer go as writes", async () => {
+    // The ILI9341's wiring guide on the ESP32-S3; its starter program fills the screen with SPI.transfer(), 153,600 calls.
+    const w = wiringOf(getPart("ili9341-tft-touch")!, getPart("esp32-s3-devkitc-1")!)!;
+    const d = w.plan.design;
+    const code = starterProgram(d, w.boardId, "en")!.code.replace(
+      "  screen_fill(0x0010);\n",
+      '  unsigned long filling = millis();\n  screen_fill(0x0010);\n  Serial.printf("filled in %lu ms\\n", millis() - filling);\n',
+    );
+    expect(code).toContain("filled in");
+    const screen = w.partId;
+    const c = await lab.session(d, "esp32-s3-devkitc-1");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/maker@esp32-s3:~\/sketch \$ /);
+    await run(c, heredoc("sketch.ino", code), /\$ $/);
+    await run(c, "vizio run", /filled in \d+ ms/, 300_000);
+    const ms = Number(/filled in (\d+) ms/.exec(c.text())![1]);
+    if (process.env.VIZIO_LAB_TIMES) appendFileSync(process.env.VIZIO_LAB_TIMES, `ILI9341 fill: ${ms} ms\n`);
+    // The 1.0.8 image took about 1.1 s on an Apple M-series Mac, one bridge round trip a byte; with R210 about 20 ms.
+    expect(ms).toBeLessThan(500);
+    // The fill can end before the companion's next visuals message: wait for it.
+    const best = () =>
+      Math.max(
+        0,
+        ...c.out.flatMap((m) => {
+          if (m.type !== "visuals") return [];
+          const v = m.entries.find(([id]) => id === screen)?.[1] as { kind: string; version?: number } | undefined;
+          return v?.kind === "screen" ? [Number(v.version)] : [];
+        }),
+      );
+    await waitUntil(c, () => best() > 0, 10_000, "the screen's picture to change");
+    // Every pixel under the two lines of text (rows 48 to 319) is the fill's dark blue: no byte was lost or misread.
+    const last = c.out.flatMap((m) => (m.type === "visuals" ? [m.entries.find(([id]) => id === screen)?.[1] as { kind: string; pixels?: Record<string, number> } | undefined] : [])).filter((v) => v?.kind === "screen").at(-1)!;
+    const wrong = Array.from({ length: 240 * 272 }, (_, i) => 240 * 48 + i).filter((i) => last.pixels![String(i)] !== 0x0010);
+    expect(wrong.length, "pixels not the fill colour below the text").toBe(0);
     c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
     c.ws.close();
   }, 400_000);

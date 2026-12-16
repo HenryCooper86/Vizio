@@ -19,7 +19,7 @@ import { mkdirSync, chmodSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
 import { onboardPin } from "../../src/sim/py/common";
-import { spiBusTransfer } from "../../src/sim/spiBus";
+import { spiBusExchange } from "../../src/sim/spiBus";
 import { stripOn } from "../../src/sim/py/pixels";
 import { Ws2812SpiDecoder } from "./ws2812Spi";
 import type { Device, Drive, Level, SimBoard, SimDevice } from "../../src/sim/types";
@@ -381,6 +381,9 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
      * back, one byte for each sent; a screen, or nothing wired, gives zeros (a request that carries `hz`, the port's clock rate, also
      * reaches a WS2812B strip whose DIN is on the MOSI pin: its bit stream is read by timing, `ws2812Spi.ts`), as a MISO line pulled low would. With
      * `read: false` nothing comes back. The same as the browser's real MicroPython bridge (`spi_write`, `spi_transfer`).
+     * A reply with bytes also says `quiet` when no device answered: none will until a pin changes, so a port may then
+     * give its code zeros for later bytes at once and send them as a write (R210). Such a write carries `quiet: true`,
+     * and if a device answered it after all (the design was changed in between), the reply is an error that says so.
      */
     "spi.transfer": (req) => {
       const numbering = typeof req.numbering === "string" ? req.numbering : l.native;
@@ -395,7 +398,7 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
       const sckBp = wired(sck);
       const mosiBp = wired(mosi);
       const targets = sckBp && mosiBp ? b.spiOn(sckBp, mosiBp) : [];
-      const back = spiBusTransfer(targets, data, b.now());
+      const { bytes: back, answered } = spiBusExchange(targets, data, b.now());
       // A WS2812B strip has only DIN: with the port's clock rate (`hz`), the bytes on MOSI are read by timing (R209).
       const hz = typeof req.hz === "number" ? req.hz : 0;
       const strip = hz > 0 ? stripOn(b, mosiBp) : null;
@@ -405,8 +408,13 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
         dec.pause(hz); // the time since the last write is a reset on the line
         dec.feed(data, hz);
       }
+      if (req.quiet === true && answered)
+        throw new BridgeError(
+          "RuntimeError",
+          "an SPI device answered bytes the code had already read as 0 (the design changed during the transfer): run the program again",
+        );
       if (req.read === false) return {};
-      return { bytes: back };
+      return { bytes: back, quiet: !answered };
     },
 
     "i2c.scan": (req) => {

@@ -18,6 +18,10 @@ Scenarios:
                `for (;;) {}`): all five reach the bridge, once.
   spi          chip select and DC as GPIO, then SPI writes (batched), a read
                that answers the complement of each byte, and mode 3 (nothing sent).
+  spi-quiet    a screen filled with SPI.transfer() one byte at a time: the
+               first reply says `quiet` (the camera's CS, GPIO6, is high), so
+               the other 999 bytes go as one write marked `quiet`; with GPIO6
+               low the camera answers the complement, byte by byte (R210).
   api          a button on GPIO4 falling 5 times a second (attachInterrupt),
                LEDC and analogWrite, the ADC at 1.65 V, a FreeRTOS task,
                Preferences, Serial2 (Serial1 on the C3) on a part that answers
@@ -109,7 +113,20 @@ def install(fake: FakeBridge, scenario: str, board: str, stamps: list) -> None:
     fake.on("i2c.write", i2c)
     fake.on("i2c.read", i2c)
 
-    if scenario.startswith("spi"):
+    if scenario == "spi-quiet":
+        def spi(req):
+            levels = {pin: level for _, pin, level in stamps}
+            camera = levels.get(6, 1) == 0
+            if req.get("quiet") is True and camera:
+                raise BridgeError("RuntimeError", "an SPI device answered bytes the code had already read as 0")
+            if req.get("read") is False:
+                return {}
+            if camera:
+                return {"bytes": [b ^ 0xFF for b in req["bytes"]], "quiet": False}
+            return {"bytes": [0] * len(req["bytes"]), "quiet": True}
+
+        fake.on("spi.transfer", spi)
+    elif scenario.startswith("spi"):
         def spi(req):
             if req.get("read") is False:
                 return {}
@@ -144,7 +161,7 @@ def run(scenario: str, elf: str, board: str, led: int) -> None:
     stamps: list = []
     install(fake, scenario, board, stamps)
     env = dict(os.environ, VIZIO_BOARD_SOCK=fake.path, HOME=fake.dir)
-    seconds = {"blink": 3.8, "sonar": 2.0, "sonar-pulse": 2.0, "wifi": 1.5, "api": 1.6, "spi": 1.5, "spi-yield": 1.0, "spi-spin": 1.0}[scenario]
+    seconds = {"blink": 3.8, "sonar": 2.0, "sonar-pulse": 2.0, "wifi": 1.5, "api": 1.6, "spi": 1.5, "spi-quiet": 1.5, "spi-yield": 1.0, "spi-spin": 1.0}[scenario]
     proc = subprocess.Popen([elf], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     chunks = {"out": [], "err": []}
 
@@ -310,6 +327,13 @@ def check(scenario, out, err, fake, stamps, led, board):
             fail(f"GPIO and SPI should reach the bridge in order, batched: {seq}", out, err, fake)
         if "spi: 128 254 253 252 0" not in out:
             fail("the answers should be 128, 254 253 252 and, in mode 3, 0", out, err, fake)
+    elif scenario == "spi-quiet":
+        got = [(r["bytes"], r.get("read", True), r.get("quiet", False)) for r in fake.of("spi.transfer")]
+        want = [([0], True, False), ([i & 0xFF for i in range(1, 1000)], False, True), ([0x10], True, False), ([0x20], True, False)]
+        if got != want:
+            fail(f"one asked byte, then 999 as one quiet write, then the camera's two asked one by one: {[(len(b), r, q) for b, r, q in got]}", out, err, fake)
+        if "spi-quiet: 0 239 223" not in out:
+            fail("the screen's bytes should read 0 and the camera's 239 and 223", out, err, fake)
     elif scenario in ("spi-yield", "spi-spin"):
         got = [bytes(r["bytes"]) for r in fake.of("spi.transfer")]
         if got != [bytes([1, 2, 3, 4, 5])]:
@@ -323,7 +347,7 @@ def check(scenario, out, err, fake, stamps, led, board):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenario", choices=["blink", "sonar", "sonar-pulse", "wifi", "api", "spi", "spi-yield", "spi-spin"])
+    ap.add_argument("scenario", choices=["blink", "sonar", "sonar-pulse", "wifi", "api", "spi", "spi-quiet", "spi-yield", "spi-spin"])
     ap.add_argument("elf")
     ap.add_argument("--board", required=True)
     ap.add_argument("--led", type=int, default=2)

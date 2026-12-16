@@ -25,7 +25,7 @@ PLATFORM="$(cd "$HERE/.." && pwd)"
 CLI_VERSION=1.5.1
 LIBS=("Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.13.0" "Adafruit SSD1306@2.5.17")
 FQBNS=(vizio:esp32:devkitc vizio:esp32:s3devkitc1 vizio:esp32:c3devkitm1)
-SKETCHES=(blink sonar_oled wifi api spi spi_yield spi_spin)
+SKETCHES=(blink sonar_oled wifi api spi spi_quiet spi_yield spi_spin)
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vizio-esp32-test.XXXXXX")"
 if [ "${VIZIO_KEEP:-}" = 1 ]; then
@@ -153,6 +153,10 @@ python3 "$HERE/fake_bridge.py" api "$out/c3devkitm1/api/api.ino.elf" --board esp
 python3 "$HERE/fake_bridge.py" spi "$out/devkitc/spi/spi.ino.elf" --board esp32-devkitc
 python3 "$HERE/fake_bridge.py" spi "$out/s3devkitc1/spi/spi.ino.elf" --board esp32-s3-devkitc-1
 python3 "$HERE/fake_bridge.py" spi "$out/c3devkitm1/spi/spi.ino.elf" --board esp32-c3-devkitm-1
+# SPI.transfer() byte by byte while no device answers: one request, then one write (R210).
+python3 "$HERE/fake_bridge.py" spi-quiet "$out/devkitc/spi_quiet/spi_quiet.ino.elf" --board esp32-devkitc
+python3 "$HERE/fake_bridge.py" spi-quiet "$out/s3devkitc1/spi_quiet/spi_quiet.ino.elf" --board esp32-s3-devkitc-1
+python3 "$HERE/fake_bridge.py" spi-quiet "$out/c3devkitm1/spi_quiet/spi_quiet.ino.elf" --board esp32-c3-devkitm-1
 # Bytes written to SPI and then only yield() or a bare spin: still delivered.
 for sk in spi_yield spi_spin; do
   python3 "$HERE/fake_bridge.py" "${sk//_/-}" "$out/devkitc/$sk/$sk.ino.elf" --board esp32-devkitc

@@ -12,6 +12,12 @@ extern void (*spiFlushHook)();
 static inline void spiFlush() {
   if (spiFlushHook) spiFlushHook();
 }
+// Any bridge call other than SPI may change a pin, a chip select among them,
+// so SPI forgets that its devices were quiet (SPI.cpp, R210). Run before the flush.
+extern void (*spiForgetHook)();
+static inline void spiForget() {
+  if (spiForgetHook) spiForgetHook();
+}
 
 // Seconds on the monotonic clock since the program started.
 double now();

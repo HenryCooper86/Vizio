@@ -40,16 +40,38 @@ std::atomic<size_t> pendingSize{0};
 std::atomic<double> pendingSince{0};
 const double FLUSH_AFTER_S = 0.020;
 
+// Transfers whose answer is known before it is asked (R210). A device answers
+// exactly while its own chip select is low, and only a bridge call other than
+// SPI can move a pin. So once a transfer on these SCK/MOSI pins came back
+// `quiet` (no device answered), every transfer after it reads zeros until
+// another bridge call: those bytes read 0 at once and wait with the writes,
+// marked `pendingGuess`, so a screen filled with SPI.transfer() one byte at a
+// time costs a few requests, not one per byte. The bridge checks the guess
+// (the write carries `quiet: true`) and says so if a device answered after all.
+// `epoch` moves at every forget, so a transfer that was answering while
+// another thread moved a pin doesn't record a quiet that is already stale.
+std::atomic<bool> quiet{false};
+std::atomic<int> quietSck{-1}, quietMosi{-1};
+std::atomic<unsigned> epoch{0};
+bool pendingGuess = false;  // under pendingLock
+
 void sendLocked() {
   if (pending.empty()) return;
   vizio::Request req("spi.transfer");
   req.integer("sck", pendSck).integer("mosi", pendMosi).str("numbering", "gpio");
   req.bytes("bytes", pending.data(), pending.size()).boolean("read", false);
+  bool guessed = pendingGuess;
+  if (guessed) req.boolean("quiet", true);
   vizio::Reply r = vizio::call(req);
   pending.clear();
   pendingSize = 0;
-  vizio::check(r, "spi");
+  pendingGuess = false;
+  if (!vizio::check(r, "spi") && guessed) quiet = false;
 }
+
+// Adds bytes to the waiting run, sending it first if it was for other pins and
+// whenever it fills a piece the bridge takes.
+void queue(int sck, int mosi, const uint8_t *data, size_t n, bool guessed);
 
 void flushPending() {
   if (pendingSize.load() == 0) return;
@@ -80,9 +102,36 @@ void startTimer() {
   pthread_attr_destroy(&a);
 }
 
+void forget() {
+  epoch++;
+  quiet = false;
+}
+
 struct Hook {
-  Hook() { vizio::spiFlushHook = flushPending; }
+  Hook() {
+    vizio::spiFlushHook = flushPending;
+    vizio::spiForgetHook = forget;
+  }
 } hook;
+
+void queue(int sck, int mosi, const uint8_t *data, size_t n, bool guessed) {
+  std::lock_guard<std::mutex> g(pendingLock);
+  if (!pending.empty() && (pendSck != sck || pendMosi != mosi)) sendLocked();
+  if (pending.empty()) pendingSince = vizio::now();
+  startTimer();
+  pendSck = sck;
+  pendMosi = mosi;
+  size_t at = 0;
+  while (at < n) {
+    if (guessed) pendingGuess = true;
+    size_t room = CHUNK - pending.size();
+    size_t take = n - at < room ? n - at : room;
+    pending.insert(pending.end(), data + at, data + at + take);
+    at += take;
+    if (pending.size() >= CHUNK) sendLocked();
+  }
+  pendingSize = pending.size();
+}
 
 }  // namespace
 
@@ -152,6 +201,7 @@ bool SPIClass::begin(int8_t sck, int8_t miso, int8_t mosi, int8_t ss) {
 
 void SPIClass::end() {
   flushPending();
+  quiet = false;
   _begun = false;
 }
 
@@ -215,23 +265,7 @@ void SPIClass::put(const uint8_t *data, size_t n) {
   if (!live() || n == 0) return;
   bool bare = !_inTx && _hwCs && _ss >= 0;
   if (bare) digitalWrite(_ss, LOW);
-  {
-    std::lock_guard<std::mutex> g(pendingLock);
-    if (!pending.empty() && (pendSck != _sck || pendMosi != _mosi)) sendLocked();
-    if (pending.empty()) pendingSince = vizio::now();
-    startTimer();
-    pendSck = _sck;
-    pendMosi = _mosi;
-    size_t at = 0;
-    while (at < n) {
-      size_t room = CHUNK - pending.size();
-      size_t take = n - at < room ? n - at : room;
-      pending.insert(pending.end(), data + at, data + at + take);
-      at += take;
-      if (pending.size() >= CHUNK) sendLocked();
-    }
-    pendingSize = pending.size();
-  }
+  queue(_sck, _mosi, data, n, false);
   if (bare) {
     flushPending();
     digitalWrite(_ss, HIGH);
@@ -239,25 +273,45 @@ void SPIClass::put(const uint8_t *data, size_t n) {
 }
 
 // A transfer whose answer the sketch reads: pending writes go first, then the
-// bytes with their reply, in pieces the bridge takes.
+// bytes with their reply, in pieces the bridge takes; or, while the devices on
+// these pins are known to be quiet, zeros at once and the bytes as a write.
 void SPIClass::exchange(const uint8_t *out, uint8_t *in, size_t n) {
   if (in) memset(in, 0, n);
   if (!live() || n == 0) return;
   bool bare = !_inTx && _hwCs && _ss >= 0;
-  if (bare) digitalWrite(_ss, LOW);
+  if (bare) {
+    digitalWrite(_ss, LOW);
+  } else if (quiet.load() && quietSck == _sck && quietMosi == _mosi) {
+    queue(_sck, _mosi, out, n, true);
+    return;
+  }
   flushPending();
+  unsigned asked = epoch.load();
+  bool silent = true;
   for (size_t at = 0; at < n; at += CHUNK) {
     size_t take = n - at < CHUNK ? n - at : CHUNK;
     vizio::Request req("spi.transfer");
     req.integer("sck", _sck).integer("mosi", _mosi).str("numbering", "gpio");
     req.bytes("bytes", out + at, take);
     vizio::Reply r = vizio::call(req);
-    if (!vizio::check(r, "spi")) break;
+    if (!vizio::check(r, "spi")) {
+      silent = false;
+      break;
+    }
+    const vizio::Json *q = r.body.get("quiet");
+    if (!q || q->type != vizio::Json::Bool || !q->b) silent = false;
     const vizio::Json *b = r.body.get("bytes");
     if (in && b && b->type == vizio::Json::Array)
       for (size_t k = 0; k < take && k < b->arr.size(); k++) in[at + k] = (uint8_t)b->arr[k].asInt();
   }
-  if (bare) digitalWrite(_ss, HIGH);
+  if (bare) {
+    digitalWrite(_ss, HIGH);
+  } else if (silent) {
+    quietSck = _sck;
+    quietMosi = _mosi;
+    quiet = true;
+    if (epoch.load() != asked) quiet = false;  // a pin moved meanwhile: forget() ran, or is running
+  }
 }
 
 uint8_t SPIClass::transfer(uint8_t data) {

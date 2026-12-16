@@ -447,10 +447,14 @@ void helloLocked() {
 }  // namespace
 
 void (*spiFlushHook)() = nullptr;
+void (*spiForgetHook)() = nullptr;
 
 Reply call(const Request &req) {
   activity = activity + 1;
-  if (req.op() != "spi.transfer") spiFlush();
+  if (req.op() != "spi.transfer") {
+    spiForget();
+    spiFlush();
+  }
   if (stopping && !shutdownThread) {
     // Shutting down: only the shutdown's own calls (releasing pins) go out.
     Reply r;
