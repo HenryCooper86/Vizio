@@ -5,6 +5,10 @@
 // the Picture view (src/picture/surface.tsx). A drawing is editable by marking
 // its parts, pins, ports, wires and cables with the same data attributes:
 // data-part, data-part-select, data-pin, data-port, data-wire, data-cable.
+// A control on a part (a push button, a knob: the Picture view's, R214) is
+// marked data-control="<kind>" with data-control-id, inside its part's data-part; the canvas
+// hands every press, drag, wheel turn and key on it to `onControl` before it
+// would select, move or wire anything.
 
 import type { ReactNode } from "react";
 import type { Flow } from "../checks/flow";
@@ -65,3 +69,18 @@ export type Surface = {
   move(d: Design, id: string, to: Point, lang: Lang): Design;
   layers(drawing: Drawing): ReactNode;
 };
+
+/**
+ * What a hand does to a control on a part (R214). `x` and `y` are where the
+ * pointer is from the control's middle, in the control's own radii on the
+ * screen (y down), so the drawing that owns the control can read a drag as a
+ * turn or a push without knowing the zoom.
+ */
+export type ControlEvent = { part: string; control: string; kind: string } & (
+  | { phase: "down"; x: number; y: number; key?: boolean }
+  | { phase: "move"; x: number; y: number }
+  | { phase: "up"; moved: boolean; key?: boolean }
+  | { phase: "cancel" }
+  /** The wheel, or Page Up and Page Down: whole steps, up (away) positive. */
+  | { phase: "turn"; steps: number; key?: boolean }
+);

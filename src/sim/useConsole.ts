@@ -143,6 +143,8 @@ export type ConsoleState = {
   run(line: string): void;
   clear(): void;
   restart(): void;
+  /** Restart, and play the starter program again when it was playing or would on a fresh start (a board's reset, R214). */
+  restartAndPlay(): void;
   /** Recall: the history entry `steps` back from the end (1 = last), or "" past the start. */
   recall(steps: number): string | null;
   historyLength: number;
@@ -161,6 +163,8 @@ export type ConsoleState = {
   setMode(mode: ConsoleMode): void;
   /** Real mode, still loading. */
   loading: boolean;
+  /** Whether a scene knob set now reaches what runs the code: the board, and in real mode its worker (R214). */
+  ready: boolean;
   /** Real mode: a line or a program is running; the input waits. */
   busy: boolean;
   program: string;
@@ -277,6 +281,8 @@ export function useConsole(
 
   // ---- the real MicroPython's worker
   const [real, setReal] = useState<RealShell | null>(null);
+  // The board the worker was made for: a render in which the board has just been rebuilt still holds the last worker.
+  const realFor = useRef<SimBoard | null>(null);
   const [realReady, setRealReady] = useState(false);
   const [realPrompt, setRealPrompt] = useState<Prompt>(">>> ");
   const [busyCount, setBusyCount] = useState(0);
@@ -299,6 +305,9 @@ export function useConsole(
         onReady(banner, prompt) {
           if (first) setLines(banner.map((text) => ({ kind: "note" as const, text })));
           first = false;
+          // The worker builds its own board: knobs moved on the panel's since it was built (a press made
+          // while the worker loaded, R214) are set on the worker's too.
+          for (const k of labScene.current.values()) shellNow?.setScene(k.partId, k.id, k.value);
           setRealPrompt(prompt);
           setRealReady(true);
         },
@@ -315,6 +324,7 @@ export function useConsole(
         },
         onFailed: () => setRealFailed(true),
       });
+      realFor.current = board;
       setReal(shellNow);
     }, REAL_DEBOUNCE_MS);
     return () => {
@@ -583,18 +593,23 @@ export function useConsole(
     [append],
   );
 
+  // Restart with the starter program (a board's reset button in the Picture view, R214): the next board
+  // built plays it again, as a fresh start would, though the design and board are the same.
+  const replayNext = useRef(false);
   // A fresh start runs it: the first board built for a design and board since the panel opened.
   const startedFor = useRef<string | null>(null);
   useEffect(() => {
     const key = shell && boardId && mode === "scripted" ? `${design.id}:${boardId}` : null;
     const fresh = key !== null && startedFor.current !== key;
+    const replay = mode === "scripted" && key !== null && replayNext.current;
     const p = playerRef.current;
     // Another design or board says nothing of the last one's player; the same one built again does.
-    if (p && (p.shell !== shell || mode !== "scripted")) stopPlayerRef.current(fresh || key === null ? "gone" : "rebuilt");
+    if (p && (p.shell !== shell || mode !== "scripted")) stopPlayerRef.current(fresh || replay || key === null ? "gone" : "rebuilt");
     if (mode !== "scripted") return;
     startedFor.current = key;
     if (!shell || !boardId) return;
-    if (fresh && autoPrefRef.current && !readOnly && timeline) startPlayer(shell, timeline);
+    if (replay) replayNext.current = false;
+    if (((fresh && autoPrefRef.current && !readOnly) || replay) && timeline) startPlayer(shell, timeline);
     // `design.id` and `readOnly` are read at the moment the shell arrives.
   }, [shell, timeline, mode, boardId, startPlayer]);
   useEffect(() => {
@@ -627,11 +642,13 @@ export function useConsole(
       realStartedFor.current = null;
       return;
     }
-    if (!realReady || !real) return;
+    if (!realReady || !real || realFor.current !== board) return;
     const key = `${design.id}:${boardId}`;
     const fresh = realStartedFor.current !== key;
     realStartedFor.current = key;
-    if (fresh && autoPrefRef.current && !readOnly && realStarter && busyCount === 0) runRealStarter();
+    const replay = replayNext.current;
+    replayNext.current = false;
+    if (((fresh && autoPrefRef.current && !readOnly) || replay) && realStarter && busyCount === 0) runRealStarter();
   }, [mode, board, boardId, realReady, real, realStarter, runRealStarter]);
   useEffect(() => {
     if (busyCount === 0 && realPlaying.current) {
@@ -684,6 +701,17 @@ export function useConsole(
     setHistoryLength(0);
     setGeneration((g) => g + 1);
   }, [mode]);
+  /**
+   * Restart, and play the starter program again on the board that comes up
+   * when it was playing or a fresh start would play it: what a board's reset
+   * button does to the program on it (R214). Vizio Lab's companion reboots.
+   */
+  const playingRef = useRef(false);
+  playingRef.current = playing;
+  const restartAndPlay = useCallback(() => {
+    if (mode !== "lab") replayNext.current = !hidden && (playingRef.current || autoPrefRef.current);
+    restart();
+  }, [mode, hidden, restart]);
   const recall = useCallback((steps: number) => {
     const h = history.current;
     if (steps <= 0) return "";
@@ -769,6 +797,7 @@ export function useConsole(
     run,
     clear,
     restart,
+    restartAndPlay,
     recall,
     historyLength,
     setScene,
@@ -779,6 +808,8 @@ export function useConsole(
     mode,
     setMode,
     loading: mode === "real" && !realReady,
+    // What the console's knobs reach now: the board, and in real mode the worker once it is up.
+    ready: mode === "real" ? realReady && real !== null && realFor.current === board : board !== null,
     busy,
     program,
     setProgram,

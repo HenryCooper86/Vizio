@@ -7,7 +7,7 @@
 // drawing with its own places. Loaded only when it is first turned on.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Grid3x3, Image as PartsIcon, LayoutGrid, RotateCw, TriangleAlert } from "lucide-react";
+import { Grid3x3, Image as PartsIcon, LayoutGrid, Play, RotateCw, Square, TriangleAlert } from "lucide-react";
 import { placeInPicture, tidyPicture } from "../design/commands";
 import { useLang } from "../i18n/LangProvider";
 import { PICTURE } from "../i18n/picture";
@@ -18,6 +18,7 @@ import { pictureModel, pictureSpots, type PictureView as View } from "./model";
 import { PITCH } from "./breadboard";
 import { pictureNote } from "./note";
 import { pictureSurface, turnInPicture } from "./surface";
+import { HandsContext, useHands, type Run } from "./useHands";
 import "./picture.css";
 
 type Props = Omit<DiagramProps, "surface" | "className" | "controls"> & {
@@ -25,6 +26,12 @@ type Props = Omit<DiagramProps, "surface" | "className" | "controls"> & {
   /** The breadboard (R187), when the app holds the choice (its heading follows it); else the view keeps it. */
   breadboard?: boolean;
   onBreadboard?(on: boolean): void;
+  /**
+   * The live picture (R214): whether the console runs, the picture's own run
+   * (`mine`) and the console's hands. Absent: no Run, and the controls only
+   * press on screen.
+   */
+  run?: Run & { mine: boolean; stop(): void };
 };
 
 /** Where the choice of the breadboard is kept (vizio-maker-v1:<this>). */
@@ -35,7 +42,7 @@ const NUDGE = 2;
 
 export default function PictureView(props: Props) {
   const { design, readOnly, selection } = props;
-  const { breadboard: _b, onBreadboard: _o, ...canvas } = props;
+  const { breadboard: _b, onBreadboard: _o, run, ...canvas } = props;
   const { lang } = useLang();
   const t = PICTURE[lang];
   const own = useRef<DiagramControls>(null);
@@ -71,6 +78,8 @@ export default function PictureView(props: Props) {
     requestAnimationFrame(() => controls.current?.focusPart(null));
   }, [view, controls]);
   const note = useMemo(() => pictureNote(picture, lang), [picture, lang]);
+  // The parts' controls and the console's visuals on the parts (R214).
+  const { hands, onControl, start } = useHands(design.id, picture, lang, props.sim, run);
   const bb = picture.breadboard;
 
   const selected = selection?.kind === "part" ? selection.id : null;
@@ -126,10 +135,12 @@ export default function PictureView(props: Props) {
   }, [design, controls]);
 
   return (
-    <div ref={root} className="picture-view" data-picture="" data-picture-view={view} data-picture-parts={picture.parts.length} data-picture-real={picture.real} data-picture-strip={picture.onList}
+    <div ref={root} className="picture-view" data-picture="" data-picture-view={view} data-picture-running={run?.running ? "true" : undefined} data-picture-parts={picture.parts.length} data-picture-real={picture.real} data-picture-strip={picture.onList}
       data-breadboard-plugged={bb?.plugged.length} data-breadboard-joins={bb?.joins.length} data-breadboard-crowded={bb?.crowded.length}>
       <div className="picture-stage">
-        <Diagram {...canvas} controls={controls} surface={surface} className="picture-canvas" onCenterChange={undefined} />
+        <HandsContext.Provider value={hands}>
+          <Diagram {...canvas} controls={controls} surface={surface} className="picture-canvas" onCenterChange={undefined} onControl={onControl} />
+        </HandsContext.Provider>
         {bb && (bb.joins.length > 0 || bb.crowded.length > 0) && (
           <div className="picture-alert" role="status">
             <TriangleAlert aria-hidden size={15} />
@@ -151,6 +162,26 @@ export default function PictureView(props: Props) {
             {t.viewBread}
           </button>
         </div>
+        {run && (
+          <div className="picture-tools picture-run" role="group" aria-label={t.run}>
+            {run.mine ? (
+              <button type="button" className="icon-btn" data-picture-run="on" title={t.stopTitle} onClick={run.stop}>
+                <Square aria-hidden size={13} />
+                {t.stop}
+              </button>
+            ) : run.running ? (
+              <span className="picture-running" data-picture-run="console" title={t.runningTitle}>
+                <span className="picture-running-dot" aria-hidden />
+                {t.running}
+              </span>
+            ) : (
+              <button type="button" className="icon-btn" data-picture-run="off" title={t.runTitle} onClick={start}>
+                <Play aria-hidden size={14} />
+                {t.run}
+              </button>
+            )}
+          </div>
+        )}
         {!readOnly && design.parts.length > 0 && (
           <div className="picture-tools" role="group" aria-label={t.tools}>
             <button type="button" className="icon-btn" data-picture-turn="" disabled={!canTurn} title={t.turnTitle} onClick={turn}>

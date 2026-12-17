@@ -30,7 +30,7 @@ import { localizeNote } from "./knownNotices";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { portName } from "./CableView";
 import { DIAGRAM_SURFACE } from "./diagramSurface";
-import type { Surface } from "./surface";
+import type { ControlEvent, Surface } from "./surface";
 import { focusPartButton, heirOf } from "./PartBox";
 import { readyParts } from "../checks/ready";
 import { useWarningsHidden } from "../challenges/hiding";
@@ -87,6 +87,13 @@ export type DiagramProps = {
   sim?: ReadonlyMap<string, SimVisual>;
   /** What is drawn and where (surface.ts): the wiring diagram, or the Picture view. */
   surface?: Surface;
+  /**
+   * A hand on a control of a part (`data-control`, R214): a press, a drag, a
+   * wheel turn or a key. It comes before selecting, moving or wiring, and a
+   * control press never does any of those. For a turn, true means it was
+   * taken (the wheel then doesn't zoom).
+   */
+  onControl?(e: ControlEvent): boolean | void;
   className?: string;
 };
 
@@ -143,8 +150,21 @@ type Gesture =
       tap?: Tap;
     }
   | { kind: "connect"; pointerId: number; from: End; start: Point; moved: boolean } // a wire or cable
+  // A hand on a part's control (R214): its middle and radius on the screen (client pixels).
+  | { kind: "control"; pointerId: number; control: Control; start: Point; centre: Point; r: number; moved: boolean }
   // Two fingers: where each went down (screen), and the view then.
   | { kind: "pinch"; ids: [number, number]; start: [Point, Point]; view: Viewport };
+
+/** A control on a part (surface.ts): which part, which of its controls, and what kind. */
+type Control = { part: string; control: string; kind: string };
+const CONTROLS = "[data-control]";
+/** The control an element is on, if any. */
+function controlOf(el: Element | null): (Control & { el: Element }) | null {
+  const c = el?.closest(CONTROLS);
+  const part = c?.closest("[data-part]")?.getAttribute("data-part");
+  if (!c || !part) return null;
+  return { el: c, part, control: c.getAttribute("data-control-id") ?? "", kind: c.getAttribute("data-control") ?? "" };
+}
 
 const DRAG_THRESHOLD = 3; // screen pixels before a press becomes a drag
 // The same for a finger: a fingertip wobbles a few pixels during a tap.
@@ -370,6 +390,13 @@ export function Diagram(props: DiagramProps) {
       e.preventDefault();
       // Mid-gesture the view stays put: a drag measures from the view it started in.
       if (gesture.current) return;
+      // Over a knob the wheel turns it, a step a notch; a pinch (the wheel with Ctrl) still zooms.
+      const c = controlOf(e.target instanceof Element ? e.target : null);
+      const onControl = propsRef.current.onControl;
+      if (c && onControl && e.deltaY !== 0 && !e.ctrlKey) {
+        const { el: _el, ...control } = c;
+        if (onControl({ ...control, phase: "turn", steps: e.deltaY < 0 ? 1 : -1 })) return;
+      }
       stopGlide();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015), surfaceRef.current.limits), "wheel");
@@ -397,6 +424,7 @@ export function Diagram(props: DiagramProps) {
     }
     if (g.kind === "pan" && g.moved) setView(g.view);
     if (g.kind === "pinch") setView(g.view, "wheel");
+    if (g.kind === "control") propsRef.current.onControl?.({ ...g.control, phase: "cancel" });
     endGesture();
   }, [endGesture, setView]);
 
@@ -454,8 +482,25 @@ export function Diagram(props: DiagramProps) {
     }
   };
 
+  /** A press on a part's control (R214), by mouse, pen or finger: the control's, never a select, move or wire. */
+  const controlDown = (e: ReactPointerEvent<SVGSVGElement>): boolean => {
+    const c = props.onControl && e.button === 0 && !gesture.current ? controlOf(e.target as Element) : null;
+    if (!c) return false;
+    const { el, ...control } = c;
+    const r = el.getBoundingClientRect();
+    const centre = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const radius = Math.max(r.width, r.height) / 2 || 1;
+    // A finger's press is the control's too: no made-up mouse events after it.
+    if (e.pointerType === "touch") e.preventDefault();
+    gesture.current = { kind: "control", pointerId: e.pointerId, control, start: local(e), centre, r: radius, moved: false };
+    capture(e);
+    props.onControl?.({ ...control, phase: "down", x: (e.clientX - centre.x) / radius, y: (e.clientY - centre.y) / radius });
+    return true;
+  };
+
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     stopGlide();
+    if (controlDown(e)) return;
     if (e.pointerType === "touch") return onTouchDown(e);
     touchFocus.current = false;
     if (e.button !== 0 || gesture.current) return;
@@ -505,14 +550,21 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const held = gesture.current;
+    if (held?.kind === "control") {
+      if (e.pointerId !== held.pointerId) return;
+      if (!held.moved && far(local(e), held.start, e.pointerType === "touch" ? TOUCH_SLOP : DRAG_THRESHOLD)) held.moved = true;
+      if (held.moved) props.onControl?.({ ...held.control, phase: "move", x: (e.clientX - held.centre.x) / held.r, y: (e.clientY - held.centre.y) / held.r });
+      return;
+    }
     if (e.pointerType === "touch") return onTouchMove(e);
     const g = gesture.current;
-    if (!g || g.kind === "pinch" || e.pointerId !== g.pointerId) return;
+    if (!g || g.kind === "pinch" || g.kind === "control" || e.pointerId !== g.pointerId) return;
     drag(g, e);
   };
 
   /** A pan, part move or wire drag following its pointer. */
-  const drag = (g: Exclude<Gesture, { kind: "pinch" }>, e: ReactPointerEvent<SVGSVGElement>) => {
+  const drag = (g: Exclude<Gesture, { kind: "pinch" | "control" }>, e: ReactPointerEvent<SVGSVGElement>) => {
     const p = local(e);
     if (!g.moved && !far(p, g.start, e.pointerType === "touch" ? TOUCH_SLOP : DRAG_THRESHOLD)) return;
     if (!g.moved && g.kind === "pan") {
@@ -542,9 +594,16 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const held = gesture.current;
+    if (held?.kind === "control") {
+      if (e.pointerId !== held.pointerId) return;
+      endGesture();
+      props.onControl?.({ ...held.control, phase: "up", moved: held.moved });
+      return;
+    }
     if (e.pointerType === "touch") return onTouchUp(e);
     const g = gesture.current;
-    if (!g || g.kind === "pinch" || e.pointerId !== g.pointerId) return;
+    if (!g || g.kind === "pinch" || g.kind === "control" || e.pointerId !== g.pointerId) return;
     if (g.kind === "pan" && !g.moved) props.onSelect(null);
     if (g.kind === "move" && g.moved) props.onCommit();
     if (g.kind === "connect") {
@@ -581,6 +640,13 @@ export function Diagram(props: DiagramProps) {
   // away, the window lost focus): put things back, so the canvas never sticks
   // in a gesture. After a normal pointerup the gesture is already over.
   const onPointerLost = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const held = gesture.current;
+    if (held?.kind === "control") {
+      // The canvas taking the capture from the element under the pointer is not a loss.
+      if (e.pointerId !== held.pointerId || (e.type === "lostpointercapture" && e.target !== e.currentTarget)) return;
+      cancelGesture();
+      return;
+    }
     if (e.pointerType === "touch") {
       // A finger starts out captured by the element it touched. Capturing it
       // on the canvas makes that element report a lost capture, but the
@@ -652,7 +718,7 @@ export function Diagram(props: DiagramProps) {
     if (!fingers.has(e.pointerId)) return;
     fingers.set(e.pointerId, local(e));
     const g = gesture.current;
-    if (!g || !ownedBy(g, e.pointerId)) return;
+    if (!g || !ownedBy(g, e.pointerId) || g.kind === "control") return;
     if (g.kind !== "pinch") return drag(g, e);
     const [a, b] = g.ids.map((id) => fingers.get(id));
     if (a && b) {
@@ -675,7 +741,7 @@ export function Diagram(props: DiagramProps) {
       return;
     }
     if (g.kind === "move" && g.moved) props.onCommit();
-    const tap = !g.moved && g.kind !== "connect" ? g.tap : undefined;
+    const tap = !g.moved && (g.kind === "pan" || g.kind === "move") ? g.tap : undefined;
     endGesture();
     if (tap) touchTap(tap);
   };
@@ -810,7 +876,74 @@ export function Diagram(props: DiagramProps) {
     setAnnouncement(ui.diagram.cableAdded(portName(design, first, lang), portName(design, ref, lang)));
   };
 
+  // Keys on a control (R214): Space or Enter holds it down while held, Page Up and Page Down turn it.
+  const keyHeld = useRef<Control | null>(null);
+  const controlKey = useCallback((e: { key: string; repeat: boolean; preventDefault(): void }, c: Control, up: boolean): boolean => {
+    const onControl = propsRef.current.onControl;
+    if (!onControl) return false;
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const held = keyHeld.current;
+      if (up) {
+        if (!held) return true;
+        keyHeld.current = null;
+        onControl({ ...held, phase: "up", moved: false, key: true });
+      } else if (!e.repeat && !held) {
+        keyHeld.current = c;
+        onControl({ ...c, phase: "down", x: 0, y: 0, key: true });
+      }
+      return true;
+    }
+    if (!up && (e.key === "PageUp" || e.key === "PageDown")) {
+      e.preventDefault();
+      onControl({ ...c, phase: "turn", steps: e.key === "PageUp" ? 1 : -1, key: true });
+      return true;
+    }
+    return false;
+  }, []);
+  // The selected part's control, from the page itself (nothing focused) or the canvas.
+  useEffect(() => {
+    // A control held by a key is let go by that key wherever focus has gone, and when the window loses the keyboard.
+    const letGo = () => {
+      const held = keyHeld.current;
+      keyHeld.current = null;
+      if (held) propsRef.current.onControl?.({ ...held, phase: "up", moved: false, key: true });
+    };
+    const on = (up: boolean) => (e: KeyboardEvent) => {
+      if (up && keyHeld.current && (e.key === " " || e.key === "Enter")) return void controlKey(e, keyHeld.current, true);
+      const { selection: sel, onControl } = propsRef.current;
+      if (!onControl || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || modalOpen()) return;
+      if (sel?.kind !== "part" || (e.target !== document.body && e.target !== svgRef.current)) return;
+      const c = controlOf(svgRef.current?.querySelector(`[data-part="${CSS.escape(sel.id)}"] [data-control]`) ?? null);
+      if (c) controlKey(e, c, up);
+    };
+    const down = on(false), up = on(true);
+    const hidden = () => {
+      if (document.visibilityState === "hidden") letGo();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", letGo);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", letGo);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [controlKey]);
+
+  const onKeyUp = (e: ReactKeyboardEvent<SVGSVGElement>) => {
+    const c = controlOf(e.target as Element);
+    if (c && keyHeld.current) controlKey(e, c, true);
+  };
+
   const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>) => {
+    const ctl = controlOf(e.target as Element);
+    if (ctl) {
+      const { el: _el, ...c } = ctl;
+      if (controlKey(e, c, false)) return;
+    }
     // A part's header button: select the part and move into its card.
     const partBtn = (e.target as Element).closest("[data-part-select]");
     if (partBtn) {
@@ -929,6 +1062,7 @@ export function Diagram(props: DiagramProps) {
         onPointerCancel={onPointerLost}
         onLostPointerCapture={onPointerLost}
         onKeyDown={onKeyDown}
+        onKeyUp={onKeyUp}
         onFocus={onFocus}
       >
         <g data-viewport="" transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>

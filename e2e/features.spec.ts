@@ -289,6 +289,38 @@ test("the breadboard: the Nano goes in, stays in when moved, and the choice is k
   await expect(page.locator("[data-picture]")).toHaveAttribute("data-picture-view", "breadboard");
 });
 
+test("the live picture: Run shows the OLED's text on the part, and the button presses the console's (R214)", async ({ page }) => {
+  // The scripted console, playing the starter program: what it writes is on the OLED's glass.
+  await page.addInitScript(() => {
+    localStorage.setItem("vizio-maker-v1:console-real", "0");
+    localStorage.setItem("vizio-maker-v1:console-autoplay", "1");
+  });
+  await openExample(page, "Tilt display");
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  const view = page.locator("[data-picture]");
+  await expect(view).not.toHaveAttribute("data-picture-running");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(view).toHaveAttribute("data-picture-running", "true");
+  // The Console tab stays where it was.
+  await expect(page.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "false");
+  await expect(page.locator('[data-live-screen="oled"]')).toHaveAttribute("data-live-text", /\S/);
+  const control = page.locator('[data-control="button"]');
+  const hold = page.locator(".console-hold").first();
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  const b = (await control.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect(control).toHaveAttribute("aria-pressed", "true");
+  await expect(hold).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.up();
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  // A press is the button's: the part is neither picked nor moved.
+  await expect(page.locator("[data-picture-part][data-selected]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(view).not.toHaveAttribute("data-picture-running");
+  await expect(page.locator("[data-picture-live]")).toHaveCount(0);
+});
+
 test("a challenge made from a broken design opens for someone else with its warnings hidden", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   // A sensor nobody has wired yet: the checks have something to say.

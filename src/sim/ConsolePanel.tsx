@@ -4,7 +4,6 @@
 // Lazy-loaded from App on first open and kept mounted while another tab shows,
 // so a lab session stays connected. Nothing here edits the design.
 
-import { HDMI_DISPLAYS } from "./devices/hdmiDisplay";
 import { pinRows, type PinRow } from "./pinReadout";
 import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -20,6 +19,8 @@ import { LAB_VERSION, labImage, labOutdated, type LabErrorCode, type LabFamily }
 import { PanelActionsContext } from "../ui/panelActions";
 import { useTheme } from "../ui/ThemeProvider";
 import { useMedia } from "../ui/useMedia";
+import type { ConsoleControls } from "./consoleControls";
+import { deviceStatus } from "./deviceStatus";
 import { useConsole } from "./useConsole";
 import type { SceneValue, SceneKnob, SimDevice, SimVisual } from "./types";
 
@@ -53,15 +54,43 @@ type Props = {
   realBoardRequest?: { boardId: string; n: number } | null;
   /** A shared design: the starter program waits for the viewer to start it. */
   readOnly?: boolean;
+  /** Told the console's hands whenever they change (the Picture view's controls press with them, R214); null on unmount. */
+  onControls?: (c: ConsoleControls | null) => void;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null, readOnly = false }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null, readOnly = false, onControls }: Props) {
   const m = CONSOLE[lang];
   const ap = AUTOPLAY[lang];
   // A running challenge keeps the starter program off: its notes would name the parts left out, and why.
   const hidden = useWarningsHidden();
   const c = useConsole(design, warnings, lang, live, preferredBoard, onVisuals, { hidden, readOnly });
   const [draft, setDraft] = useState("");
+  // The console's hands for the Picture view (R214): its own setScene, a reset that plays the starter program
+  // again, its Run for a shared design, and why a part isn't simulated. The functions read the console as it is now.
+  const now = useRef({ c, readOnly, lang });
+  now.current = { c, readOnly, lang };
+  const handsTo = useRef(onControls);
+  handsTo.current = onControls;
+  const { ready, boardId: runningBoard, board } = c;
+  useEffect(() => {
+    handsTo.current?.({
+      ready,
+      boardId: runningBoard,
+      setScene: (partId, id, value) => now.current.c.setScene(partId, id, value),
+      reset: () => now.current.c.restartAndPlay(),
+      play: () => {
+        const { c: n, readOnly: shared } = now.current;
+        // A design of the maker's own played it on its fresh start, or the maker stopped it; a shared one waits for Run.
+        if (shared && n.autoplay.available && !n.autoplay.playing) n.autoplay.start();
+      },
+      why: (partId) => {
+        const devices = now.current.c.board?.devices ?? [];
+        const d = devices.find((x) => x.part.id === partId);
+        return d && !d.device ? deviceStatus(d, devices, now.current.lang) : null;
+      },
+    });
+  }, [ready, runningBoard, board, lang]);
+  useEffect(() => () => handsTo.current?.(null), []);
   const [steps, setSteps] = useState(0); // history recall position
   const [showCode, setShowCode] = useState(false);
   const [showProgram, setShowProgram] = useState(false);
@@ -407,29 +436,7 @@ function Pins({ rows, lang }: { rows: PinRow[]; lang: Lang }) {
 function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang: Lang; onScene: (partId: string, id: SceneKnob["id"], value: SceneValue) => void; tick: number }) {
   const m = CONSOLE[lang];
   if (!devices.length) return <p className="console-empty">{m.noDevices}</p>;
-  const status = (d: SimDevice) => {
-    if (d.device) {
-      const through = d.pins.find((p) => p.through)?.through ?? d.driven?.[0]?.driver;
-      const shifter = through && devices.find((x) => x.part.id === through)?.part.name;
-      if (HDMI_DISPLAYS.has(d.part.type)) return m.status.picture;
-      return shifter ? m.status.through(shifter) : m.status.simulated;
-    }
-    const why = d.why;
-    if (why?.status === "via-shifter") return m.status.viaShifter(devices.find((x) => x.part.id === why.shifter)?.part.name ?? "", why.what);
-    if (why?.status === "via-driver") return m.status.viaShifter(devices.find((x) => x.part.id === why.driver)?.part.name ?? "", why.what);
-    switch (why?.status) {
-      case "not-ready":
-        return m.status.notReady(why.what);
-      case "no-model":
-        return m.status.noModel;
-      case "usb-only":
-        return m.status.usbOnly;
-      case "unpowered":
-        return m.status.unpowered;
-      default:
-        return "";
-    }
-  };
+  const status = (d: SimDevice) => deviceStatus(d, devices, lang);
   return (
     <ul className="console-devices" aria-label={m.devices} data-tick={tick}>
       {devices.map((d) => (

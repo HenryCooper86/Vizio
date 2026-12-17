@@ -34,6 +34,7 @@ import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { boardLanguage } from "./export/pinSetupModel";
 import type { SimVisual } from "./sim/types";
+import type { ConsoleControls } from "./sim/consoleControls";
 import type { RobotExample } from "./sim3d/Sim3DPanel";
 import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
@@ -287,6 +288,13 @@ export default function App({
   const diagram = useRef<DiagramControls>(null);
   // The Picture view in the diagram's place: view state only, never remembered.
   const [picture, setPicture] = useState(false);
+  // The Picture view's own run (R214): the console lives, hidden, while it shows the parts working; and the
+  // console's hands, which the picture's controls press with. Leaving the picture ends its run.
+  const [pictureRunning, setPictureRunning] = useState(false);
+  const [consoleControls, setConsoleControls] = useState<ConsoleControls | null>(null);
+  useEffect(() => {
+    if (!picture) setPictureRunning(false);
+  }, [picture]);
   // Every design load (another design, a shared link, the other tab's
   // version) drops a wire waiting for its second tap.
   const load: typeof d.load = (design, o) => {
@@ -579,6 +587,12 @@ export default function App({
   };
   // The Console tab (and the top-bar button) exist while a board is placed.
   const hasBoard = useMemo(() => d.design.parts.some((p) => boardLanguage(p.type) !== null), [d.design]);
+  // A board taken away ends the picture's run with it.
+  useEffect(() => {
+    if (!hasBoard) setPictureRunning(false);
+  }, [hasBoard]);
+  // The console runs while its tab or the 3D tab shows, or the picture runs it.
+  const consoleLive = consoleOpen || sim3dActive || (picture && pictureRunning);
   // `wires` holds wire and cable ids alike, as warnings do.
   const [buildConnection, setBuildConnection] = useState<string | null>(null);
   const [warningHighlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
@@ -1131,7 +1145,22 @@ export default function App({
           <section className="diagram" aria-label={ui.diagram.region}>
             {picture ? (
               <Suspense fallback={null}>
-                <PictureView {...canvas} breadboard={breadboard} onBreadboard={setBreadboard} />
+                <PictureView
+                  {...canvas}
+                  breadboard={breadboard}
+                  onBreadboard={setBreadboard}
+                  run={hasBoard ? {
+                    running: consoleLive,
+                    // Stop is offered only while nothing else keeps the console running.
+                    mine: pictureRunning && !consoleOpen && !sim3dActive,
+                    console: consoleControls,
+                    start: () => {
+                      setConsoleLoaded(true);
+                      setPictureRunning(true);
+                    },
+                    stop: () => setPictureRunning(false),
+                  } : undefined}
+                />
               </Suspense>
             ) : (
               <Diagram {...canvas} />
@@ -1209,9 +1238,10 @@ export default function App({
                     compact={consoleBeside}
                     focusRequest={consoleFocus}
                     realBoardRequest={realBoardRequest}
-                    live={consoleOpen || sim3dActive}
+                    live={consoleLive}
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}
+                    onControls={setConsoleControls}
                     readOnly={d.readOnly}
                   />
                 </Suspense>

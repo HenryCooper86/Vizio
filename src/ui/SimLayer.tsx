@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import type { Design } from "../design/types";
 import { cellsText } from "../sim/devices/digitsMath";
+import { HDMI_BARS, POINT_BIT, SEGMENT_LINES } from "../sim/displayLook";
 import { pixel } from "../sim/scene";
 import type { CameraFrame, SimVisual } from "../sim/types";
 import { BADGE_SAMPLES, screenBadge } from "../sim/screenPicture";
@@ -24,8 +25,6 @@ const THUMB_H = 32;
 const PIXELS_SHOWN = 16; // the most LEDs of a strip the badge draws
 const PIXEL_PITCH = 6; // one LED square and its gap
 const HDMI_LINES_SHOWN = 3; // the most of an HDMI display's lines the badge draws
-// The test picture's bars, left to right: white, yellow, cyan, green, magenta, red, blue.
-const HDMI_BARS = ["#C0C0C0", "#C0C000", "#00C0C0", "#00C000", "#C000C0", "#C00000", "#0000C0"];
 
 type Props = { design: Design; visuals: ReadonlyMap<string, SimVisual>; palette?: Palette };
 
@@ -59,27 +58,13 @@ function Thumbnail({ frame, x, y }: { frame: CameraFrame; x: number; y: number }
   return <g data-sim-thumb="">{rects}</g>;
 }
 
-/**
- * The segments of one digit in a box 0..1 across and 0..2 down, as line
- * segments [x1, y1, x2, y2]: the seven (bit 0 a to bit 6 g) and the fourteen
- * of Adafruit's alphanumeric digits (bit 0 a to 5 f, 6 g1, 7 g2, 8 h, 9 j, 10 k,
- * 11 l, 12 m, 13 n).
- */
-const SEGMENT_LINES: Record<7 | 14, [number, number, number, number][]> = {
-  7: [[0.1, 0, 0.9, 0], [1, 0.1, 1, 0.9], [1, 1.1, 1, 1.9], [0.1, 2, 0.9, 2], [0, 1.1, 0, 1.9], [0, 0.1, 0, 0.9], [0.1, 1, 0.9, 1]],
-  14: [
-    [0.1, 0, 0.9, 0], [1, 0.1, 1, 0.9], [1, 1.1, 1, 1.9], [0.1, 2, 0.9, 2], [0, 1.1, 0, 1.9], [0, 0.1, 0, 0.9], [0.05, 1, 0.45, 1], [0.55, 1, 0.95, 1],
-    [0.1, 0.1, 0.42, 0.9], [0.5, 0.1, 0.5, 0.9], [0.9, 0.1, 0.58, 0.9], [0.58, 1.1, 0.9, 1.9], [0.5, 1.1, 0.5, 1.9], [0.42, 1.1, 0.1, 1.9],
-  ],
-};
-
 /** A segment display's digits, leftmost first, lit segments in the part's glow colour and unlit ones faint; the brightness is the lit ones' opacity. */
 function Digits({ cells, segments, level, color }: { cells: number[]; segments: 7 | 14; level: number; color: string }) {
   const pitch = Math.min(12, 86 / Math.max(1, cells.length));
   const w = pitch * 0.62;
   const h = w * 1.7;
   const x0 = -(cells.length * pitch) / 2 + (pitch - w) / 2;
-  const point = segments === 7 ? 7 : 14;
+  const point = POINT_BIT[segments];
   return (
     <g data-sim-digits={cellsText(cells, segments)}>
       {cells.map((cell, i) => (

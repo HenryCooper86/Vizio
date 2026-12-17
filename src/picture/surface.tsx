@@ -4,7 +4,7 @@
 // writes every part's place into the design (`PlacedPart.picture`), so nothing
 // else shifts when one is moved; the diagram's own places are never touched.
 
-import { useEffect, useMemo, useState, type PointerEvent } from "react";
+import { useContext, useEffect, useMemo, useState, type PointerEvent } from "react";
 import { placeInPicture } from "../design/commands";
 import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
@@ -14,6 +14,7 @@ import { endOf, type End, type Point } from "../ui/touchTargets";
 import { PLUGS, snapToHoles } from "./breadboard";
 import { pictureModel, pictureParts, pictureSpots, PX_PER_MM as K, type PictureView, type Rect } from "./model";
 import { PictureLayers } from "./PictureSvg";
+import { HandsContext } from "./useHands";
 
 const px = (r: Rect) => ({ x: r.x * K, y: r.y * K, w: r.w * K, h: r.h * K });
 
@@ -35,6 +36,8 @@ function PictureScreen({ drawing, open, onMore, view }: { drawing: Drawing; open
   }, [connecting, selection, design.parts]);
   // A pin waiting for its other end keeps its name up while nothing else is pointed at.
   const waiting = pending?.kind === "pin" ? pending.ref : null;
+  // The live picture's hands (R214), from the Picture view round the canvas.
+  const hands = useContext(HandsContext);
   return (
     <g transform={`scale(${K})`} onPointerOver={onPointerOver} onPointerLeave={() => setHover(null)}>
       <PictureLayers
@@ -43,7 +46,7 @@ function PictureScreen({ drawing, open, onMore, view }: { drawing: Drawing; open
         lang={lang}
         palette={palette}
         paper={palette.canvas}
-        screen={{ ...drawing, active, hover: dropTarget ? null : (hover ?? waiting), onMore }}
+        screen={{ ...drawing, active, hover: dropTarget ? null : (hover ?? waiting), onMore, hands }}
       />
     </g>
   );

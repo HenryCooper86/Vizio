@@ -38,7 +38,7 @@ function topOf(f: Feature): number {
 }
 
 /** A feature's outline and how tall it stands over what it is on: what its shadow is made from. Null: too flat for one. */
-function standing(f: Feature): { d: string; h: number } | null {
+export function standing(f: Feature): { d: string; h: number } | null {
   const rect = (x: number, y: number, w: number, d: number) => `M${r2(x)} ${r2(y)}h${r2(w)}v${r2(d)}h${r2(-w)}Z`;
   switch (f.kind) {
     case "box":
@@ -64,7 +64,7 @@ function standing(f: Feature): { d: string; h: number } | null {
 }
 
 /** The light's way over the picture, from the top left, in a part's own frame (y up) after its quarter turns. */
-function shadowDir(turn: number): [number, number] {
+export function shadowDir(turn: number): [number, number] {
   return ([[0.6, -0.8], [0.8, 0.6], [-0.6, 0.8], [-0.8, -0.6]] as const)[turn % 4] as [number, number];
 }
 
@@ -225,7 +225,8 @@ function label(text: string, cx: number, cy: number, w: number, d: number, fill:
   );
 }
 
-function feature(f: Feature, i: number, paper: string, light: [number, number]): ReactElement | null {
+/** One feature in its part's frame; the live layer (PartLive.tsx) draws a moving one with it too. */
+export function feature(f: Feature, i: number, paper: string, light: [number, number]): ReactElement | null {
   switch (f.kind) {
     case "pcb":
       return <g key={i}>{pcbShape(f, paper)}</g>;
@@ -370,6 +371,8 @@ type Props = {
   paper: string;
   /** Quarter turns clockwise the caller gives the part: the light stays where it is. */
   turn?: number;
+  /** Features left out, by index: the ones the live layer draws where the console has moved them (R214). Screen only. */
+  skip?: readonly number[];
 };
 
 /**
@@ -377,9 +380,12 @@ type Props = {
  * group. Memoised: a board's artwork is thousands of lines, and dragging a part
  * must not draw them again.
  */
-export const PartPicture = memo(function PartPicture({ shape, art, paper, turn = 0 }: Props) {
+export const PartPicture = memo(function PartPicture({ shape, art, paper, turn = 0, skip }: Props) {
   const light = shadowDir(turn);
-  const order = shape.features.map((f, i) => ({ f, i, top: topOf(f) })).sort((a, b) => a.top - b.top || a.i - b.i);
+  const order = shape.features
+    .map((f, i) => ({ f, i, top: topOf(f) }))
+    .filter(({ i }) => !skip?.includes(i))
+    .sort((a, b) => a.top - b.top || a.i - b.i);
   const pcb = shape.features.find((f): f is Pcb => f.kind === "pcb");
   const out: (ReactElement | null)[] = [];
   let drewArt = false;

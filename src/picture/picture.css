@@ -24,6 +24,26 @@
 }
 .picture-tools .icon-btn:hover:not(:disabled), .picture-views .icon-btn:hover:not([aria-pressed="true"]) { background: var(--panel-2); }
 .app.is-presenting .picture-bar { display: none; }
+/* The live picture (R214): the picture's own Run, and while the console runs it from its tab, a word that says so. */
+.picture-run .icon-btn[data-picture-run="on"] { color: var(--accent); }
+.picture-running { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 8px; font-size: 12px; color: var(--muted); }
+.picture-running-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok-ink); }
+/* A control on a part answers the pointer: a press for a button, a grab for what turns or tilts. A ring shows where it is. */
+.picture-canvas .pic-control { cursor: pointer; }
+.picture-canvas .pic-control-stick, .picture-canvas .pic-control-knob, .picture-canvas .pic-control-encoder { cursor: grab; }
+.picture-canvas .pic-control:active { cursor: grabbing; }
+.picture-canvas .pic-control:focus { outline: none; }
+.picture-canvas .pic-control-ring { opacity: 0; }
+.picture-canvas .pic-control:hover .pic-control-ring { opacity: 0.45; }
+.picture-canvas .pic-control:focus-visible .pic-control-ring { opacity: 1; stroke-width: 0.6; }
+/* A running motor's shaft: its helix runs along it, a half-turn's pitch at a time. */
+.pic-roll-x { animation: pic-roll-x 1s linear infinite; }
+.pic-roll-y { animation: pic-roll-y 1s linear infinite; }
+@keyframes pic-roll-x { from { transform: translate(0, 0); } to { transform: translate(var(--roll), 0); } }
+@keyframes pic-roll-y { from { transform: translate(0, 0); } to { transform: translate(0, var(--roll)); } }
+/* The e-paper's refresh: the panel goes dark once and clears to its new picture. */
+.pic-flash { opacity: 0; animation: pic-flash 0.6s ease-out 1; }
+@keyframes pic-flash { 0% { opacity: 0; } 25% { opacity: 0.9; } 100% { opacity: 0; } }
 /* The live wires' key has that corner while the console runs. */
 .picture-stage:has([data-live-legend]) .picture-bar { bottom: 52px; }
 /* What the breadboard does that the design doesn't say (R187). */
@@ -47,4 +67,8 @@
 @media (max-width: 759px), (pointer: coarse) {
   .picture-tools .icon-btn, .picture-views .icon-btn { min-height: 44px; }
   .picture-alert { top: auto; bottom: 66px; max-width: calc(100% - 20px); }
+}
+/* Reduced motion: the shaft stands still at its angle and the e-paper changes without its flash. */
+@media (prefers-reduced-motion: reduce) {
+  .pic-roll-x, .pic-roll-y, .pic-flash { animation: none !important; }
 }

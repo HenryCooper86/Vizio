@@ -10,7 +10,7 @@
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
-import { PICTURE } from "../i18n/picture";
+import { PICTURE, type PictureMessages } from "../i18n/picture";
 import { UI } from "../i18n/ui";
 import { cableShape } from "../ui/CableView";
 import { textWidth } from "../ui/layout";
@@ -24,7 +24,11 @@ import { LiveMarks, midpoint } from "../ui/WireView";
 import { INK, mix } from "./finishes";
 import { jumperColor } from "./nets";
 import { BreadboardBase, BreadboardMarks } from "./BreadboardBase";
+import { controlsOf, controlState, movingOf, type Held, type PartControl } from "./controls";
+import { liveKey } from "./liveLook";
+import { LiveDefs, PartLive } from "./PartLive";
 import { PartPicture } from "./PartPicture";
+import type { Hands } from "./useHands";
 import { PX_PER_MM, SIZES, type PicPad, type PicPart, type PicPin, type Picture, type PicWire, type Point, type Rect } from "./model";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -35,6 +39,8 @@ export type ScreenState = Drawing & {
   active: ReadonlySet<string>;
   hover: { part: string; pin: string } | null;
   onMore(part: string): void;
+  /** The live picture's hands (R214): the parts' controls, and the console's visuals drawn on the parts. */
+  hands?: Hands | null;
 };
 
 type Props = {
@@ -55,12 +61,23 @@ export function wireColor(w: PicWire, palette: Palette): string {
   return jumperColor(w, palette);
 }
 
+const NO_CONTROLS: readonly PartControl[] = [];
+const NOTHING_HELD: ReadonlyMap<string, Held> = new Map();
+
 /** A part under the wires: its shadow, itself, and its pin list's panel. */
 function PartUnder({ p, lang, palette, paper, screen }: { p: PicPart; lang: Lang; palette: Palette; paper: string; screen?: ScreenState }) {
   const t = PICTURE[lang];
   const on = screen?.selection?.kind === "part" && screen.selection.id === p.id;
   const warn = screen?.warnParts.has(p.id), hi = screen?.hiParts.has(p.id);
   const [w, h] = p.size;
+  const frame = `translate(${r2(p.centre.x)} ${r2(p.centre.y)})${p.turn ? ` rotate(${p.turn * 90})` : ""} translate(${r2(-w / 2 - p.frame[0])} ${r2(-h / 2 + p.frame[1])}) scale(1 -1)`;
+  // The live picture (R214): the console's visual on the part, and its controls; never in an export.
+  const hands = screen?.hands;
+  const v = hands ? screen.sim?.get(p.id) : undefined;
+  const controls = hands && p.shape ? controlsOf(p.type, p.shape) : NO_CONTROLS;
+  const held = hands?.held.get(p.id) ?? NOTHING_HELD;
+  const live = !!hands && !!p.shape && (v !== undefined || held.size > 0);
+  const moving = live ? movingOf(p.type, p.shape) : undefined;
   return (
     <g data-picture-part={p.id} data-part={screen ? p.id : undefined} data-selected={on ? "true" : undefined} data-warning={warn ? "true" : undefined}>
       {(hi || on || warn) && (
@@ -68,8 +85,9 @@ function PartUnder({ p, lang, palette, paper, screen }: { p: PicPart; lang: Lang
       )}
       {p.shape ? (
         <>
-          <g transform={`translate(${r2(p.centre.x)} ${r2(p.centre.y)})${p.turn ? ` rotate(${p.turn * 90})` : ""} translate(${r2(-w / 2 - p.frame[0])} ${r2(-h / 2 + p.frame[1])}) scale(1 -1)`}>
-            <PartPicture shape={p.shape} art={p.art} paper={paper} turn={p.turn} />
+          <g transform={frame}>
+            <PartPicture shape={p.shape} art={p.art} paper={paper} turn={p.turn} skip={moving?.length ? moving : undefined} />
+            {live && <PartLive part={p} v={v} vkey={liveKey(v)} hkey={JSON.stringify([...held])} controls={controls} held={held} paper={paper} />}
           </g>
         </>
       ) : (
@@ -81,6 +99,13 @@ function PartUnder({ p, lang, palette, paper, screen }: { p: PicPart; lang: Lang
         </g>
       )}
       {screen && <rect {...box(p.body)} fill="transparent" />}
+      {hands && controls.length > 0 && (
+        <g transform={frame} data-picture-controls="">
+          {controls.map((c) => (
+            <ControlHit key={c.id} c={c} title={hands.title(p, c)} tip={t.then(hands.title(p, c), t.keys)} state={controlState(c.kind, v, held.get(c.id))} t={t} palette={palette} />
+          ))}
+        </g>
+      )}
       {p.list && (
         <g data-picture-list="">
           <rect {...box(p.list.rect)} rx={1.4} fill={palette.labelPill} stroke={palette.sub} strokeWidth={0.25} strokeDasharray="1.3 0.8" />
@@ -89,6 +114,26 @@ function PartUnder({ p, lang, palette, paper, screen }: { p: PicPart; lang: Lang
           </text>
         </g>
       )}
+    </g>
+  );
+}
+
+/** A control on a part (R214): what the canvas hands a press, a drag, the wheel or a key on to. */
+function ControlHit({ c, title, tip, state, t, palette }: { c: PartControl; title: string; tip: string; state: Required<Held>; t: PictureMessages; palette: Palette }) {
+  const shape = (props: { fill: string; stroke?: string; strokeWidth?: number; className?: string }) =>
+    c.hit.kind === "circle" ? <circle cx={r2(c.hit.x)} cy={r2(c.hit.y)} r={r2(c.hit.r)} {...props} /> : <rect x={r2(c.hit.x)} y={r2(c.hit.y)} width={r2(c.hit.w)} height={r2(c.hit.d)} rx={0.4} {...props} />;
+  // What turns is a slider to a screen reader, with its value; what presses is a button, pressed or not.
+  const aria =
+    c.kind === "knob"
+      ? { role: "slider", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": state.turn, "aria-valuetext": t.control.turnText(state.turn) }
+      : c.kind === "encoder"
+        ? { role: "slider", "aria-valuenow": state.position, "aria-valuetext": t.control.detentText(state.position) }
+        : { role: "button", "aria-pressed": state.pressed };
+  return (
+    <g data-control={c.kind} data-control-id={c.id} className={`pic-control pic-control-${c.kind}`} tabIndex={0} aria-label={title} {...aria}>
+      <title>{tip}</title>
+      {shape({ fill: "transparent" })}
+      {shape({ fill: "none", stroke: palette.accent, strokeWidth: 0.4, className: "pic-control-ring" })}
     </g>
   );
 }
@@ -287,6 +332,7 @@ export function PictureLayers({ picture, design, lang, palette, paper, screen }:
   const named = screen && namedPin(picture, screen);
   return (
     <g fontFamily={FONT}>
+      {screen?.hands && <LiveDefs />}
       {picture.breadboard && <BreadboardBase />}
       <g data-layer="parts">
         {picture.parts.map((p) => (

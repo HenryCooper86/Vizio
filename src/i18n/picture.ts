@@ -73,6 +73,39 @@ export interface PictureMessages {
   };
   exportBreadSvg: string;
   exportBreadPng: string;
+  /** The live picture (R214): the picture's own Run and Stop, with tooltips; and while the console runs it from its tab. */
+  run: string;
+  runTitle: string;
+  stop: string;
+  stopTitle: string;
+  running: string;
+  runningTitle: string;
+  /** What each control on a part does when pressed, named for a screen reader and a tooltip. A board button's printed label is passed in. */
+  control: {
+    button: string;
+    lever: string;
+    stick: string;
+    knob: string;
+    encoder: string;
+    reset(label: string): string;
+    onboard(label: string): string;
+    /** A reset button on a board the console isn't running. */
+    otherBoard(label: string): string;
+    /** The name of a button printed with no name of its own (the HC-05's key button). */
+    unnamed: string;
+    /** A potentiometer's turn for a screen reader, per cent of its travel. */
+    turnText(percent: number): string;
+    /** A rotary encoder's place for a screen reader, in detents from where the console started it. */
+    detentText(detents: number): string;
+  };
+  /** Added to a control's name while the board isn't running. */
+  starts: string;
+  /** Added when the part isn't simulated: the console's own reason. */
+  notSimulated(why: string): string;
+  /** The keys a control answers, in its tooltip. */
+  keys: string;
+  /** Two of the above as sentences one after the other. */
+  then(a: string, b: string): string;
 }
 
 const en: PictureMessages = {
@@ -125,6 +158,29 @@ const en: PictureMessages = {
   },
   exportBreadSvg: "Breadboard (SVG)",
   exportBreadPng: "Breadboard (PNG)",
+  run: "Run",
+  runTitle: "Run the simulated board here: its screens light, its parts move, and its buttons and knobs answer",
+  stop: "Stop",
+  stopTitle: "Stop the simulated board",
+  running: "Running",
+  runningTitle: "The console is running the simulated board",
+  control: {
+    button: "Push button: hold it down to press it",
+    lever: "Limit switch: hold the lever down to press it",
+    stick: "Joystick: drag the cap to push it, click to press it",
+    knob: "Potentiometer: drag round it or turn the wheel to turn the shaft",
+    encoder: "Rotary encoder: drag round it or turn the wheel to turn it a detent at a time, click to press it",
+    reset: (label) => `${label}: restarts the program`,
+    onboard: (label) => `${label}: it presses, and does nothing else in the simulation`,
+    otherBoard: (label) => `${label}: this is not the board the console runs, so it only presses`,
+    unnamed: "The module's button",
+    turnText: (percent) => `${percent} % turned`,
+    detentText: (detents) => (Math.abs(detents) === 1 ? `${detents} detent` : `${detents} detents`),
+  },
+  starts: "Pressing it starts the simulated board.",
+  notSimulated: (why) => `Not simulated: ${why}`,
+  keys: "Space or Enter presses; Page Up and Page Down turn.",
+  then: (a, b) => `${/[.!?]$/.test(a) ? a : `${a}.`} ${b}`,
 };
 
 const zh: PictureMessages = {
@@ -176,6 +232,29 @@ const zh: PictureMessages = {
   },
   exportBreadSvg: "面包板图（SVG）",
   exportBreadPng: "面包板图（PNG）",
+  run: "运行",
+  runTitle: "在这里运行模拟主板：屏幕会亮，元件会动，按钮和旋钮都能操作",
+  stop: "停止",
+  stopTitle: "停止模拟主板",
+  running: "运行中",
+  runningTitle: "控制台正在运行模拟主板",
+  control: {
+    button: "按钮：按住即可按下",
+    lever: "限位开关：按住拨杆即可按下",
+    stick: "摇杆：拖动摇杆帽来推动它，单击即可按下",
+    knob: "电位器：绕着它拖动或滚动滚轮，来旋转转轴",
+    encoder: "旋转编码器：绕着它拖动或滚动滚轮，每次转一格，单击即可按下",
+    reset: (label) => `${label}：复位，让程序重新开始`,
+    onboard: (label) => `${label}：可以按下，但在模拟中没有别的作用`,
+    otherBoard: (label) => `${label}：控制台运行的不是这块主板，所以只能按下`,
+    unnamed: "模块上的按键",
+    turnText: (percent) => `已转动 ${percent} %`,
+    detentText: (detents) => `${detents} 格`,
+  },
+  starts: "按下它会启动模拟主板。",
+  notSimulated: (why) => `没有模拟：${why}`,
+  keys: "空格键或回车键按下；向上翻页键和向下翻页键旋转。",
+  then: (a, b) => `${/[。！？]$/.test(a) ? a : `${a}。`}${b}`,
 };
 
 export const PICTURE: Record<Lang, PictureMessages> = { en, zh };
