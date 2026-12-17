@@ -593,6 +593,8 @@ export default function App({
   }, [hasBoard]);
   // The console runs while its tab or the 3D tab shows, or the picture runs it.
   const consoleLive = consoleOpen || sim3dActive || (picture && pictureRunning);
+  // The 3D bench's hands (R215): the console runs while the tab shows, so its start only makes sure the console is loaded.
+  const bench3dRun = useMemo(() => ({ running: consoleLive, console: consoleControls, start: () => setConsoleLoaded(true) }), [consoleLive, consoleControls]);
   // `wires` holds wire and cable ids alike, as warnings do.
   const [buildConnection, setBuildConnection] = useState<string | null>(null);
   const [warningHighlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
@@ -1223,7 +1225,18 @@ export default function App({
             sim3d={
               sim3dLoaded && (
                 <Suspense fallback={null}>
-                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} onOpenArm={openArmExample} selectedPart={d.selection?.kind === "part" ? d.selection.id : null} onMarkParts={setSim3dParts} />
+                  <Sim3DPanel
+                    design={d.design}
+                    visuals={simVisuals}
+                    lang={lang}
+                    active={sim3dActive}
+                    live={consoleOpen || sim3dActive}
+                    onOpenArm={openArmExample}
+                    selectedPart={d.selection?.kind === "part" ? d.selection.id : null}
+                    onMarkParts={setSim3dParts}
+                    // The bench's controls (R215) press with the console's hands; the console runs while the tab shows.
+                    run={hasBoard ? bench3dRun : undefined}
+                  />
                 </Suspense>
               )
             }

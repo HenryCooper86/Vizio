@@ -12,6 +12,7 @@ import { exampleText } from "../i18n/examples";
 import type { Lang } from "../i18n/lang";
 import { BENCH } from "../i18n/bench";
 import { SIM3D, type Sim3dMessages } from "../i18n/sim3d";
+import type { Run } from "../picture/useHands";
 import type { SimVisual } from "../sim/types";
 import { jointOfPart, jointParts } from "./link";
 import { ARM_JOINTS, ROBOT_IDS, ROBOTS, armIn, defaultRobotFor, isRobotId, jointTargets, type RobotId } from "./arm";
@@ -116,9 +117,11 @@ type Props = {
   selectedPart?: string | null;
   /** Says which parts the view is pointing at (a joint that just moved, or one a row is over), so the diagram can mark them. */
   onMarkParts?(parts: string[]): void;
+  /** The console's hands for the bench's controls (R215); absent without a board. */
+  run?: Run;
 };
 
-export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm, selectedPart, onMarkParts }: Props) {
+export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm, selectedPart, onMarkParts, run }: Props) {
   const m = SIM3D[lang];
   // This design's choice, else its default; a choice made this visit is kept here too, for when storage is off.
   const [picked, setPicked] = useState<Record<string, RobotId>>(storedChoices);
@@ -172,7 +175,7 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
       </div>
       {shown === "bench" ? (
         <Suspense fallback={<p className="sim3d-status" role="status">{b.loading}</p>}>
-          <BenchView design={design} visuals={visuals} active={active} lang={lang} />
+          <BenchView design={design} visuals={visuals} active={active} lang={lang} run={run} />
         </Suspense>
       ) : arm.kind === "none" ? (
         <div className="sim3d-empty">

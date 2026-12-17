@@ -9,6 +9,7 @@ import { serialMonitor } from "../sim/arduinoShell";
 import { simModel } from "../sim/model";
 import { benchLayout } from "./layout";
 import { litNow, matrixDots } from "./lit";
+import { litLeds } from "../picture/liveLook";
 
 describe("an LED matrix on the bench (R177)", () => {
   it("matrixDots reads a byte a row, top first, bit 7 at the left", () => {
@@ -72,5 +73,38 @@ describe("a colour screen on the bench (R198)", () => {
       expect(glass, type).toHaveLength(1);
       expect((glass[0] as { pixels?: unknown }).pixels, type).toBeTruthy();
     }
+  });
+});
+
+describe("data-lit follows the drawing's rule (R215)", () => {
+  const one = (type: string) => {
+    const b = builder();
+    const id = b.add(type);
+    return { id, items: benchLayout(b.design) };
+  };
+
+  it("a relay module's LEDs: its power LED while simulated, its coil's LED only while the relay is on", () => {
+    const { id, items } = one("relay-module-5v-1ch");
+    expect(litNow(items, null)).toEqual([]);
+    expect(litNow(items, new Map([[id, { kind: "relay", on: false }]]))).toEqual([id]);
+    expect(litNow(items, new Map([[id, { kind: "relay", on: true }]]))).toEqual([id]);
+    // Both are the drawing's: the power LED alone, then both.
+    const shape = items[0].shape!;
+    expect(litLeds("relay-module-5v-1ch", shape, { kind: "relay", on: false })).toHaveLength(1);
+    expect(litLeds("relay-module-5v-1ch", shape, { kind: "relay", on: true })).toHaveLength(2);
+  });
+
+  it("a NeoPixel ring is lit while any pixel has a colour", () => {
+    const { id, items } = one("neopixel-ring-16");
+    const dark: [number, number, number][] = Array.from({ length: 16 }, () => [0, 0, 0]);
+    expect(litNow(items, new Map([[id, { kind: "pixels", colours: dark }]]))).toEqual([]);
+    const one_ = dark.map((c, i) => (i === 3 ? ([0, 40, 0] as [number, number, number]) : c));
+    expect(litNow(items, new Map([[id, { kind: "pixels", colours: one_ }]]))).toEqual([id]);
+  });
+
+  it("a board's LEDs by their body's ids: ON while simulated, L by D13, the TX and RX LEDs never", () => {
+    const { id, items } = one("arduino-uno-r3");
+    expect(litNow(items, new Map([[id, { kind: "board", pins: {} }]]))).toEqual([`${id}:on`]);
+    expect(litNow(items, new Map([[id, { kind: "board", pins: { d13: { kind: "out", level: 1 } } }]]))).toEqual([`${id}:l`, `${id}:on`]);
   });
 });

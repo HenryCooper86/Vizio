@@ -321,6 +321,58 @@ test("the live picture: Run shows the OLED's text on the part, and the button pr
   await expect(page.locator("[data-picture-live]")).toHaveCount(0);
 });
 
+test("the live bench: the 3D tab's Bench shows the OLED's text, and its button presses the console's (R215)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("vizio-maker-v1:console-real", "0");
+    localStorage.setItem("vizio-maker-v1:console-autoplay", "1");
+  });
+  await openExample(page, "Tilt display");
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const bench = view.locator("[data-bench]");
+  await expect(bench).toBeVisible({ timeout: 30_000 });
+  // The 3D tab runs the console, which plays the starter program: what it writes is on the OLED.
+  await expect(bench).toHaveAttribute("data-screens", /=oled:\S/, { timeout: 30_000 });
+  await expect(bench).toHaveAttribute("data-pressed", "");
+  test.skip((await bench.getAttribute("data-bench")) !== "ready", "no WebGL: nothing to press");
+  const hold = page.locator(".console-hold").first();
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  // The button picked (from the CAD look's table) and pressed by its key while held.
+  await view.locator('[data-bench-look="cad"]').click();
+  await view.locator(".bench-dims-pick", { hasText: "Push button" }).click();
+  const canvas = view.locator(".bench-stage [role=application]");
+  await canvas.focus();
+  await page.keyboard.down(" ");
+  await expect(bench).toHaveAttribute("data-pressed", /:button$/);
+  await expect(hold).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.up(" ");
+  await expect(bench).toHaveAttribute("data-pressed", "");
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  // Up close the button fills the middle of the view: the pointer finds its cap and presses it, and the part doesn't move.
+  await view.locator("[data-bench-focus]").click();
+  await page.waitForTimeout(1000);
+  const b = (await canvas.boundingBox())!;
+  let found = false;
+  for (let r = 0; r <= 240 && !found; r += 20) {
+    for (const [dx, dy] of r ? [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]] : [[0, 0]]) {
+      await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy);
+      if (/:button$/.test((await canvas.getAttribute("data-bench-over")) ?? "")) {
+        found = true;
+        break;
+      }
+    }
+  }
+  expect(found).toBe(true);
+  await expect(canvas).toHaveAttribute("title", /Push button/);
+  await page.mouse.down();
+  await expect(bench).toHaveAttribute("data-pressed", /:button$/);
+  await expect(hold).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.up();
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  await expect(bench).toHaveAttribute("data-moved", "0");
+});
+
 test("a challenge made from a broken design opens for someone else with its warnings hidden", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   // A sensor nobody has wired yet: the checks have something to say.

@@ -1,12 +1,16 @@
 // The bench in 3D (R165), lazy-loaded by the 3D tab's Bench choice: the
 // design's parts on a desk, lit and moved by the console, and a printable case
 // for one of its boards. three.js loads with this chunk; manifold-3d's wasm
-// only when a case is first made. The root carries the state for tests:
-// `data-bench` (ready, no-webgl), `data-lit` (what is lit) and `data-case`
+// only when a case is first made. Its parts work as the Picture view's do
+// (R215): screens show what the code puts there and buttons, knobs and the
+// joystick answer the pointer and the keys, through the same hands
+// (src/picture/useHands.ts). The root carries the state for tests:
+// `data-bench` (ready, no-webgl), `data-lit` (what is lit), `data-screens`
+// (what each screen shows), `data-pressed` (what is pressed) and `data-case`
 // (off, making, ready, failed).
 
 import wasmUrl from "manifold-3d/manifold.wasm?url";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Design } from "../design/types";
 import { exportFilename } from "./files";
 import { BENCH } from "../i18n/bench";
@@ -36,6 +40,9 @@ import { cableShape } from "../ui/CableView";
 import { useStoredFlag } from "../ui/useStoredFlag";
 import { benchWires, plateLabels, wireLook, type WireLook } from "./wires";
 import { binaryStl } from "./stl";
+import { benchControls, controlStates, pressedNow, screensNow } from "./hands";
+import type { PartControl } from "../picture/controls";
+import { useHands, type HandPart, type Run } from "../picture/useHands";
 
 type Props = {
   design: Design;
@@ -44,6 +51,8 @@ type Props = {
   /** The 3D tab is showing: draw. */
   active: boolean;
   lang: Lang;
+  /** The console's hands (R215): whether it runs, and its scene knobs and reset; absent without a board, when the controls only move on screen. */
+  run?: Run;
 };
 
 const token = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
@@ -65,7 +74,7 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-export default function BenchView({ design, visuals, active, lang }: Props) {
+export default function BenchView({ design, visuals, active, lang, run }: Props) {
   const m = BENCH[lang];
   const { theme } = useTheme();
   const root = useRef<HTMLDivElement>(null);
@@ -79,6 +88,17 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   const wires = useMemo(() => benchWires(design, items), [design, items]);
   const [showWires, setShowWires] = useStoredFlag("bench-wires", true);
   const reduced = useReducedMotion();
+  // The hands on the parts (R215): the Picture view's, given points already in each part's own frame.
+  const handParts = useMemo(() => ({ parts: items.map((i): HandPart => ({ id: i.part.id, type: i.part.type, shape: i.shape, turn: 0 })) }), [items]);
+  const { hands, onControl } = useHands(design.id, handParts, lang, visuals ?? undefined, run);
+  const states = useMemo(() => controlStates(items, visuals, hands.held), [items, visuals, hands.held]);
+  const screens = useMemo(() => screensNow(items, visuals), [items, visuals]);
+  const [over, setOver] = useState<{ part: string; control: PartControl } | null>(null);
+  const overTitle = useMemo(() => {
+    const p = over && handParts.parts.find((x) => x.id === over.part);
+    const t = PICTURE[lang];
+    return p && over ? t.then(hands.title(p, over.control), t.keys) : undefined;
+  }, [over, handParts, hands, lang]);
   const looks = useMemo(() => {
     const out = new Map<string, WireLook>();
     if (!visuals) return out;
@@ -190,6 +210,20 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     }
   }, [items, wires, theme, stageReady, active, look, arranged, lang]);
 
+  // The stage hands every press, drag and wheel turn on a control to the hands, the latest of them.
+  const onControlNow = useRef(onControl);
+  onControlNow.current = onControl;
+  useEffect(() => {
+    const s = stage.current;
+    if (!s) return;
+    s.onControl = (e) => onControlNow.current(e);
+    s.onHover = setOver;
+    return () => {
+      s.onControl = null;
+      s.onHover = null;
+    };
+  }, [stageReady]);
+
   useEffect(() => {
     const s = stage.current;
     if (!s) return;
@@ -209,9 +243,63 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     };
   }, [stageReady, design.id]);
 
+  // Keys on the picked part's control (R215), as the Picture view's: Space or Enter holds it down while held, Page Up and Page Down turn it.
+  const keyHeld = useRef<{ part: string; control: PartControl; key: string } | null>(null);
+  const letGo = useCallback(() => {
+    const k = keyHeld.current;
+    keyHeld.current = null;
+    if (k) onControlNow.current({ part: k.part, control: k.control.id, kind: k.control.kind, phase: "up", moved: false, key: true });
+  }, []);
+  useEffect(() => {
+    const hidden = () => document.visibilityState === "hidden" && letGo();
+    // The key is let go wherever focus went meanwhile (a Tab, a click elsewhere), as the diagram's are.
+    const keyUp = (e: globalThis.KeyboardEvent) => keyHeld.current?.key === e.key && letGo();
+    window.addEventListener("blur", letGo);
+    window.addEventListener("keyup", keyUp);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("blur", letGo);
+      window.removeEventListener("keyup", keyUp);
+      document.removeEventListener("visibilitychange", hidden);
+      letGo();
+    };
+  }, [letGo]);
+  const controlKey = (e: KeyboardEvent<HTMLDivElement>, up: boolean): boolean => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    const press = e.key === " " || e.key === "Enter";
+    if (up) {
+      if (!press || !keyHeld.current) return false;
+      letGo();
+      return true;
+    }
+    const item = picked ? items.find((i) => i.part.id === picked) : null;
+    const c = item ? benchControls(item)[0] : undefined;
+    if (!item || !c) return false;
+    const base = { part: item.part.id, control: c.id, kind: c.kind };
+    if (press) {
+      if (!e.repeat && !keyHeld.current) {
+        keyHeld.current = { part: item.part.id, control: c, key: e.key };
+        onControl({ ...base, phase: "down", x: 0, y: 0, key: true });
+      }
+      return true;
+    }
+    if (e.key === "PageUp" || e.key === "PageDown") {
+      onControl({ ...base, phase: "turn", steps: e.key === "PageUp" ? 1 : -1, key: true });
+      return true;
+    }
+    return false;
+  };
+  const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (controlKey(e, true)) e.preventDefault();
+  };
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const s = stage.current;
     if (!s) return;
+    if (controlKey(e, false)) {
+      e.preventDefault();
+      return;
+    }
     const step = Math.PI / 18;
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
     if (arrow && e.shiftKey && s.picked) s.nudge(arrow[0] * 5, arrow[1] * 5);
@@ -232,6 +320,14 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   useEffect(() => {
     stage.current?.update(visuals);
   }, [visuals, built, current]);
+
+  useEffect(() => {
+    stage.current?.setHands(states);
+  }, [states, built]);
+
+  useEffect(() => {
+    stage.current?.setReducedMotion(reduced);
+  }, [reduced, stageReady]);
 
   useEffect(() => {
     stage.current?.setWireLooks(looks);
@@ -306,9 +402,9 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     kind === "led" ? body?.leds.find((l) => l.id === id)?.label ?? id : kind === "button" ? body?.buttons.find((b) => b.id === id)?.label ?? id : `${id.replace(",", ", ")} mm`;
 
   return (
-    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-wires={showWires ? wires.length : 0} data-wires-live={[...looks].map(([id, l]) => `${id}:${l.pattern}`).sort().join(" ")} data-case={caseState} data-look={look} data-view={view} data-moved={places.size}>
+    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-wires={showWires ? wires.length : 0} data-wires-live={[...looks].map(([id, l]) => `${id}:${l.pattern}`).sort().join(" ")} data-case={caseState} data-look={look} data-view={view} data-moved={places.size} data-screens={screens} data-pressed={pressedNow(states)}>
       <div className="sim3d-stage bench-stage">
-        {webgl ? <div className="sim3d-canvas" ref={holder} role="application" aria-label={m.canvas} tabIndex={0} onKeyDown={onKey} /> : <p className="sim3d-message">{m.noWebgl}</p>}
+        {webgl ? <div className="sim3d-canvas" ref={holder} role="application" aria-label={m.canvas} tabIndex={0} onKeyDown={onKey} onKeyUp={onKeyUp} title={overTitle} data-bench-over={over ? `${over.part}:${over.control.id}` : undefined} /> : <p className="sim3d-message">{m.noWebgl}</p>}
         {webgl && (
           <div className="sim3d-tools">
             <button type="button" className="icon-btn" onClick={() => stage.current?.resetView()}>

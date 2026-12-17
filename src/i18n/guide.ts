@@ -20,6 +20,7 @@ import { article, joinList } from "./checks/shared";
 import { CHALLENGE_LEAD } from "./challengesLead";
 import { CONNECT } from "./connect";
 import { AUTOPLAY } from "./autoplay";
+import { BENCH } from "./bench";
 import { CONSOLE } from "./console";
 import { CUSTOM_PARTS } from "./customParts";
 import { FEEDBACK } from "./feedback";
@@ -344,7 +345,7 @@ const en: GuideMessages = {
       { term: c.showCode, text: "In the scripted console: shows the program the simulated board runs." },
       {
         term: u.panel.sim3d,
-        text: `The tab beside the console. Give STS3215 bus servos the bus IDs 1 to 6 and it shows them as a robot arm, the SO-ARM100, moving as the console turns them, with MuJoCo physics and a cube to push. It is an illustration of what your code does, not a measurement of your arm. ${b(u.panel.larger)} gives it the panel's full height.`,
+        text: `The tab beside the console. Give STS3215 bus servos the bus IDs 1 to 6 and it shows them as a robot arm, the SO-ARM100, moving as the console turns them, with MuJoCo physics and a cube to push. It is an illustration of what your code does, not a measurement of your arm. Without an arm it opens on the ${b(BENCH.en.scenes.bench)}: your parts in 3D on a desk, their screens showing what the console's program writes, their LEDs lit, and their buttons, switches, knobs and joysticks working under the pointer (or Space and Page Up/Down for the picked part). ${b(u.panel.larger)} gives it the panel's full height.`,
       },
     ],
     labTitle: "Vizio Lab",
@@ -698,7 +699,7 @@ const zh: GuideMessages = {
       { term: cz.showCode, text: "在脚本模拟控制台中：显示模拟主板运行的程序。" },
       {
         term: uz.panel.sim3d,
-        text: `控制台旁边的标签页。给 STS3215 总线舵机设置总线 ID 1 到 6，它就会把它们显示成一条机械臂 SO-ARM100，随控制台转动舵机而运动，物理由 MuJoCo 计算，旁边还有一个可以推动的方块。这只是演示你的代码会做什么，并不是对你的机械臂的测量。${b(uz.panel.larger)}可以把面板调到最高。`,
+        text: `控制台旁边的标签页。给 STS3215 总线舵机设置总线 ID 1 到 6，它就会把它们显示成一条机械臂 SO-ARM100，随控制台转动舵机而运动，物理由 MuJoCo 计算，旁边还有一个可以推动的方块。这只是演示你的代码会做什么，并不是对你的机械臂的测量。没有机械臂时它打开${b(BENCH.zh.scenes.bench)}：你的元件以 3D 摆在桌面上，屏幕显示控制台程序写出的内容，LED 会亮，按钮、开关、旋钮和摇杆都可以用鼠标操作（选中的元件也可以用空格键和 Page Up/Page Down）。${b(uz.panel.larger)}可以把面板调到最高。`,
       },
     ],
     labTitle: "Vizio Lab",

@@ -1,10 +1,11 @@
-// The Picture view's hands on the parts (R214): a press, a drag, a wheel turn
-// or a key on a control (Diagram.tsx hands each one over) becomes the
-// console's own setScene, or its reset for a board's reset button. While the
-// console is stopped, a press or a turn starts it (the picture's own run) and
-// what the hand did lands once the board is up; a release, or the wheel, never
-// starts it. A control shows where the hand has it at once, before the
-// console answers. Without a run (no board) a control only moves on screen.
+// The hands on the parts (R214, R215): a press, a drag, a wheel turn or a key
+// on a control (the Picture view's Diagram.tsx hands each one over, and the 3D
+// bench's stage does the same) becomes the console's own setScene, or its
+// reset for a board's reset button. While the console is stopped, a press or
+// a turn starts it (the view's own run) and what the hand did lands once the
+// board is up; a release, or the wheel, never starts it. A control shows where
+// the hand has it at once, before the console answers. Without a run (no
+// board) a control only moves on screen.
 
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n/lang";
@@ -16,13 +17,20 @@ import {
   angleOf, CLICK_MS, controlsOf, controlState, DETENT_DEG, KNOB_STEP, stickAt, sweep, turnBy, unturn,
   type Held, type PartControl, type SceneSet,
 } from "./controls";
-import type { PicPart, Picture } from "./model";
+import type { PicPart } from "./model";
+
+/**
+ * A part as the hands need it: its shape (where its controls are) and how it
+ * is turned, in quarter turns clockwise, on whatever shows it (the 3D bench,
+ * R215, hands over points already in the part's own frame and says 0).
+ */
+export type HandPart = Pick<PicPart, "id" | "type" | "shape" | "turn">;
 
 /** What the picture's drawing needs of the hands: where each control is held, and what each is called. */
 export type Hands = {
   /** By part, then by control id. */
   held: ReadonlyMap<string, ReadonlyMap<string, Held>>;
-  title(p: PicPart, c: PartControl): string;
+  title(p: HandPart, c: PartControl): string;
 };
 /** Given by the Picture view to its surface's drawing, which the canvas renders deep inside it. */
 export const HandsContext = createContext<Hands | null>(null);
@@ -42,7 +50,7 @@ type Queued = { part: string; set: SceneSet } | { part: string; reset: true };
 /** Whether a change may start a stopped console: a press or a turn, never a release or a stick let go. */
 const starts = (set: SceneSet) => (set.id === "pressed" ? set.value === true : set.id === "stickX" || set.id === "stickY" ? set.value !== 0 : true);
 
-export function useHands(designId: string, picture: Picture, lang: Lang, sim: ReadonlyMap<string, SimVisual> | undefined, run: Run | undefined) {
+export function useHands(designId: string, picture: { parts: readonly HandPart[] }, lang: Lang, sim: ReadonlyMap<string, SimVisual> | undefined, run: Run | undefined) {
   const t = PICTURE[lang];
   const [held, setHeld] = useState<ReadonlyMap<string, ReadonlyMap<string, Held>>>(new Map());
   const heldNow = useRef(held);
@@ -272,7 +280,7 @@ export function useHands(designId: string, picture: Picture, lang: Lang, sim: Re
   );
 
   const title = useCallback(
-    (p: PicPart, c: PartControl): string => {
+    (p: HandPart, c: PartControl): string => {
       const r = now.current.run;
       // The HC-05's key button is printed with no name of its own.
       const label = !c.label || c.label.toLowerCase() === "button" ? t.control.unnamed : c.label;

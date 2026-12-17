@@ -9,13 +9,13 @@
 
 import { memo, useId, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import type { Feature, PartShape } from "../parts/shapes";
-import { HDMI_BARS, POINT_BIT, SEGMENT_LINES } from "../sim/displayLook";
 import { bmpDataUrl, screenRgba, type ScreenVisual } from "../sim/screenPicture";
 import type { SimVisual } from "../sim/types";
 import { spinSeconds } from "../ui/glow";
 import { controlState, DETENT_DEG, POT_TRAVEL, type Held, type PartControl } from "./controls";
 import { FINISH, mix } from "./finishes";
-import { digitsPerScreen, inkRuns, hornOf, hornTurn, LCD, lcdDots, litLeds, matrixLit, oledRuns, runsPath, screensOf, shaftOf, textRuns, type Run } from "./liveLook";
+import { glassOf, type Glass, type GlassStep, type Haze } from "./glass";
+import { hornOf, hornTurn, litLeds, screensOf, shaftOf } from "./liveLook";
 import type { PicPart } from "./model";
 import { feature, shadowDir, standing } from "./PartPicture";
 
@@ -49,141 +49,11 @@ const Sheen = ({ w, d }: { w: number; d: number }) => (
   <path d={`M0 0H${r3(w * 0.62)}L${r3(w * 0.3)} ${r3(d)}H0Z`} fill="#ffffff" fillOpacity={0.06} />
 );
 
-/** Lit pixels, crisp over their own haze. */
-function Lit({ d, colour, haze = 0.7 }: { d: string; colour: string; haze?: number }) {
-  if (!d) return null;
-  return (
-    <>
-      <path d={d} fill={colour} fillOpacity={haze} filter={`url(#${BLOOM})`} />
-      <path d={d} fill={colour} />
-    </>
-  );
-}
-
-/** Every cell of a grid as one path of small squares: the panel's unlit pixels, or an LCD's dots. */
-function gridPath(cols: number, rows: number, px: number, py: number, fill = 0.84): string {
-  const runs: Run[] = [];
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) runs.push([x, y, 1]);
-  return runsPath(runs, px, py, fill);
-}
-
-/** A small I²C OLED: white pixels on black, each a square of the panel's own grid. */
-function OledGlass({ f, v, type }: { f: Screen; v: Extract<SimVisual, { kind: "oled" }>; type: string }) {
-  const { w, h, runs } = oledRuns(v.lines, type, v.columns, v.rows);
-  const px = f.w / w, py = f.d / h;
-  return (
-    <g data-live-screen="oled" data-live-text={v.lines.join("\n")}>
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#030405" />
-      {/* The panel's pixels as they are when dark: barely there, but a grid. */}
-      <path d={gridPath(w, h, px, py)} fill="#ffffff" fillOpacity={0.035} />
-      <Lit d={runsPath(runs, px, py)} colour="#eef8ff" />
-      <Sheen w={f.w} d={f.d} />
-    </g>
-  );
-}
-
-/** The LCD 1602: its backlit yellow-green glass with 16 x 2 character cells of 5 x 8 dots. */
-function LcdGlass({ f, lines }: { f: Screen; lines: string[] }) {
-  const cw = f.w / LCD.columns, ch = f.d / LCD.rows;
-  // Each cell's dots fill most of it, with the gap between characters the glass shows.
-  const dot = Math.min((cw * 0.84) / LCD.dotsX, (ch * 0.86) / LCD.dotsY);
-  const ox = (cw - dot * LCD.dotsX) / 2, oy = (ch - dot * LCD.dotsY) / 2;
-  const sq = (c: number, r: number, x: number, y: number) => {
-    const a = dot * 0.12;
-    return `M${r3(c * cw + ox + x * dot + a)} ${r3(r * ch + oy + y * dot + a)}h${r3(dot - 2 * a)}v${r3(dot - 2 * a)}h${r3(2 * a - dot)}Z`;
-  };
-  let off = "";
-  for (let r = 0; r < LCD.rows; r++) for (let c = 0; c < LCD.columns; c++) for (let y = 0; y < LCD.dotsY; y++) for (let x = 0; x < LCD.dotsX; x++) off += sq(c, r, x, y);
-  const on = lcdDots(lines).map(([c, r, x, y]) => sq(c, r, x, y)).join("");
-  return (
-    <g data-live-screen="lcd" data-live-text={lines.join("\n")}>
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#a9cd3c" />
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#ffffff" fillOpacity={0.12} />
-      <path d={off} fill="#1d2b06" fillOpacity={0.07} />
-      {on && <path d={on} fill="#1a2806" fillOpacity={0.88} />}
-      <Sheen w={f.w} d={f.d} />
-    </g>
-  );
-}
-
-/** The MAX7219's 8 x 8 red LEDs, a lit one glowing and a dark one its dull red epoxy. */
-function MatrixGlass({ f, v }: { f: Screen; v: SimVisual }) {
-  const lit = matrixLit(v);
-  const p = f.w / 8, q = f.d / 8;
-  const r = Math.min(p, q) * 0.36;
-  const dot = (i: number) => `M${r3((i % 8) * p + p / 2 - r)} ${r3(Math.floor(i / 8) * q + q / 2)}a${r3(r)} ${r3(r)} 0 1 0 ${r3(2 * r)} 0a${r3(r)} ${r3(r)} 0 1 0 ${r3(-2 * r)} 0Z`;
-  const on = lit.flatMap((l, i) => (l ? [dot(i)] : [])).join("");
-  return (
-    <g data-live-screen="matrix" data-live-lit={lit.filter(Boolean).length}>
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#0d0b0b" />
-      <path d={lit.map((_, i) => dot(i)).join("")} fill="#3a1714" />
-      {on && <path d={on} fill="#ff2a1a" fillOpacity={0.75} filter={`url(#${GLOW})`} />}
-      {on && <path d={on} fill="#ff5a3c" />}
-      <Sheen w={f.w} d={f.d} />
-    </g>
-  );
-}
-
-/** Segment digits across one glass: lit ones red at the display's brightness, the others faint, slanted as the real ones are. */
-function DigitsGlass({ f, cells, segments, level }: { f: Screen; cells: number[]; segments: 7 | 14; level: number }) {
-  const n = Math.max(1, cells.length);
-  const pitch = f.w / n;
-  const h = f.d * 0.7;
-  const w = Math.min(pitch * 0.58, h * 0.52);
-  const stroke = w * 0.16;
-  const x0 = (pitch - w) / 2 - stroke, y0 = (f.d - h) / 2;
-  const lines = (cell: number, want: boolean) =>
-    SEGMENT_LINES[segments]
-      .flatMap(([a, b, c, d], bit) => ((((cell >> bit) & 1) === 1 && level > 0) === want ? [`M${r3(a * w)} ${r3((b * h) / 2)}L${r3(c * w)} ${r3((d * h) / 2)}`] : []))
-      .join("");
-  const red = "#ff3524";
-  return (
-    <g data-live-screen="digits">
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#0c0a0a" />
-      {cells.map((cell, i) => {
-        const on = lines(cell, true);
-        const dp = ((cell >> POINT_BIT[segments]) & 1) === 1 && level > 0;
-        return (
-          <g key={i} transform={`translate(${r3(x0 + i * pitch)} ${r3(y0)}) skewX(-8)`}>
-            <path d={lines(cell, false)} stroke={red} strokeOpacity={0.08} strokeWidth={r3(stroke)} strokeLinecap="round" fill="none" />
-            {on && (
-              <>
-                <path d={on} stroke={red} strokeOpacity={0.6 * level} strokeWidth={r3(stroke * 1.6)} strokeLinecap="round" fill="none" filter={`url(#${GLOW})`} />
-                <path d={on} stroke={mix(red, "#ffffff", 0.25)} strokeOpacity={0.4 + 0.6 * level} strokeWidth={r3(stroke)} strokeLinecap="round" fill="none" />
-              </>
-            )}
-            <circle cx={r3(w + stroke * 1.6)} cy={r3(h)} r={r3(stroke * 0.6)} fill={red} fillOpacity={dp ? 0.4 + 0.6 * level : 0.08} />
-          </g>
-        );
-      })}
-      <Sheen w={f.w} d={f.d} />
-    </g>
-  );
-}
-
-/** The e-paper: ink on paper, no light of its own; a refresh that changed the picture flashes it once, as the panel does. */
-function PaperGlass({ f, v }: { f: Screen; v: Extract<SimVisual, { kind: "epaper" }> }) {
-  const rows = Math.floor(v.ink.length / v.cols);
-  const px = f.w / v.cols, py = f.d / rows;
-  // Ink by quarter shades, a run for each stretch of one shade: a few paths for the whole panel.
-  const shades = inkRuns(v.ink, v.cols);
-  // The flash only follows a refresh seen here, not the count the panel had when the view came up.
-  const first = useRef(v.refreshes);
-  return (
-    <g data-live-screen="epaper" data-live-refreshes={v.refreshes}>
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#e9e7de" />
-      {[...shades].map(([q, runs]) => (
-        <path key={q} d={runsPath(runs, px, py, 1.02)} fill="#1b1b1d" fillOpacity={q} />
-      ))}
-      {v.refreshes > first.current && <rect key={v.refreshes} className="pic-flash" width={r3(f.w)} height={r3(f.d)} fill="#111111" />}
-    </g>
-  );
-}
+const hazeOf = (h: Haze | undefined) => (h ? `url(#${h === "glow" ? GLOW : BLOOM})` : undefined);
 
 const pictures = new WeakMap<Uint16Array, { key: string; url: string }>();
 /** A colour screen's picture at the glass's own pixels, made again only when its version or light changes. */
-function screenUrl(v: ScreenVisual, w: number, h: number): string {
-  const turned = w !== h && (w > h) !== (v.width > v.height);
+function screenUrl(v: ScreenVisual, w: number, h: number, turned: boolean): string {
   const key = `${v.version}:${v.light}:${w}x${h}`;
   const had = pictures.get(v.pixels);
   if (had?.key === key) return had.url;
@@ -192,69 +62,50 @@ function screenUrl(v: ScreenVisual, w: number, h: number): string {
   return url;
 }
 
-/** A colour screen (R198): its memory as the glass shows it, lit by its backlight; a round one only inside its circle. */
-function ColourGlass({ f, v }: { f: Screen; v: ScreenVisual }) {
-  const clip = useId();
-  const w = f.pixels?.w ?? v.width, h = f.pixels?.h ?? v.height;
-  const round = f.pixels?.round ?? v.round;
-  const url = v.light > 0 ? screenUrl(v, w, h) : null;
-  return (
-    <g data-live-screen="colour" data-live-version={v.version} data-live-light={Math.round(v.light * 100)}>
-      {round && (
-        <clipPath id={clip}>
-          <ellipse cx={r3(f.w / 2)} cy={r3(f.d / 2)} rx={r3(f.w / 2)} ry={r3(f.d / 2)} />
-        </clipPath>
-      )}
-      <g clipPath={round ? `url(#${clip})` : undefined}>
-        {/* The backlight's spill round the glass's edge. */}
-        {url && <rect x={-0.4} y={-0.4} width={r3(f.w + 0.8)} height={r3(f.d + 0.8)} fill="#cfe2ff" fillOpacity={0.18 * v.light} filter={`url(#${GLOW})`} />}
-        <rect width={r3(f.w)} height={r3(f.d)} fill="#020203" />
-        {url && <image href={url} width={r3(f.w)} height={r3(f.d)} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />}
-        <Sheen w={f.w} d={f.d} />
-      </g>
-    </g>
-  );
-}
-
-/** The HDMI display (R201): the test picture's bars and the code's lines over them, never a board's desktop. */
-function HdmiGlass({ f, v }: { f: Screen; v: Extract<SimVisual, { kind: "hdmi" }> }) {
-  // The lines are 40 characters of 8 font dots across: a 320-dot-wide picture at the panel's shape.
-  const W = 320, H = Math.round((W * f.d) / f.w);
-  const px = f.w / W, py = f.d / H;
-  const runs = v.lines.slice(0, 6).flatMap((line, i) => textRuns(line, 4, 6 + i * 11, 39));
-  const bar = f.w / HDMI_BARS.length;
-  return (
-    <g data-live-screen="hdmi">
-      <rect width={r3(f.w)} height={r3(f.d)} fill="#020203" />
-      {HDMI_BARS.map((c, i) => (
-        <rect key={c} x={r3(i * bar)} width={r3(bar + 0.01)} height={r3(f.d * 0.78)} fill={c} fillOpacity={runs.length ? 0.45 : 1} />
-      ))}
-      <Lit d={runsPath(runs, px, py, 1)} colour="#ffffff" haze={0.4} />
-      <Sheen w={f.w} d={f.d} />
-    </g>
-  );
-}
-
-/** One glass of the part: what its visual puts there, or nothing (the still drawing's dark glass) while it has none. */
-function glass(type: string, f: Screen, v: SimVisual, k: number, of: number): ReactNode {
-  switch (v.kind) {
-    case "oled":
-      return type === "lcd-1602-i2c" ? <LcdGlass f={f} lines={v.lines} /> : <OledGlass f={f} v={v} type={type} />;
-    case "matrix":
-      return <MatrixGlass f={f} v={v} />;
-    case "digits": {
-      const cells = digitsPerScreen(v.cells, of)[k] ?? [];
-      return <DigitsGlass f={f} cells={cells} segments={v.segments} level={v.level} />;
-    }
-    case "epaper":
-      return <PaperGlass f={f} v={v} />;
-    case "screen":
-      return <ColourGlass f={f} v={v} />;
-    case "hdmi":
-      return <HdmiGlass f={f} v={v} />;
-    default:
-      return null;
+/** One step of a glass's drawing (src/picture/glass.ts) as SVG. */
+function stepSvg(s: GlassStep, i: number, g: Glass): ReactNode {
+  switch (s.kind) {
+    case "rect":
+      return <rect key={i} x={s.x || undefined} y={s.y || undefined} width={r3(s.w)} height={r3(s.h)} fill={s.fill} fillOpacity={s.opacity} filter={hazeOf(s.haze)} />;
+    case "path":
+      return <path key={i} d={s.d} fill={s.fill} fillOpacity={s.opacity} filter={hazeOf(s.haze)} />;
+    case "stroke":
+      return <path key={i} d={s.d} stroke={s.stroke} strokeOpacity={s.opacity} strokeWidth={s.width} strokeLinecap="round" fill="none" filter={hazeOf(s.haze)} />;
+    case "dot":
+      return <circle key={i} cx={s.x} cy={s.y} r={s.r} fill={s.fill} fillOpacity={s.opacity} />;
+    case "picture":
+      return <image key={i} href={screenUrl(s.v, s.w, s.h, s.turned)} width={r3(g.w)} height={r3(g.d)} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />;
   }
+}
+
+/** A glass drawn: its steps, the glass's sheen over them, inside its circle when round. */
+function GlassSvg({ g, refreshes }: { g: Glass; refreshes?: number }) {
+  const clip = useId();
+  // The e-paper's flash only follows a refresh seen here, not the count the panel had when the view came up.
+  const first = useRef(refreshes);
+  const body = (
+    <>
+      {g.steps.map((s, i) => stepSvg(s, i, g))}
+      {g.kind !== "epaper" && <Sheen w={g.w} d={g.d} />}
+    </>
+  );
+  return (
+    <g {...g.data}>
+      {g.round ? (
+        <>
+          <clipPath id={clip}>
+            <ellipse cx={r3(g.w / 2)} cy={r3(g.d / 2)} rx={r3(g.w / 2)} ry={r3(g.d / 2)} />
+          </clipPath>
+          <g clipPath={`url(#${clip})`}>{body}</g>
+        </>
+      ) : (
+        body
+      )}
+      {refreshes !== undefined && first.current !== undefined && refreshes > first.current && (
+        <rect key={refreshes} className="pic-flash" width={r3(g.w)} height={r3(g.d)} fill="#111111" />
+      )}
+    </g>
+  );
 }
 
 /** An LED's light: a soft glow round it, its body bright, a hot spot at its middle. */
@@ -340,8 +191,8 @@ export const PartLive = memo(
     if (v) {
       const screens = screensOf(shape);
       screens.forEach(({ f, i }, k) => {
-        const g = glass(part.type, f, v, k, screens.length);
-        if (g) out.push(<g key={`g${i}`} transform={glassFrame(f)}>{g}</g>);
+        const g = glassOf(part.type, f, v, k, screens.length);
+        if (g) out.push(<g key={`g${i}`} transform={glassFrame(f)}><GlassSvg g={g} refreshes={v.kind === "epaper" ? v.refreshes : undefined} /></g>);
       });
     }
     // Lights.

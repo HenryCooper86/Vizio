@@ -5,7 +5,7 @@
 // (parts/shapeData/pcbArt.ts), else the pads and outlines its features imply.
 // Pins and chip legs are instanced, so a 40-pin header is a few draw calls.
 // Meshes carry what the bench animates in `userData`: an LED's pin and
-// colour, a screen, a shaft.
+// colour, a screen, a shaft, and each feature's object its index.
 
 import {
   BoxGeometry,
@@ -38,6 +38,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PASSIVES_BY_SOURCE } from "../parts/shapeData/passives";
 import type { Feature, Finish, PartShape, PcbArt, PcbPassive } from "../parts/shapes";
+import { idleGlass, isMatrixFace, paintGlass } from "../picture/glass";
 
 export type ShapeLook = "real" | "cad";
 type Pcb = Extract<Feature, { kind: "pcb" }>;
@@ -292,21 +293,6 @@ function impliedArt(shape: PartShape, pcb: Pcb): Pick<PcbArt, "traces" | "pads" 
   return { traces: [], pads, rings, silk, texts: shape.legends?.texts ?? [] };
 }
 
-/** An 8x8 LED matrix's face on a canvas: `dots` top row first, left to right; a lit LED red, a dark one a faint dot. */
-export function drawMatrixFace(canvas: HTMLCanvasElement, dots: boolean[]) {
-  const g = canvas.getContext("2d");
-  if (!g) return;
-  const { width: W, height: H } = canvas;
-  g.fillStyle = "#000";
-  g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 64; i++) {
-    g.fillStyle = dots[i] ? "#ff3b30" : "#262b35";
-    g.beginPath();
-    g.ellipse(((i & 7) + 0.5) * (W / 8), ((i >> 3) + 0.5) * (H / 8), (W / 8) * 0.36, (H / 8) * 0.36, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-}
-
 /** The board's top as a picture: solder mask, traces under it, tinned pads, drilled holes, white silkscreen; or, in the CAD look, a drafting of the same. */
 function pcbTexture(pcb: Pcb, art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts">, mats: ShapeMaterials): CanvasTexture {
   const s = Math.max(6, Math.min(28, 2048 / Math.max(pcb.w, pcb.d)));
@@ -448,7 +434,15 @@ function capTexture(kind: "grille" | "vent" | "glass"): CanvasTexture {
 
 // ---- features
 
-type Ctx = { publishedSilk: boolean; mats: ShapeMaterials; real: boolean; pcb: Pcb | null; art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts"> | null };
+type Ctx = {
+  publishedSilk: boolean;
+  mats: ShapeMaterials;
+  real: boolean;
+  pcb: Pcb | null;
+  art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts"> | null;
+  /** The part's screens: a box that holds one (a display's glass or frame) has nothing printed over it. */
+  screens: Extract<Feature, { kind: "screen" }>[];
+};
 
 type Block = Extract<Feature, { kind: "box" }>;
 
@@ -581,7 +575,8 @@ function feature(f: Feature, c: Ctx): Object3D | null {
       if (real && f.socket && c.pcb) g.add(socketFront(f, c.pcb, mats));
       if (real && f.terminals) g.add(terminalHeads(f, f.terminals, mats));
       if (f.servoHorn) g.userData.servoHorn = true;
-      if (f.label && real && !f.socket && !f.terminals) g.add(label(f.label, f.x, f.y, f.z + f.h, f.w, f.d, f.finish === "white" || f.finish === "yellow" || f.finish === "beige" || f.finish === "metal" ? "#30343a" : "#e6e6e6"));
+      const holdsScreen = c.screens.some((s) => s.x >= f.x - 0.01 && s.y >= f.y - 0.01 && s.x + s.w <= f.x + f.w + 0.01 && s.y + s.d <= f.y + f.d + 0.01);
+      if (f.label && real && !f.socket && !f.terminals && !holdsScreen) g.add(label(f.label, f.x, f.y, f.z + f.h, f.w, f.d, f.finish === "white" || f.finish === "yellow" || f.finish === "beige" || f.finish === "metal" ? "#30343a" : "#e6e6e6"));
       return g;
     }
     case "cylinder": {
@@ -696,20 +691,31 @@ function feature(f: Feature, c: Ctx): Object3D | null {
       const mesh = place(new Mesh(face, mat), f.x + f.w / 2, f.y + f.d / 2, f.z + 0.02);
       // A square face without pixels is an LED matrix's: its 64 LEDs show dark until the bench lights them (R177).
       // A face with `pixels` is a colour screen's glass, dark until the bench draws its picture (R198).
-      const square = Math.abs(f.w - f.d) < 0.01 && !f.pixels;
+      // Drawn by the Picture view's own steps (src/picture/glass.ts), as the bench draws it lit (R215).
+      const square = isMatrixFace(f);
       if (real && square && typeof document !== "undefined") {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 256;
-        drawMatrixFace(canvas, []);
+        const g = canvas.getContext("2d");
+        if (g) paintGlass(g, idleGlass(f));
         mat.color.set("#ffffff");
-        mat.map = new CanvasTexture(canvas);
+        const tex = new CanvasTexture(canvas);
+        tex.colorSpace = SRGBColorSpace;
+        mat.map = tex;
       }
       mesh.userData.screen = { square, pixels: f.pixels ?? null };
       return mesh;
     }
     case "led": {
       const colour = LED_RGB[f.colour];
-      const lens = real ? new MeshStandardMaterial({ color: colour, roughness: 0.25, emissive: new Color(colour), emissiveIntensity: 0, transparent: true, opacity: 0.92 }) : mats.finish("white");
+      // Its own lens in either look, so the bench can light it (R215); the CAD look's is the drafting fill.
+      const lens = real
+        ? new MeshStandardMaterial({ color: colour, roughness: 0.25, emissive: new Color(colour), emissiveIntensity: 0, transparent: true, opacity: 0.92 })
+        : mats.finish("white").clone();
+      if (!real) {
+        lens.emissive.set(colour);
+        lens.emissiveIntensity = 0;
+      }
       const s = f.size;
       const g = new Group();
       let lit: Mesh;
@@ -761,11 +767,15 @@ export function buildShape(shape: PartShape, mats: ShapeMaterials, art: PcbArt |
   const g = new Group();
   const real = mats.look === "real";
   const pcb = shape.features.find((f): f is Pcb => f.kind === "pcb") ?? null;
-  const ctx: Ctx = { publishedSilk: Boolean(art?.texts.length), mats, real, pcb, art: pcb ? (art ?? impliedArt(shape, pcb)) : null };
-  for (const f of shape.features) {
+  const screens = shape.features.filter((f): f is Extract<Feature, { kind: "screen" }> => f.kind === "screen");
+  const ctx: Ctx = { publishedSilk: Boolean(art?.texts.length), mats, real, pcb, art: pcb ? (art ?? impliedArt(shape, pcb)) : null, screens };
+  shape.features.forEach((f, i) => {
     const o = feature(f, ctx);
-    if (o) g.add(o);
-  }
+    if (!o) return;
+    // Which feature it is, for what the bench moves and lights (R215).
+    o.userData.feature = i;
+    g.add(o);
+  });
   const passives = shape.surfaceMount?.parts ?? (art && PASSIVES_BY_SOURCE[art.source]);
   if (pcb && passives) g.add(surfaceMountParts(passives, pcb, mats));
   if (!real) addEdges(g, mats.edges);

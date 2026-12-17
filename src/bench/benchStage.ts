@@ -5,6 +5,7 @@
 // BenchView owns the lifecycle.
 
 import {
+  AdditiveBlending,
   AmbientLight,
   Box3,
   BoxGeometry,
@@ -32,6 +33,7 @@ import {
   PMREMGenerator,
   Texture,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   OrthographicCamera,
   Path,
@@ -46,6 +48,7 @@ import {
   Scene,
   Shape,
   SphereGeometry,
+  SRGBColorSpace,
   TubeGeometry,
   Vector2,
   Vector3,
@@ -56,14 +59,18 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BoardBody, LedColour } from "../parts/bodies";
 import type { SimVisual } from "../sim/types";
-import { screenRgba } from "../sim/screenPicture";
-import { boardLedLevel, matrixDots } from "./lit";
+import { bodyLedAt, boardLedLevel } from "./lit";
 import type { CaseMeshes } from "./caseMesh";
 import type { BenchItem } from "./layout";
-import type { PartShape } from "../parts/shapes";
+import type { Feature, PartShape } from "../parts/shapes";
 import { PCB_ART } from "../parts/shapeData/pcbArt";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { addEdges, buildShape, drawMatrixFace, ShapeMaterials, type ShapeLook } from "./shapeMesh";
+import type { Held, PartControl } from "../picture/controls";
+import { glassCanvasSize, glassOf, idleGlass, paintGlass, type Face, type GlassContext, type Scratch } from "../picture/glass";
+import { liveKey, litLeds, screensOf } from "../picture/liveLook";
+import type { ControlEvent } from "../ui/surface";
+import { benchControls, controlAt, controlPose, controlRig, reachOf, screenHand, shapeToDesk, type HandFrame, type Rig } from "./hands";
+import { addEdges, buildShape, ShapeMaterials, type ShapeLook } from "./shapeMesh";
 import type { TriMesh } from "./stl";
 import { PLATE } from "./plates";
 import { blocks, CABLE_PLUG, CABLE_R, endOnDesk, PLUG, WIRE_R, wirePath, type BenchWire, type Block, type End, type WireEnd, type WireLook } from "./wires";
@@ -73,7 +80,8 @@ export type BenchViewName = "3d" | "front" | "top" | "side";
 /** A part moved by hand (R173): its offset from where the layout put it, mm, and its quarter turns (0–3). */
 export type BenchPlace = { x: number; y: number; turn: number };
 /** The desk's top, in three.js's frame (y up). */
-const DESK_PLANE = new Plane(new Vector3(0, 1, 0), 0);
+const UP = new Vector3(0, 1, 0);
+const DESK_PLANE = new Plane(UP.clone(), 0);
 /** The dimension lines' colour (the app's accent; a look). */
 const DIM = "#5b3df5";
 
@@ -94,18 +102,100 @@ const METAL = "#b8bec6";
 const DARK = "#2a2d33";
 const LIFT = 26; // how far a lifted lid floats, mm
 
+type Screen = Extract<Feature, { kind: "screen" }>;
+type LedFeature = Extract<Feature, { kind: "led" }>;
+
+/** A shaped part's LED (R215): its feature, the body's id for it (a case's light pipe), its lens and its glow. */
+type LedDraw = { index: number; id: string; mat: MeshStandardMaterial; base: Color; rgb: boolean; glow: Sprite | null };
+/**
+ * A glass (R215): the Picture view's drawing of it painted on its canvas,
+ * which its realistic glass shows as light (paper for the e-paper), or the
+ * CAD look's flat face shows as it is; a halo round it while it gives light.
+ */
+type GlassDraw = {
+  partId: string;
+  type: string;
+  f: Face;
+  k: number;
+  of: number;
+  mesh: Mesh;
+  ctx: GlassContext | null;
+  tex: CanvasTexture;
+  scratch: Scratch;
+  real: MeshStandardMaterial | null;
+  flat: MeshBasicMaterial | null;
+  still: Material | null;
+  halo: Mesh<PlaneGeometry, MeshBasicMaterial> | null;
+  last: string;
+};
+/** A control's moving pieces (R215), turned and pressed about their pivot. */
+type RigDraw = { pivot: Group; rig: Rig; z0: number };
+
 type Live = {
   leds: { mat: MeshStandardMaterial; pin: string; partId: string; id: string }[];
+  shaped: Map<string, { type: string; shape: PartShape; leds: LedDraw[] }>;
   partLeds: Map<string, MeshStandardMaterial>;
   horns: Map<string, Object3D>;
   wheels: Map<string, { obj: Object3D; speed: number; angle: number | null; axis: "x" | "y" | "z" }>;
   caps: Map<string, { obj: Object3D; z0: number }>;
   pixels: Map<string, MeshStandardMaterial[]>;
-  screens: Map<string, { tex: CanvasTexture; canvas: HTMLCanvasElement; last: string; glass?: boolean }>;
+  glasses: GlassDraw[];
+  rigs: Map<string, RigDraw>;
+  /** What the live parts made that the parts' own clearing doesn't free: the glasses' textures and spare materials. */
+  owned: { dispose(): void }[];
 };
 
 function freshLive(): Live {
-  return { leds: [], partLeds: new Map(), horns: new Map(), wheels: new Map(), caps: new Map(), pixels: new Map(), screens: new Map() };
+  return { leds: [], shaped: new Map(), partLeds: new Map(), horns: new Map(), wheels: new Map(), caps: new Map(), pixels: new Map(), glasses: [], rigs: new Map(), owned: [] };
+}
+
+/** How much a lit glass's halo shows at full light (a look). */
+const HALO = 0.32;
+
+/** A soft round light, white, for an LED's glow (its sprite tints it). */
+function glowTexture(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.18, "rgba(255,255,255,0.55)");
+    r.addColorStop(0.5, "rgba(255,255,255,0.12)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return new CanvasTexture(canvas);
+}
+
+/**
+ * A glass's halo: light spilling round its edge onto the bezel, nothing over
+ * the glass itself (so what it shows stays crisp), `m` mm wide.
+ */
+function haloTexture(w: number, d: number, m: number, round: boolean): CanvasTexture {
+  const px = 128 / Math.max(w + 2 * m, d + 2 * m);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(8, Math.round((w + 2 * m) * px));
+  canvas.height = Math.max(8, Math.round((d + 2 * m) * px));
+  const g = canvas.getContext("2d");
+  if (g) {
+    const x = m * px, y = m * px, gw = w * px, gd = d * px;
+    g.shadowColor = "#ffffff";
+    g.shadowBlur = m * px * 0.9;
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    if (round) g.ellipse(x + gw / 2, y + gd / 2, gw / 2, gd / 2, 0, 0, Math.PI * 2);
+    else g.rect(x, y, gw, gd);
+    g.fill();
+    g.shadowBlur = 0;
+    g.globalCompositeOperation = "destination-out";
+    g.beginPath();
+    if (round) g.ellipse(x + gw / 2, y + gd / 2, gw / 2, gd / 2, 0, 0, Math.PI * 2);
+    else g.rect(x, y, gw, gd);
+    g.fill();
+  }
+  return new CanvasTexture(canvas);
 }
 
 function labelTexture(text: string, ink: string, halo: string, boxed = false, w = 256, h = 64): CanvasTexture {
@@ -226,16 +316,48 @@ export class BenchStage {
   /** How far a board is raised off its laid-out height (into its case), by part. */
   private raise = new Map<string, number>();
   private patterns: { pulse: CanvasTexture; dots: CanvasTexture } | null = null;
+  /** A hand on a control (R215): which, by which pointer, where it and its part's axes show on the screen, and whether it has moved. */
+  private hand: { id: string; control: PartControl; pointer: number; frame: HandFrame; moved: boolean } | null = null;
+  /** Lets go of a held control when the window loses the pointer's events (another window, a dialog). */
+  private readonly onBlur = () => this.letGo();
+  private hovered: string | null = null;
+  /** The maker asks for less motion: nothing turns on its own (a motor's shaft), though every state still shows. */
+  private reduced = false;
+  private glowTex: CanvasTexture | null = null;
   /** Told when a part was moved or turned by hand: its new place. */
   onPlace: ((partId: string, place: BenchPlace) => void) | null = null;
   /** Told when a part is picked (a click on it) or let go (a click on nothing). */
   onSelect: ((partId: string | null) => void) | null = null;
+  /**
+   * A hand on a part's control (R215): a press, a drag, a release, or the
+   * wheel's turn, as the Picture view's controls send them; true when it was
+   * taken (a wheel turn not taken zooms). Unset: the controls are part of the
+   * part, which drags as any other.
+   */
+  onControl: ((e: ControlEvent) => boolean | void) | null = null;
+  /** Told which control the pointer is over, for its title; null when none. */
+  onHover: ((over: { part: string; control: PartControl } | null) => void) | null = null;
 
   constructor(private holder: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     holder.appendChild(this.renderer.domElement);
     this.renderer.domElement.setAttribute("aria-hidden", "true");
+    // Over a knob the wheel turns it while the console runs (R215): heard before the orbit controls' zoom, which it then stops.
+    this.renderer.domElement.addEventListener(
+      "wheel",
+      (e) => {
+        if (!this.onControl || e.deltaY === 0 || e.ctrlKey || this.hand || this.grab) return;
+        const at = this.pointAt(e.clientX, e.clientY);
+        if (!at?.control) return;
+        const c = at.control;
+        if (this.onControl({ part: at.id, control: c.id, kind: c.kind, phase: "turn", steps: e.deltaY < 0 ? 1 : -1 })) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      },
+      { capture: true, passive: false },
+    );
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false;
     this.controls.minDistance = 30;
@@ -249,13 +371,39 @@ export class BenchStage {
     el.addEventListener(
       "pointerdown",
       (e) => {
+        // While a hand holds a control, another finger does nothing: no grab of a part, no turn of the view.
+        if (this.hand) {
+          e.stopImmediatePropagation();
+          return;
+        }
         this.down = { x: e.clientX, y: e.clientY };
-        const id = this.partAt(e.clientX, e.clientY);
+        const at = this.pointAt(e.clientX, e.clientY);
+        // A control answers the pointer before anything else (R215): never a drag of its part, or the view's turn.
+        // It picks its part too, so Turn, Zoom to part, the keys and the dimensions reach it; Shift+drag moves the part instead.
+        if (at?.control && this.onControl && e.button === 0 && !e.shiftKey) {
+          const item = this.items.find((i) => i.part.id === at.id);
+          if (!item) return;
+          const c = at.control;
+          const frame = this.handFrame(item, c, at.desk.z);
+          const pt = screenHand(frame, [e.clientX, e.clientY], reachOf(c.hit));
+          this.controls.enabled = false;
+          this.hand = { id: at.id, control: c, pointer: e.pointerId, frame, moved: false };
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            /* a pointer that is already gone */
+          }
+          if (e.pointerType === "touch") e.preventDefault();
+          if (this.selected !== at.id) this.select(at.id);
+          this.onControl({ part: at.id, control: c.id, kind: c.kind, phase: "down", x: pt.x, y: pt.y });
+          return;
+        }
+        const id = at?.id ?? null;
         const outer = id ? this.outers.get(id) : null;
-        const at = outer ? this.onDesk(e.clientX, e.clientY) : null;
-        if (!id || !outer || !at) return;
+        const on = outer ? this.onDesk(e.clientX, e.clientY) : null;
+        if (!id || !outer || !on) return;
         this.controls.enabled = false;
-        this.grab = { id, pointer: e.pointerId, dx: outer.position.x - at.x, dy: outer.position.y - at.y, moved: false };
+        this.grab = { id, pointer: e.pointerId, dx: outer.position.x - on.x, dy: outer.position.y - on.y, moved: false };
         try {
           el.setPointerCapture(e.pointerId);
         } catch {
@@ -265,14 +413,27 @@ export class BenchStage {
       { capture: true },
     );
     el.addEventListener("pointermove", (e) => {
+      const h = this.hand;
+      if (h) {
+        if (h.pointer !== e.pointerId) return;
+        if (!h.moved && this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < 4) return;
+        h.moved = true;
+        // Read on the screen, through where the part's axes show, so a drag works from above, from the front or the side.
+        const pt = screenHand(h.frame, [e.clientX, e.clientY], reachOf(h.control.hit));
+        this.onControl?.({ part: h.id, control: h.control.id, kind: h.control.kind, phase: "move", x: pt.x, y: pt.y });
+        return;
+      }
       const g = this.grab;
       if (!g) {
-        // Not holding anything: the cursor says whether a part is under it (once a frame at most).
+        // Not holding anything: the cursor says whether a control or a part is under it (once a frame at most).
         if (e.pointerType !== "touch" && !this.hoverFrame) {
           const { clientX, clientY } = e;
           this.hoverFrame = requestAnimationFrame(() => {
             this.hoverFrame = 0;
-            el.style.cursor = this.partAt(clientX, clientY) ? "grab" : "";
+            const at = this.pointAt(clientX, clientY);
+            const control = at?.control && this.onControl ? at.control : null;
+            el.style.cursor = control ? "pointer" : at ? "grab" : "";
+            this.hover(control && at ? { part: at.id, control } : null);
           });
         }
         return;
@@ -296,6 +457,20 @@ export class BenchStage {
       }
     });
     const release = (e: PointerEvent) => {
+      const h = this.hand;
+      if (h) {
+        if (h.pointer !== e.pointerId) return;
+        if (e.type === "pointerup") {
+          this.hand = null;
+          this.down = null;
+          this.controls.enabled = true;
+          const c = h.control;
+          this.onControl?.({ part: h.id, control: c.id, kind: c.kind, phase: "up", moved: h.moved });
+        } else this.letGo();
+        return;
+      }
+      // A capture lost with nothing held is no release.
+      if (e.type === "lostpointercapture") return;
       const d = this.down;
       const g = this.grab;
       this.down = null;
@@ -311,9 +486,15 @@ export class BenchStage {
     };
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", release);
+    window.addEventListener("blur", this.onBlur);
+    el.addEventListener("pointerleave", () => {
+      if (!this.hand) this.hover(null);
+    });
     el.addEventListener("dblclick", (e) => {
-      const id = this.partAt(e.clientX, e.clientY);
-      if (id) this.focus(id);
+      const at = this.pointAt(e.clientX, e.clientY);
+      // Two presses of a button are two presses, not a zoom.
+      if (at && !(at.control && this.onControl)) this.focus(at.id);
     });
     this.scene.add(this.root);
     // The realistic look (R170): a soft room to reflect in metal and gloss, a sun that casts shadows on
@@ -367,6 +548,43 @@ export class BenchStage {
     this.ortho.updateProjectionMatrix();
   }
 
+  /**
+   * A held control let go without a release (R215): the pointer cancelled or
+   * its capture lost, the window left, the bench rebuilt or closed. Its
+   * control hears `cancel`, and the view turns again.
+   */
+  private letGo() {
+    const h = this.hand;
+    if (!h) return;
+    this.hand = null;
+    this.down = null;
+    this.controls.enabled = true;
+    try {
+      if (this.renderer.domElement.hasPointerCapture(h.pointer)) this.renderer.domElement.releasePointerCapture(h.pointer);
+    } catch {
+      /* a pointer that is already gone */
+    }
+    this.onControl?.({ part: h.id, control: h.control.id, kind: h.control.kind, phase: "cancel" });
+  }
+
+  /** Where a control's middle and its part's own axes show on the canvas now, at the height it was pressed (R215). */
+  private handFrame(item: BenchItem, c: PartControl, z: number): HandFrame {
+    const place = this.placeNow(item);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const cam = this.active;
+    this.root.updateMatrixWorld();
+    cam.updateMatrixWorld();
+    const on = (sx: number, sy: number): [number, number] => {
+      const [x, y] = shapeToDesk(item, place, [sx, sy]);
+      const p = this.root.localToWorld(new Vector3(x, y, z)).project(cam);
+      return [rect.left + ((p.x + 1) / 2) * rect.width, rect.top + ((1 - p.y) / 2) * rect.height];
+    };
+    const c0 = on(c.centre.x, c.centre.y);
+    const cx = on(c.centre.x + 1, c.centre.y);
+    const cy = on(c.centre.x, c.centre.y + 1);
+    return { c: c0, ex: [cx[0] - c0[0], cx[1] - c0[1]], ey: [cy[0] - c0[0], cy[1] - c0[1]] };
+  }
+
   private get active() {
     return this.view === "3d" ? this.camera : this.ortho;
   }
@@ -392,12 +610,15 @@ export class BenchStage {
 
   /** The parts, built anew (the design changed). */
   build(items: BenchItem[], style: (item: BenchItem) => ItemStyle, plateHeading = "") {
+    // A control held through a rebuild is let go: its part may be gone, and its pieces are made anew.
+    this.letGo();
     this.dims.removeFromParent();
     this.clear(this.dims);
     this.casePlace = null;
     this.outers.clear();
     this.inners.clear();
     this.clear(this.parts);
+    this.freeLive();
     this.live = freshLive();
     this.boardGroups.clear();
     this.items = items;
@@ -427,18 +648,18 @@ export class BenchStage {
       this.parts.add(outer);
     }
     if (this.look === "cad") {
-      // A drafting view lights nothing: what moves still moves.
+      // A drafting view lights its stand-ins' LEDs no more; the parts' own LEDs and screens show flat (R215).
       this.live.leds = [];
       this.live.partLeds.clear();
       this.live.pixels.clear();
-      this.live.screens.clear();
     }
     if (this.selected && !items.some((i) => i.part.id === this.selected)) this.selected = null;
     this.drawDims();
     // Light for the look: shadows and the room's reflections when realistic, flat and even for CAD.
     const real = this.look === "real";
     this.parts.traverse((o) => {
-      if (o instanceof Mesh) {
+      // A screen's halo is light, not a thing: it casts no shadow (a shadow map would draw it whole) and takes none.
+      if (o instanceof Mesh && !o.userData.noHit) {
         o.castShadow = real;
         o.receiveShadow = real;
       }
@@ -557,45 +778,69 @@ export class BenchStage {
     group.position.set(item.origin[0], item.origin[1], item.lift);
     g.add(group);
     if (item.body) this.boardGroups.set(id, { group, below: item.lift });
+    const real = this.look === "real";
     const cylinders: Mesh[] = [];
     const hornPieces: Object3D[] = [];
-    const pixels: MeshStandardMaterial[] = [];
+    const leds: LedDraw[] = [];
+    const glasses: Mesh[] = [];
+    // Each feature's own object, by its index (shapeMesh.ts marks them).
+    const byFeature = new Map<number, Object3D>();
+    for (const o of group.children) if (typeof o.userData.feature === "number") byFeature.set(o.userData.feature, o);
+    const featureOf = (o: Object3D | null): number => {
+      while (o && typeof o.userData.feature !== "number") o = o.parent;
+      return typeof o?.userData.feature === "number" ? o.userData.feature : -1;
+    };
     group.traverse((o) => {
       if (o.userData.servoHorn) hornPieces.push(o);
       if (!(o instanceof Mesh)) return;
       const led = o.userData.led as { pin: string; x: number; y: number } | undefined;
-      if (led && item.look === "led") this.live.partLeds.set(id, o.material as MeshStandardMaterial);
-      else if (led && item.look === "strip") pixels.push(o.material as MeshStandardMaterial);
-      else if (led) {
-        // A board's LED is the body's at the same place, so the case's light pipe knows it.
-        const known = item.body?.leds.find((l) => Math.hypot(l.x - led.x, l.y - led.y) < 1.5);
-        this.live.leds.push({ mat: o.material as MeshStandardMaterial, pin: known?.pin ?? led.pin, partId: id, id: known?.id ?? `${led.x},${led.y}` });
+      if (led) {
+        // Lit by the Picture view's rules (R214): a board's LED by the pin its shape names; a strip's in order.
+        const index = featureOf(o);
+        const known = bodyLedAt(item, led.x, led.y);
+        const mat = o.material as MeshStandardMaterial;
+        if (index >= 0) leds.push({ index, id: known ?? `${led.x},${led.y}`, mat, base: mat.color.clone(), rgb: (shape.features[index] as LedFeature).colour === "rgb", glow: null });
       }
-      if (o.userData.screen && this.look === "real") {
-        const canvas = document.createElement("canvas");
-        const glass = o.userData.screen.pixels as { w: number; h: number } | null;
-        canvas.width = glass ? glass.w : 256;
-        // A square face (the LED matrix's) gets a square picture, so its LEDs are round; a colour screen's is its own pixels.
-        canvas.height = glass ? glass.h : o.userData.screen.square ? 256 : 128;
-        const tex = new CanvasTexture(canvas);
-        const m = o.material as MeshStandardMaterial;
-        m.map?.dispose(); // the shape's own still face, which this live one replaces
-        m.map = tex;
-        m.emissiveMap = tex;
-        m.emissive.set("#ffffff");
-        m.emissiveIntensity = 0.9;
-        if (glass) {
-          tex.magFilter = NearestFilter;
-          this.live.screens.set(id, { tex, canvas, last: "\u0000", glass: true });
-          this.drawGlass(id, undefined);
-        } else {
-          this.live.screens.set(id, { tex, canvas, last: "\u0000" });
-          this.drawScreen(id, []);
-        }
-      }
+      if (o.userData.screen) glasses.push(o);
       if (o.userData.cylinder) cylinders.push(o);
     });
-    if (pixels.length) this.live.pixels.set(id, pixels);
+    // Each LED's glow in the realistic look: a soft light over it, seen from every side.
+    if (real) {
+      for (const led of leds) {
+        const f = shape.features[led.index] as LedFeature;
+        const glow = new Sprite(new SpriteMaterial({ map: (this.glowTex ??= glowTexture()), color: led.mat.emissive.clone(), transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false }));
+        glow.position.set(f.x, f.y, f.z + f.size * (f.round ? 1.2 : 0.5));
+        glow.scale.setScalar(Math.max(2.4, f.size * 3.4));
+        glow.visible = false;
+        glow.renderOrder = 3;
+        glow.userData.noHit = true;
+        group.add(glow);
+        led.glow = glow;
+      }
+    }
+    if (leds.length) this.live.shaped.set(id, { type: item.part.type, shape, leds });
+    // The screens, left to right (a backpack's two glasses hold its digits in that order).
+    const order = screensOf(shape);
+    for (const mesh of glasses) {
+      const index = featureOf(mesh);
+      const k = order.findIndex((x) => x.i === index);
+      const f = shape.features[index] as Screen | undefined;
+      if (f && k >= 0) this.addGlass(group, mesh, item.part.id, item.part.type, f, k, order.length, f.z + 0.02);
+    }
+    // The controls (R215): what moves with each, about its pivot.
+    for (const c of benchControls(item)) {
+      const rig = controlRig(shape, c);
+      if (!rig) continue;
+      const pivot = new Group();
+      pivot.position.set(...rig.pivot);
+      group.add(pivot);
+      for (const i of rig.pieces) {
+        const o = byFeature.get(i);
+        if (o) pivot.attach(o);
+      }
+      if (rig.kind === "knob" && rig.top) this.knobMark(pivot, rig.top.z - rig.pivot[2], rig.top.r);
+      this.live.rigs.set(`${id}:${c.id}`, { pivot, rig, z0: rig.pivot[2] });
+    }
     const top = (m: Mesh) => m.position.z + (m.userData.cylinder.axis === "z" ? (m.geometry as CylinderGeometry).parameters.height / 2 : 0);
     const upright = cylinders.filter((c) => c.userData.cylinder.axis === "z");
     if (item.look === "servo" && upright.length) {
@@ -632,10 +877,116 @@ export class BenchStage {
         group.add(turn);
         this.live.wheels.set(id, { obj: turn, speed: 0, angle: null, axis });
       }
-    } else if (item.look === "button" && upright.length) {
+    } else if (item.look === "button" && upright.length && !benchControls(item).length) {
       const plunger = upright.reduce((a, b) => (top(b) > top(a) ? b : a));
       this.live.caps.set(id, { obj: plunger, z0: plunger.position.z });
     }
+  }
+
+  /**
+   * A glass that shows what the console puts there (R215): a canvas the
+   * Picture view's drawing is painted on. Realistic: the glass gives the
+   * picture as light (the e-paper as ink on paper) and reflects the room, with
+   * a soft halo round its edge while it is lit. CAD: the picture flat, as it
+   * is, and the drafting fill while it shows nothing.
+   */
+  private addGlass(parent: Object3D, mesh: Mesh, partId: string, type: string, f: Face, k: number, of: number, z: number) {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = glassCanvasSize(f);
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 4;
+    if (f.pixels) tex.magFilter = NearestFilter;
+    this.live.owned.push(tex);
+    let pad: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+    const scratch: Scratch = (w, h) => {
+      if (!pad || pad.canvas.width !== w || pad.canvas.height !== h) {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        pad = ctx ? { canvas: c, ctx } : null;
+      }
+      return pad ? { ctx: pad.ctx, image: pad.canvas } : null;
+    };
+    mesh.userData.liveGlass = true;
+    const draw: GlassDraw = { partId, type, f, k, of, mesh, ctx: canvas.getContext("2d"), tex, scratch, real: null, flat: null, still: null, halo: null, last: "\u0000" };
+    if (this.look === "real") {
+      const m = mesh.material as MeshStandardMaterial;
+      m.map?.dispose(); // the shape's own still face, which this live one replaces
+      m.map = tex;
+      m.emissiveMap = tex;
+      m.emissive.set("#ffffff");
+      m.emissiveIntensity = 0;
+      m.metalness = 0;
+      m.needsUpdate = true;
+      draw.real = m;
+      const round = !!f.pixels?.round;
+      const margin = Math.max(1.2, Math.min(4, Math.min(f.w, f.d) * 0.22));
+      const halo = new Mesh(
+        new PlaneGeometry(f.w + 2 * margin, f.d + 2 * margin),
+        new MeshBasicMaterial({ map: haloTexture(f.w, f.d, margin, round), transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, opacity: 0 }),
+      );
+      // Just over the glass: it covers nothing of the glass itself, only the edge round it.
+      halo.position.set(mesh.position.x, mesh.position.y, z + 0.25);
+      halo.visible = false;
+      halo.renderOrder = 3;
+      halo.userData.noHit = true;
+      parent.add(halo);
+      draw.halo = halo;
+    } else {
+      draw.still = mesh.material as Material;
+      draw.flat = new MeshBasicMaterial({ map: tex, toneMapped: false });
+      // Both are freed with the live state, whichever the glass wears when the bench is rebuilt.
+      this.live.owned.push(draw.flat, draw.still);
+    }
+    this.live.glasses.push(draw);
+    this.paintGlass(draw, undefined);
+  }
+
+  /** What a glass shows now: painted again only when what the visual shows changed. */
+  private paintGlass(g: GlassDraw, v: SimVisual | undefined) {
+    const key = v ? `${liveKey(v)}#${g.k}` : "";
+    if (key === g.last) return;
+    g.last = key;
+    const glass = v ? glassOf(g.type, g.f, v, g.k, g.of) : null;
+    const shown = glass ?? idleGlass(g.f);
+    if (g.ctx) paintGlass(g.ctx, shown, g.scratch);
+    g.tex.needsUpdate = true;
+    const paper = glass?.kind === "epaper";
+    if (g.real) {
+      // Light from the glass while it shows something (black where it is dark); the e-paper and dark glass only reflect.
+      g.real.color.set(glass && !paper ? "#000000" : "#ffffff");
+      g.real.emissiveIntensity = glass && !paper ? 1 : 0;
+      g.real.roughness = paper ? 0.85 : 0.1;
+    }
+    if (g.flat && g.still) g.mesh.material = glass ? g.flat : g.still;
+    if (g.halo) {
+      const light = glass?.light;
+      g.halo.visible = !!light && light.level > 0.01;
+      if (light) {
+        g.halo.material.color.set(light.colour);
+        g.halo.material.opacity = HALO * light.level;
+      }
+    }
+  }
+
+  /** A pot's shaft's slot and its white dot, which turn with it (the Picture view's knob, R214). */
+  private knobMark(pivot: Group, top: number, r: number) {
+    const cad = this.look === "cad";
+    const slot = this.box(pivot, r * 0.24, r * 1.84, 0.3, -r * 0.12, -r * 0.92, top - 0.28, cad ? this.mats.finish("black") : this.mat("#3a3d42", { roughness: 0.7 }));
+    slot.castShadow = false;
+    const dot = new Mesh(new CylinderGeometry(r * 0.16, r * 0.16, 0.1, 16), cad ? this.mats.finish("black") : this.mat("#ffffff", { roughness: 0.4 }));
+    dot.rotation.x = Math.PI / 2;
+    dot.position.set(0, r * 0.62, top + 0.03);
+    pivot.add(dot);
+    if (cad) addEdges(pivot, this.mats.edges);
+  }
+
+  /** Free what the live parts made (the glasses' canvases' textures, the CAD look's flat faces). */
+  private freeLive() {
+    for (const o of this.live.owned) o.dispose();
+    this.live.owned = [];
   }
 
   /** A stand-in in the CAD look: light solids and their edges, no labels. */
@@ -643,6 +994,8 @@ export class BenchStage {
     const fill = this.mats.finish("white");
     g.traverse((o) => {
       if (!(o instanceof Mesh)) return;
+      // A live glass (R215) keeps its own look: it shows what the screen shows.
+      if (o.userData.liveGlass) return;
       if (o.geometry instanceof PlaneGeometry) o.visible = false;
       else o.material = fill;
     });
@@ -758,75 +1111,18 @@ export class BenchStage {
       }
       case "screen": {
         this.box(g, w, d, h, x, y, 0, this.mat("#123d6b"));
-        const canvas = document.createElement("canvas");
-        canvas.width = 256;
-        // The glass keeps its own proportions (a 128x32 is 4:1, not 2:1), R197; a 2:1 glass is the 256 x 128 it always was.
-        canvas.height = Math.max(32, Math.round((256 * d) / w));
-        const tex = new CanvasTexture(canvas);
-        const glass = new Mesh(new PlaneGeometry(w * 0.85, Math.min(d * 0.9, (w * 0.85 * canvas.height) / 256)), new MeshStandardMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.8 }));
+        // A glass of the stand-in's own proportions, drawn as a shaped part's is (R215).
+        const gw = w * 0.85, gd = d * 0.7;
+        const glass = new Mesh(new PlaneGeometry(gw, gd), new MeshStandardMaterial({ color: "#05070c", roughness: 0.1 }));
         glass.position.set(x + w / 2, y + d * 0.55, h + 0.05);
         g.add(glass);
-        this.live.screens.set(id, { tex, canvas, last: "\u0000" });
-        this.drawScreen(id, []);
+        this.addGlass(g, glass, id, item.part.type, { w: gw, d: gd }, 0, 1, h + 0.05);
         return;
       }
       default:
         this.box(g, w, d, h, x, y, 0, body);
     }
     this.label(g, s.label, w * 0.9, d, h, x + w * 0.05, y);
-  }
-
-  /** An LED matrix's face: its 64 LEDs, a lit one red and a dark one a faint dot, as the diagram draws them (R177). */
-  private drawMatrix(id: string, dots: boolean[]) {
-    const sc = this.live.screens.get(id);
-    if (!sc) return;
-    const key = `m${dots.map((d) => (d ? 1 : 0)).join("")}`;
-    if (key === sc.last) return;
-    sc.last = key;
-    drawMatrixFace(sc.canvas, dots);
-    sc.tex.needsUpdate = true;
-  }
-
-  /** A colour screen's glass (R198): its picture at the glass's own pixels, drawn again only when the screen's memory or light changes. */
-  private drawGlass(id: string, v: SimVisual | undefined) {
-    const sc = this.live.screens.get(id);
-    if (!sc) return;
-    const shown = v?.kind === "screen" ? v : null;
-    const key = shown ? `p${shown.version}:${shown.light}:${shown.width}x${shown.height}` : "dark";
-    if (key === sc.last) return;
-    sc.last = key;
-    const g = sc.canvas.getContext("2d");
-    if (!g) return;
-    const { width: w, height: h } = sc.canvas;
-    if (!shown) {
-      g.fillStyle = "#000";
-      g.fillRect(0, 0, w, h);
-    } else {
-      // The ST7735R module's glass lies 160 across a memory 128 wide: a quarter turn.
-      const turned = (w > h) !== (shown.width > shown.height);
-      g.putImageData(new ImageData(screenRgba(shown, w, h, turned) as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
-    }
-    sc.tex.needsUpdate = true;
-  }
-
-  private drawScreen(id: string, lines: string[], columns = 16, rows = 4) {
-    const sc = this.live.screens.get(id);
-    if (!sc) return;
-    // A matrix's face with nothing running: its 64 LEDs, all dark.
-    if (sc.canvas.height === sc.canvas.width) return this.drawMatrix(id, matrixDots(undefined));
-    const key = `${columns}x${rows}\n${lines.join("\n")}`;
-    if (key === sc.last) return;
-    sc.last = key;
-    const g = sc.canvas.getContext("2d");
-    if (!g) return;
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, sc.canvas.width, sc.canvas.height);
-    g.fillStyle = "#9ad8ff";
-    // 16 characters across the glass at 22 px; a narrower screen's fewer characters are larger (R197).
-    const k = 16 / columns;
-    g.font = `${22 * k}px ui-monospace, Menlo, monospace`;
-    lines.slice(0, rows).forEach((l, i) => g.fillText(l.slice(0, columns), 8, 28 * k + i * 28 * k));
-    sc.tex.needsUpdate = true;
   }
 
   /** The console's state: each part's visual and the boards' pins. Null: nothing runs, all dark and still. */
@@ -838,6 +1134,27 @@ export class BenchStage {
       const level = v && v.kind !== "board" ? (led.pin === "power" ? 1 : 0) : boardLedLevel(v, led.pin);
       led.mat.emissiveIntensity = level * 2.2;
       if (this.caseFor === led.partId && this.pipeMats.has(led.id)) pipeLevel = Math.max(pipeLevel, level);
+    }
+    // A shaped part's LEDs, by the Picture view's rules (R214): a board's by the pins its shape names, a strip's in order.
+    const real = this.look === "real";
+    for (const [id, p] of this.live.shaped) {
+      const v = visuals?.get(id);
+      const on = litLeds(p.type, p.shape, v);
+      for (const led of p.leds) {
+        const l = on.find((x) => x.index === led.index);
+        const level = l?.level ?? 0;
+        if (l) {
+          led.mat.emissive.set(l.colour);
+          if (led.rgb) led.mat.color.set(l.colour);
+        } else if (led.rgb) led.mat.color.copy(led.base);
+        led.mat.emissiveIntensity = level * (real ? 2.2 : 0.85);
+        if (led.glow) {
+          led.glow.visible = level > 0;
+          led.glow.material.color.copy(led.mat.emissive);
+          led.glow.material.opacity = 0.9 * level;
+        }
+        if (this.caseFor === id && this.pipeMats.has(led.id)) pipeLevel = Math.max(pipeLevel, level);
+      }
     }
     for (const m of new Set(this.pipeMats.values())) m.emissiveIntensity = pipeLevel * 1.4;
     for (const [id, m] of this.live.partLeds) {
@@ -879,13 +1196,23 @@ export class BenchStage {
         }
       });
     }
-    for (const [id, sc] of this.live.screens) {
-      const v = visuals?.get(id);
-      if (sc.glass) this.drawGlass(id, v);
-      else if (v?.kind === "matrix") this.drawMatrix(id, matrixDots(v));
-      // An HDMI display (R201) shows the lines the code sent; its test picture is the diagram's badge only.
-      else this.drawScreen(id, v?.kind === "oled" || v?.kind === "hdmi" ? v.lines : [], v?.kind === "oled" ? v.columns : undefined, v?.kind === "oled" ? v.rows : undefined);
+    for (const g of this.live.glasses) this.paintGlass(g, visuals?.get(g.partId));
+  }
+
+  /** Where each control stands (R215), by `part:control`: pressed down, turned, leaning. */
+  setHands(states: ReadonlyMap<string, Required<Held>>) {
+    for (const [key, r] of this.live.rigs) {
+      const s = states.get(key);
+      if (!s) continue;
+      const p = controlPose(r.rig, s);
+      r.pivot.position.z = r.z0 + p.dz;
+      r.pivot.rotation.set(p.rx, p.ry, p.rz);
     }
+  }
+
+  /** Less motion (R215): nothing turns on its own, while every state still shows. */
+  setReducedMotion(on: boolean) {
+    this.reduced = on;
   }
 
   private caseFor: string | null = null;
@@ -996,11 +1323,35 @@ export class BenchStage {
 
   /** The part under the pointer, or none. */
   private partAt(clientX: number, clientY: number): string | null {
+    return this.pointAt(clientX, clientY)?.id ?? null;
+  }
+
+  /** The part under the pointer, where on the desk the pointer meets it (mm, z its height), and its control there, if any (R215). */
+  private pointAt(clientX: number, clientY: number): { id: string; desk: Vector3; control: PartControl | null } | null {
     this.aim(clientX, clientY);
-    const hit = this.caster.intersectObjects(this.parts.children, true).find((h) => h.object instanceof Mesh && h.object.visible && !h.object.userData.caseShell);
+    const hit = this.caster.intersectObjects(this.parts.children, true).find((h) => h.object instanceof Mesh && h.object.visible && !h.object.userData.caseShell && !h.object.userData.noHit);
     let o: Object3D | null = hit?.object ?? null;
     while (o && o.userData.partId === undefined) o = o.parent;
-    return (o?.userData.partId as string | undefined) ?? null;
+    const id = o?.userData.partId as string | undefined;
+    if (!hit || !id) return null;
+    const desk = this.root.worldToLocal(hit.point.clone());
+    const item = this.items.find((i) => i.part.id === id);
+    return { id, desk, control: item ? controlAt(item, this.placeNow(item), [desk.x, desk.y]) : null };
+  }
+
+  /** Where a part stands now (mid-drag too): its offset from its laid-out place and its quarter turns. */
+  private placeNow(item: BenchItem): BenchPlace {
+    const outer = this.outers.get(item.part.id);
+    if (!outer) return { x: 0, y: 0, turn: 0 };
+    return { x: outer.position.x - (item.x + item.size[0] / 2), y: outer.position.y - (item.y + item.size[1] / 2), turn: Math.round(outer.rotation.z / (Math.PI / 2)) };
+  }
+
+  /** Say which control the pointer is over, when that changes. */
+  private hover(over: { part: string; control: PartControl } | null) {
+    const key = over ? `${over.part}:${over.control.id}` : null;
+    if (key === this.hovered) return;
+    this.hovered = key;
+    this.onHover?.(over);
   }
 
   /** Where the pointer is on the desk's plane, in the desk's frame (mm). */
@@ -1293,7 +1644,7 @@ export class BenchStage {
       // A motor at full speed turns its wheel about two turns a second: a look, not its rpm.
       for (const w of this.live.wheels.values()) {
         if (w.angle !== null) w.obj.rotation[w.axis] = w.angle;
-        else w.obj.rotation[w.axis] += w.speed * dt * Math.PI * 4;
+        else if (!this.reduced) w.obj.rotation[w.axis] += w.speed * dt * Math.PI * 4;
       }
       // The live wires' patterns move along them (R194): a speed in mm/s over the pattern's spacing.
       for (const w of this.wires) {
@@ -1331,12 +1682,16 @@ export class BenchStage {
   }
 
   dispose() {
+    this.letGo();
+    window.removeEventListener("blur", this.onBlur);
     this.setRunning(false);
     cancelAnimationFrame(this.hoverFrame);
     cancelAnimationFrame(this.wireFrame);
     this.clearWires();
     this.patterns?.pulse.dispose();
     this.patterns?.dots.dispose();
+    this.freeLive();
+    this.glowTex?.dispose();
     this.controls.dispose();
     this.clear(this.parts);
     this.clear(this.caseGroup);
