@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ASSISTANT_MOVED } from "./assistantPlace";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { errorText } from "../i18n/errors";
@@ -128,9 +129,12 @@ export function TutorialCard(p: Props) {
     const bump = () => setTick((t) => t + 1);
     window.addEventListener("resize", bump);
     window.addEventListener("scroll", bump, true);
+    // The floating assistant moved or folded: its rectangle is covered ground.
+    window.addEventListener(ASSISTANT_MOVED, bump);
     return () => {
       window.removeEventListener("resize", bump);
       window.removeEventListener("scroll", bump, true);
+      window.removeEventListener(ASSISTANT_MOVED, bump);
     };
   }, [shown]);
   // The drawer slides in: measure again once it has settled. The timeout covers reduced

@@ -19,6 +19,10 @@ export interface AssistantEditMessages {
     checks: string;
     edits(n: number): string;
     code: string;
+    /** R213: read_skill, connect_for_me and starter_program. */
+    skill(name: string): string;
+    connect(part: string): string;
+    program: string;
     other(name: string): string;
   };
   /** Starting prompts beside the three the panel always had. `send` false only fills the box. */
@@ -28,6 +32,8 @@ export interface AssistantEditMessages {
   toolless: string;
   rounds(n: number): string;
   refusal: string;
+  /** Single-shot: the model's edits were refused as a whole, so nothing changed. */
+  rejected: string;
   steps: string;
   proposal: {
     title: string;
@@ -41,6 +47,13 @@ export interface AssistantEditMessages {
     unwired(a: string, b: string): string;
     plugged(a: string, b: string): string;
     unplugged(a: string, b: string): string;
+    /** R213: replace_part, set_color and make_part, and what a draft deletes. */
+    replaced(part: string, with_: string): string;
+    color(part: string, colour: string): string;
+    colorCleared(part: string): string;
+    made(name: string): string;
+    wireBetween(a: string, b: string): string;
+    cableBetween(a: string, b: string): string;
     more(n: number): string;
     /** "Problems 2 → 0 · To finish 3 → 1". */
     checks(p0: number, t0: number, p1: number, t1: number): string;
@@ -90,6 +103,9 @@ const EN: AssistantEditMessages = {
     checks: "Ran the checks",
     edits: (n) => (n === 1 ? "Made 1 change to the draft" : `Made ${n} changes to the draft`),
     code: "Read the pin setup code",
+    skill: (name) => `Read the guidance for “${name}”`,
+    connect: (part) => `Connected ${part} in the draft`,
+    program: "Wrote the starter program",
     other: (name) => `Used ${name}`,
   },
   actions: [
@@ -102,6 +118,7 @@ const EN: AssistantEditMessages = {
   toolless: "This model didn't accept tools, so it can only answer in words. Pick a model with tool calling to let it propose changes.",
   rounds: (n) => `It stopped after ${n} steps. Ask it to continue if it isn't done.`,
   refusal: "The model declined to answer this.",
+  rejected: "The assistant's edits could not be applied, so nothing was changed.",
   steps: "What it did",
   proposal: {
     title: "Proposed changes",
@@ -115,6 +132,12 @@ const EN: AssistantEditMessages = {
     unwired: (a, b) => `Remove the wire from ${a} to ${b}`,
     plugged: (a, b) => `Plug a cable from ${a} to ${b}`,
     unplugged: (a, b) => `Unplug the cable from ${a} to ${b}`,
+    replaced: (part, with_) => `Replace ${part} with ${with_}`,
+    color: (part, colour) => `Make ${part} ${colour.toLowerCase()}`,
+    colorCleared: (part) => `Give ${part} its usual colour`,
+    made: (name) => `Make your own part ${name}`,
+    wireBetween: (a, b) => `the wire from ${a} to ${b}`,
+    cableBetween: (a, b) => `the cable from ${a} to ${b}`,
     more: (n) => `and ${n} more`,
     checks: (p0, t0, p1, t1) => `Problems ${p0} → ${p1} · To finish ${t0} → ${t1}`,
     preview: "Show the diagram with these changes",
@@ -139,6 +162,9 @@ const ZH: AssistantEditMessages = {
     checks: "运行了检查",
     edits: (n) => `对草稿做了 ${n} 处修改`,
     code: "读取了引脚设置代码",
+    skill: (name) => `读取了“${name}”的指引`,
+    connect: (part) => `在草稿中连接了 ${part}`,
+    program: "生成了入门程序",
     other: (name) => `使用了 ${name}`,
   },
   actions: [
@@ -151,6 +177,7 @@ const ZH: AssistantEditMessages = {
   toolless: "这个模型不支持工具调用，只能用文字回答。请选择支持工具调用的模型，才能让它提出修改。",
   rounds: (n) => `它在 ${n} 步后停下了。如果还没完成，请让它继续。`,
   refusal: "模型拒绝回答这个问题。",
+  rejected: "助手提出的改动无法应用，所以没有改动任何东西。",
   steps: "它做了什么",
   proposal: {
     title: "建议的修改",
@@ -164,6 +191,12 @@ const ZH: AssistantEditMessages = {
     unwired: (a, b) => `移除 ${a} 到 ${b} 的导线`,
     plugged: (a, b) => `用线缆连接 ${a} 和 ${b}`,
     unplugged: (a, b) => `拔掉 ${a} 到 ${b} 的线缆`,
+    replaced: (part, with_) => `把 ${part} 换成 ${with_}`,
+    color: (part, colour) => `把 ${part} 设为${colour}`,
+    colorCleared: (part) => `让 ${part} 恢复默认颜色`,
+    made: (name) => `新建自制元件 ${name}`,
+    wireBetween: (a, b) => `${a} 到 ${b} 的导线`,
+    cableBetween: (a, b) => `${a} 到 ${b} 的线缆`,
     more: (n) => `另有 ${n} 处`,
     checks: (p0, t0, p1, t1) => `问题 ${p0} → ${p1} · 待办 ${t0} → ${t1}`,
     preview: "显示修改后的接线图",

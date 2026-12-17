@@ -22,9 +22,11 @@ type Props = {
   onSelect(s: Selection): void;
   /** Opens the assistant on one warning; left out, the rows offer no such button. */
   onAsk?(w: Warning): void;
+  /** The assistant fixes one warning (R213); left out (a read-only design), no Fix button. */
+  onFix?(w: Warning): void;
 };
 
-export function WarningsPanel({ warnings, cables, onHighlight, onSelect, onAsk }: Props) {
+export function WarningsPanel({ warnings, cables, onHighlight, onSelect, onAsk, onFix }: Props) {
   const ui = useUi();
   const { lang } = useLang();
   const hidden = useWarningsHidden();
@@ -113,6 +115,11 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect, onAsk }
                   >
                     {ui.warnings.learnMore}
                   </a>
+                  {onFix && (
+                    <button type="button" className="warn-more warn-ask" data-fix-assistant="" onClick={() => onFix(w)}>
+                      {ui.warnings.fixWith}
+                    </button>
+                  )}
                   {onAsk && (
                     <button type="button" className="warn-more warn-ask" data-ask-assistant="" onClick={() => onAsk(w)}>
                       {ui.warnings.ask}

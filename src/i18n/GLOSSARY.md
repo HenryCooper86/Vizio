@@ -77,6 +77,13 @@ Part text (`parts.zh.ts`) also keeps these:
 | light pipe | 导光柱 |
 | standoff | 支柱 |
 | high / low (a pin's level) | 高电平 / 低电平 |
+| draft (the assistant's changes before they reach the design) | 草稿 |
+| preview (a draft, before applying) / apply / discard | 预览 / 应用 / 放弃 |
+| thread, conversation (the assistant's) | 对话 |
+| single-shot (a model that answers in one plan, no tool calls) | 单次模式 |
+| sources (attached documents' text sent with a message) / document | 资料 / 文档 |
+| skill (the assistant's) | 技能 |
+| effort (a model's thinking) | 思考力度 |
 
 ## Wording rules
 

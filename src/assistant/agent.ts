@@ -11,14 +11,15 @@
 import { buildRequest, type ChatMessage, type ProviderSettings, type RequestTool } from "./providers";
 import { ChatFailure, streamChat } from "./stream";
 import type { ToolResult } from "./tools";
+import { addUsage, emptyUsage, type Usage } from "./usage";
 
-export const MAX_ROUNDS = 8;
+export const MAX_ROUNDS = 12;
 /** A tool call's arguments are small; anything past this is a runaway stream. */
 const MAX_ARGS_CHARS = 200_000;
 
 export type ToolCall = { id: string; name: string; input: unknown; inputError?: string };
 type Stop = "end" | "tool_use" | "max_tokens" | "refusal";
-type Turn = { text: string; calls: ToolCall[]; stop: Stop; error?: string; replay: Record<string, unknown> };
+type Turn = { usage: Partial<Usage>; text: string; calls: ToolCall[]; stop: Stop; error?: string; replay: Record<string, unknown> };
 
 function parseArgs(json: string): { input: unknown; inputError?: string } {
   if (!json.trim()) return { input: {} };
@@ -35,7 +36,7 @@ function parseArgs(json: string): { input: unknown; inputError?: string } {
 async function turn(
   settings: ProviderSettings,
   key: string,
-  system: string,
+  system: { stable: string; dynamic: string },
   messages: readonly (ChatMessage | Record<string, unknown>)[],
   tools: readonly RequestTool[] | undefined,
   signal: AbortSignal,
@@ -45,6 +46,8 @@ async function turn(
   let text = "";
   let stop: Stop = "end";
   let error: string | undefined;
+  // What the provider has said about tokens for this reply; later figures replace earlier ones.
+  let usage: Partial<Usage> = {};
   // Claude: the reply's content blocks in the order they arrived, text included.
   const blocks: Record<string, unknown>[] = [];
   const byIndex = new Map<number, { block: Record<string, unknown>; json: string }>();
@@ -81,6 +84,7 @@ async function turn(
       if (ev.args && c.args.length <= MAX_ARGS_CHARS) c.args += ev.args;
     } else if (ev.type === "cut-off") stop = "max_tokens";
     else if (ev.type === "stop") stop = ev.reason;
+    else if (ev.type === "usage") usage = { ...usage, ...ev.usage };
     else if (ev.type === "error") error = ev.message;
   }
 
@@ -94,11 +98,12 @@ async function turn(
     }
     // Calls made as the reply was cut off or declined are not run.
     const run = stop === "tool_use" || (stop === "end" && out.length > 0);
-    return { text, calls: run ? out : [], stop: run ? "tool_use" : stop, error, replay: { role: "assistant", content: blocks } };
+    return { usage, text, calls: run ? out : [], stop: run ? "tool_use" : stop, error, replay: { role: "assistant", content: blocks } };
   }
   const made = calls.filter((c) => c && c.name).map((c, i) => ({ id: c.id || `call_${i}`, name: c.name, args: c.args }));
   const run = made.length > 0 && stop !== "max_tokens" && stop !== "refusal";
   return {
+    usage,
     text,
     calls: run ? made.map((c) => ({ id: c.id, name: c.name, ...parseArgs(c.args) })) : [],
     stop: run ? "tool_use" : stop,
@@ -140,25 +145,45 @@ export type RunResult = {
   /** The server refused the request with tools and answered without them. */
   toolless?: boolean;
   rounds: number;
+  /** Single-shot only: the tool's own (English, model-facing) reason the edits were refused. The caller words the note. */
+  rejected?: string;
 };
 
-export async function runRequest(o: {
+export type RunOptions = {
   settings: ProviderSettings;
   key: string;
-  system: string;
+  system: { stable: string; dynamic: string };
   history: readonly ChatMessage[];
+  /** The documents' framed text: goes with the last user message of this request only, never into history. */
+  attachment?: string;
   tools?: readonly RequestTool[];
-  run(name: string, input: unknown): ToolResult;
+  run(name: string, input: unknown): ToolResult | Promise<ToolResult>;
   signal: AbortSignal;
   /** The whole reply so far, each time it grows. */
   onText(text: string): void;
   /** A tool is about to run. */
   onTool?(call: ToolCall): void;
-}): Promise<RunResult> {
-  const messages: (ChatMessage | Record<string, unknown>)[] = [...o.history];
+};
+
+/** The history as sent: the attachment rides as an extra block on the last user message. */
+function withAttachment(kind: ProviderSettings["kind"], history: readonly ChatMessage[], attachment?: string): (ChatMessage | Record<string, unknown>)[] {
+  const messages: (ChatMessage | Record<string, unknown>)[] = [...history];
+  const at = history.length - 1;
+  if (!attachment || at < 0 || history[at]!.role !== "user") return messages;
+  const last = history[at]!;
+  messages[at] =
+    kind === "anthropic"
+      ? { role: "user", content: [{ type: "text", text: last.content }, { type: "text", text: attachment }] }
+      : { role: "user", content: `${last.content}\n\n${attachment}` };
+  return messages;
+}
+
+export async function runRequest(o: RunOptions): Promise<RunResult & { usage: Usage }> {
+  const messages = withAttachment(o.settings.kind, o.history, o.attachment);
   let tools = o.tools?.length ? o.tools : undefined;
   let toolless = false;
   let text = "";
+  let usage = emptyUsage();
   for (let round = 1; ; round++) {
     const before = text;
     let t: Turn;
@@ -177,16 +202,89 @@ export async function runRequest(o: {
       text = before;
       t = await turn(o.settings, o.key, o.system, messages, undefined, o.signal, grow);
     }
+    usage = addUsage(usage, t.usage);
     if (!t.text) text = before; // a round of tool calls only adds no paragraph break
-    if (o.signal.aborted) return { text, stop: "end", toolless, rounds: round };
-    if (t.error) return { text, stop: t.stop, error: t.error, toolless, rounds: round };
-    if (t.stop !== "tool_use" || !t.calls.length) return { text, stop: t.stop, toolless, rounds: round };
-    if (round >= MAX_ROUNDS) return { text, stop: "rounds", toolless, rounds: round };
-    const results = t.calls.map((call) => {
-      if (call.inputError) return { call, result: { text: `Not run: ${call.inputError}. Send the call again with valid JSON arguments.`, isError: true } };
+    if (o.signal.aborted) return { text, stop: "end", toolless, rounds: round, usage };
+    if (t.error) return { text, stop: t.stop, error: t.error, toolless, rounds: round, usage };
+    if (t.stop !== "tool_use" || !t.calls.length) return { text, stop: t.stop, toolless, rounds: round, usage };
+    if (round >= MAX_ROUNDS) return { text, stop: "rounds", toolless, rounds: round, usage };
+    const results: { call: ToolCall; result: ToolResult }[] = [];
+    for (const call of t.calls) {
+      if (call.inputError) {
+        results.push({ call, result: { text: `Not run: ${call.inputError}. Send the call again with valid JSON arguments.`, isError: true } });
+        continue;
+      }
       o.onTool?.(call);
-      return { call, result: o.run(call.name, call.input) };
-    });
+      results.push({ call, result: await o.run(call.name, call.input) });
+      // Stop: the rest of the batch is not run, and the request ends below.
+      if (o.signal.aborted) break;
+    }
+    if (o.signal.aborted) return { text, stop: "end", toolless, rounds: round, usage };
     messages.push(t.replay, ...resultMessages(o.settings.kind, results));
   }
+}
+
+/** The first JSON object in a reply, fences and chatter around it ignored. */
+export function firstJsonObject(reply: string): unknown {
+  const s = reply.replace(/```(?:json)?/gi, "");
+  for (let start = s.indexOf("{"); start >= 0; start = s.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inStr = false;
+    for (let i = start; i < s.length; i++) {
+      const c = s[i]!;
+      if (inStr) {
+        if (c === "\\") i++;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) {
+        try {
+          return JSON.parse(s.slice(start, i + 1));
+        } catch {
+          break; // not JSON from here: try the next brace
+        }
+      }
+    }
+  }
+  return null;
+}
+
+const REPAIR = 'Your reply was not valid JSON. Reply with only the JSON object: {"summary": "...", "ops": [...]}.';
+
+/**
+ * For a model with no tool calling: one reply that is a JSON object
+ * `{ summary, ops }` (the rules are in `system.dynamic`, written by the
+ * caller), one repair round if it isn't, then the ops go to apply_edits.
+ */
+export async function runSingleShot(o: Omit<RunOptions, "tools">): Promise<RunResult & { usage: Usage }> {
+  const messages = withAttachment(o.settings.kind, o.history, o.attachment);
+  let usage = emptyUsage();
+  let plan: { summary: string; ops: unknown[] } | null = null;
+  let rounds = 0;
+  let stop: RunResult["stop"] = "end";
+  for (let attempt = 0; attempt < 2 && !plan; attempt++) {
+    rounds++;
+    // The raw JSON is not shown to the maker; the summary is, at the end.
+    const t = await turn(o.settings, o.key, o.system, messages, undefined, o.signal, () => {});
+    usage = addUsage(usage, t.usage);
+    stop = t.stop;
+    if (o.signal.aborted) return { text: "", stop: "end", rounds, usage, toolless: false };
+    if (t.error) return { text: "", stop: t.stop, error: t.error, rounds, usage, toolless: false };
+    if (t.stop === "max_tokens" || t.stop === "refusal") break;
+    const j = firstJsonObject(t.text) as { summary?: unknown; ops?: unknown } | null;
+    if (j && Array.isArray(j.ops)) plan = { summary: typeof j.summary === "string" ? j.summary : "", ops: j.ops };
+    else messages.push({ role: "assistant", content: t.text || "(no reply)" }, { role: "user", content: REPAIR });
+  }
+  // A refusal or a reply cut short is not a bad plan: pass the stop on so the panel says so.
+  if (!plan && (stop === "refusal" || stop === "max_tokens")) return { text: "", stop, rounds, usage, toolless: false };
+  // "not-json": the model answered twice without the object, so there is nothing to apply.
+  if (!plan) return { text: "", stop, error: "not-json", rounds, usage, toolless: false };
+  const text = plan.summary;
+  let rejected: string | undefined;
+  if (plan.ops.length) {
+    const result = await o.run("apply_edits", { ops: plan.ops });
+    if (result.isError) rejected = result.text;
+  }
+  o.onText(text);
+  return { text, stop: "end", rounds, usage, toolless: false, ...(rejected !== undefined ? { rejected } : {}) };
 }

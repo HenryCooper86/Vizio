@@ -1,10 +1,18 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { workerSource } from "./src/offline/precache";
 import { wiringPages } from "./src/wiring/vitePlugin";
+// The assistant's document readers (src/assistant/documents): pdf.js and mammoth
+// load only when a PDF or .docx is attached, so they are neither on a page's
+// first load nor in the service worker's install-time list.
+const pdfjsDir = fileURLToPath(new URL("./node_modules/pdfjs-dist/", import.meta.url));
+const PDFJS_VERSION: string = JSON.parse(readFileSync(`${pdfjsDir}package.json`, "utf8")).version;
+const CMAP_DIR = `assets/pdfjs-cmaps-${PDFJS_VERSION}/`;
+const READER_MODULE = /node_modules[\\/](pdfjs-dist|mammoth|jszip|lop|bluebird|underscore|xmlbuilder|@xmldom)[\\/]|assistant[\\/]documents[\\/](readers|docxWorker)/;
 export default defineConfig({
+  define: { __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION) },
   plugins: [
     react(),
     {
@@ -21,6 +29,26 @@ export default defineConfig({
       },
     },
     {
+      // pdf.js's predefined CMaps (the CJK encodings Chinese datasheets use),
+      // served beside the build's assets in a folder named for the version;
+      // fetched only when a PDF that needs one is read, never precached.
+      name: "pdfjs-cmaps",
+      configureServer(server) {
+        server.middlewares.use(`/${CMAP_DIR}`, (req, res, next) => {
+          const name = decodeURIComponent((req.url ?? "").split("?")[0]).replace(/^\//, "");
+          if (!/^[\w.-]+\.bcmap$/.test(name)) return next();
+          res.setHeader("Content-Type", "application/octet-stream");
+          res.end(readFileSync(`${pdfjsDir}cmaps/${name}`));
+        });
+      },
+      generateBundle() {
+        for (const name of readdirSync(`${pdfjsDir}cmaps`)) {
+          if (!name.endsWith(".bcmap")) continue;
+          this.emitFile({ type: "asset", fileName: `${CMAP_DIR}${name}`, source: readFileSync(`${pdfjsDir}cmaps/${name}`) });
+        }
+      },
+    },
+    {
       // The service worker that keeps the editor for use with no connection:
       // src/offline/sw.template.js with this build's list of files, as /sw.js.
       name: "offline-worker",
@@ -28,7 +56,17 @@ export default defineConfig({
         this.emitFile({
           type: "asset",
           fileName: "sw.js",
-          source: workerSource(readFileSync(new URL("./src/offline/sw.template.js", import.meta.url), "utf8"), Object.keys(bundle)),
+          source: workerSource(
+            readFileSync(new URL("./src/offline/sw.template.js", import.meta.url), "utf8"),
+            Object.keys(bundle).filter((name) => {
+              // The .docx worker is emitted as a plain asset, so it is known by its name.
+              if (/^assets\/docxWorker-/.test(name)) return false;
+              // Likewise pdf.js's worker, which is emitted as a .js asset (see assetFileNames below).
+              if (/^assets\/pdf\.worker\.min-/.test(name)) return false;
+              const item = bundle[name];
+              return !(item.type === "chunk" && Object.keys(item.modules).some((id) => READER_MODULE.test(id)));
+            }),
+          ),
         });
       },
     },
@@ -56,6 +94,11 @@ export default defineConfig({
       // only behind the 3D tab (its core and its WebGL renderer are the two
       // files three ships, `three.core.js` and `three.module.js`).
       output: {
+        // pdf.js's worker is a ready-made .mjs asset. The site is served with
+        // nosniff, which refuses a script whose type the server doesn't say is
+        // JavaScript, and a server may not map .mjs: so it is emitted as .js
+        // (a module worker reads it the same). Everything else keeps Vite's default name.
+        assetFileNames: (asset) => (/\.mjs$/.test(asset.names?.[0] ?? asset.name ?? "") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]"),
         codeSplitting: {
           groups: [
             // Not react-dom/server: only the exports use it, and they load it when asked.

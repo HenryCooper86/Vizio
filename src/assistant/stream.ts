@@ -2,6 +2,7 @@
 // scrubbed from anything the provider echoes back.
 
 import type { ProviderKind } from "./providers";
+import type { Usage } from "./usage";
 
 export type StreamEvent =
   | { type: "text"; text: string }
@@ -14,6 +15,8 @@ export type StreamEvent =
   | { type: "tool-delta"; index: number | null; id?: string; name?: string; args?: string }
   // The model stopped to have its tool calls run, or declined to answer.
   | { type: "stop"; reason: "tool_use" | "refusal" }
+  // Token counts, as much as the provider has said so far. Output is the running total for the message (replace, don't add).
+  | { type: "usage"; usage: Partial<Usage> }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -29,10 +32,12 @@ export class ChatFailure extends Error {
 }
 
 /** The key comes out first, then the cut: a key straddling the cut can't leak in part. */
-function errorText(raw: unknown, key: string): string {
+export function errorText(raw: unknown, key: string): string {
   const text = String(raw ?? "");
   return (key ? text.split(key).join("[key]") : text).slice(0, 200);
 }
+
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[] {
   if (kind === "openai" && data === "[DONE]") return [{ type: "done" }];
@@ -44,7 +49,15 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
   }
   const out: StreamEvent[] = [];
   if (kind === "anthropic") {
-    if (j?.type === "content_block_delta" && j.delta?.type === "text_delta" && typeof j.delta.text === "string") {
+    if (j?.type === "message_start" && j.message?.usage && typeof j.message.usage === "object") {
+      const u = j.message.usage;
+      const usage: Partial<Usage> = {};
+      if (count(u.input_tokens) !== undefined) usage.input = u.input_tokens;
+      if (count(u.cache_read_input_tokens) !== undefined) usage.cacheRead = u.cache_read_input_tokens;
+      if (count(u.cache_creation_input_tokens) !== undefined) usage.cacheWrite = u.cache_creation_input_tokens;
+      if (count(u.output_tokens) !== undefined) usage.output = u.output_tokens;
+      if (Object.keys(usage).length) out.push({ type: "usage", usage });
+    } else if (j?.type === "content_block_delta" && j.delta?.type === "text_delta" && typeof j.delta.text === "string") {
       if (j.delta.text) out.push({ type: "text", text: j.delta.text });
     } else if (j?.type === "content_block_start" && j.content_block && typeof j.content_block === "object" && j.content_block.type !== "text") {
       out.push({ type: "block", index: Number(j.index) || 0, block: j.content_block });
@@ -59,6 +72,7 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
       out.push({ type: "stop", reason: j.delta.stop_reason });
     else if (j?.type === "message_stop") out.push({ type: "done" });
     else if (j?.type === "error") out.push({ type: "error", message: errorText(j.error?.message, key) });
+    if (j?.type === "message_delta" && count(j.usage?.output_tokens) !== undefined) out.unshift({ type: "usage", usage: { output: j.usage.output_tokens } });
     return out;
   }
   if (j?.error) return [{ type: "error", message: errorText(typeof j.error === "string" ? j.error : j.error?.message, key) }];
@@ -82,6 +96,13 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
   if (c?.finish_reason === "length") out.push({ type: "cut-off" });
   else if (c?.finish_reason === "tool_calls") out.push({ type: "stop", reason: "tool_use" });
   else if (c?.finish_reason === "content_filter") out.push({ type: "stop", reason: "refusal" });
+  // The usage chunk comes last, often with no choices. prompt_tokens includes the cached part.
+  const u = j?.usage;
+  if (u && typeof u === "object" && (count(u.prompt_tokens) !== undefined || count(u.completion_tokens) !== undefined)) {
+    const prompt = count(u.prompt_tokens) ?? 0;
+    const cached = Math.min(count(u.prompt_tokens_details?.cached_tokens) ?? 0, prompt);
+    out.push({ type: "usage", usage: { input: prompt - cached, cacheRead: cached, output: count(u.completion_tokens) ?? 0 } });
+  }
   return out;
 }
 
@@ -129,7 +150,7 @@ function keyOf(init: RequestInit): string {
   return v.replace(/^Bearer /, "");
 }
 
-async function failure(res: Response, key: string): Promise<ChatFailure> {
+export async function failure(res: Response, key: string): Promise<ChatFailure> {
   const status = res.status;
   if (status === 401 || status === 403) return new ChatFailure({ kind: "key", status });
   if (status === 429) return new ChatFailure({ kind: "rate", status });

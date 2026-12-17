@@ -472,9 +472,12 @@ test("phone: the assistant opens from More, fills the screen, and closes back to
   await page.getByRole("menuitem", { name: "Assistant" }).tap();
   const panel = page.getByRole("region", { name: "Assistant" });
   await expect(panel).toBeVisible();
-  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
-  await panel.getByRole("button", { name: "Start" }).tap();
-  await panel.getByRole("button", { name: "Explain my warnings" }).tap();
+  const box = (await panel.boundingBox())!;
+  expect(box.width).toBeCloseTo(390, 0);
+  expect(box.height).toBeCloseTo(844, 0);
+  await panel.getByLabel("Key", { exact: true }).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Save" }).tap();
+  await panel.getByRole("button", { name: "Explain my design" }).tap();
   await expect(panel).toContainText("Looks fine.");
   await noSideScroll(page);
   await panel.getByRole("button", { name: "Close assistant" }).tap();

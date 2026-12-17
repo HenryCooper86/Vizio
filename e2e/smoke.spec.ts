@@ -449,9 +449,9 @@ test("the assistant: set up with a dummy key, ask, get the answer; its code load
   await expect(panel).toBeVisible();
   expect(scripts.length).toBeGreaterThan(before); // the panel's own chunk
   expect(bodies).toHaveLength(0); // nothing is sent before Send
-  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
-  await panel.getByRole("button", { name: "Start" }).click();
-  await panel.getByRole("button", { name: "Explain my warnings" }).click();
+  await panel.getByLabel("Key", { exact: true }).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByRole("button", { name: "Explain my design" }).click();
   await expect(panel).toContainText("Your 5V wire is fine.");
   expect(bodies).toHaveLength(1);
   expect(bodies[0]).not.toContain("dummy-key-not-real"); // the key goes in a header
@@ -548,24 +548,49 @@ test("a save error at 960 px gets its own row: all of it readable, Export in vie
   expect(await page.locator(".topbar").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
 
-test("the assistant panel sits below the top bar, and keeps its chat when closed", async ({ page }) => {
+test("the assistant card floats at the bottom right, moves by its header, keeps its place and its thread", async ({ page }) => {
   const bodies = await fakeClaude(page, "Kept after closing.");
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await page.getByRole("button", { name: "Assistant" }).click();
   const panel = page.getByRole("region", { name: "Assistant" });
   await expect(panel).toBeVisible();
-  const barBottom = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().bottom);
-  const top = await panel.evaluate((e) => e.getBoundingClientRect().top);
-  expect(top).toBeGreaterThanOrEqual(barBottom);
-  expect(top - barBottom).toBeLessThanOrEqual(10);
-  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
-  await panel.getByRole("button", { name: "Start" }).click();
-  await panel.getByRole("button", { name: "Check my wiring" }).click();
+  const view = page.viewportSize()!;
+  const box = (await panel.boundingBox())!;
+  expect(box.width).toBeCloseTo(380, 0);
+  expect(box.height).toBeLessThanOrEqual(view.height * 0.7 + 1);
+  expect(view.width - (box.x + box.width)).toBeLessThanOrEqual(24);
+  expect(view.height - (box.y + box.height)).toBeLessThanOrEqual(24);
+  // Dragged by its header (not from a button), it stays where it is put, even after a reload.
+  const head = panel.locator("[data-assistant-handle] h2");
+  const h = (await head.boundingBox())!;
+  await page.mouse.move(h.x + 5, h.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(h.x - 300, h.y - 100, { steps: 6 });
+  await page.mouse.up();
+  const moved = (await panel.boundingBox())!;
+  expect(moved.x).toBeCloseTo(box.x - 305, -1);
+  await page.reload();
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Assistant" }).click();
+  const again = (await panel.boundingBox())!;
+  expect(Math.abs(again.x - moved.x)).toBeLessThanOrEqual(1);
+  // Dragged past the edge, it is held inside the window.
+  const h2 = (await head.boundingBox())!;
+  await page.mouse.move(h2.x + 5, h2.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(h2.x - 3000, h2.y + 3000, { steps: 4 });
+  await page.mouse.up();
+  const held = (await panel.boundingBox())!;
+  expect(held.x).toBeGreaterThanOrEqual(0);
+  expect(held.y + held.height).toBeLessThanOrEqual(view.height);
+  await panel.getByLabel("Key", { exact: true }).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByRole("button", { name: "Review my wiring" }).click();
   await expect(panel).toContainText("Kept after closing.");
   await panel.getByRole("button", { name: "Close assistant" }).click();
   await expect(panel).toHaveCount(0);
-  await page.getByRole("button", { name: "Assistant" }).click();
+  await page.keyboard.press("a");
   await expect(panel).toContainText("Kept after closing.");
   expect(bodies).toHaveLength(1);
 });
@@ -756,27 +781,26 @@ test("Lab: the example car's Uno console, with no companion, shows the Arduino i
   await expect(panel.getByText(`docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`)).toBeVisible();
 });
 
-test("the Assistant sits beside the workspace: the console's region and the Assistant do not overlap", async ({ page }) => {
+test("the Assistant floats over the workspace: the console keeps its width, and the folded card is only its header", async ({ page }) => {
   await page.routeWebSocket(/127\.0\.0\.1:7341/, (ws) => void ws.close());
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await page.getByRole("button", { name: "Console" }).click();
   const dock = page.getByRole("region", { name: "Console" });
   await expect(dock.getByLabel("Console input")).toBeVisible();
-  const wide = await dock.boundingBox();
+  const wide = (await dock.boundingBox())!;
   await page.getByRole("button", { name: "Assistant" }).click();
   const assistant = page.getByRole("region", { name: "Assistant" });
   await expect(assistant).toBeVisible();
-  await expect(dock.getByLabel("Console input")).toBeVisible();
-  const [d, a, dia] = await Promise.all([
-    dock.boundingBox(),
-    assistant.boundingBox(),
-    page.getByRole("region", { name: "Wiring diagram" }).boundingBox(),
-  ]);
-  expect(d!.x + d!.width).toBeLessThanOrEqual(a!.x + 0.5);
-  expect(dia!.x + dia!.width).toBeLessThanOrEqual(a!.x + 0.5);
-  expect(d!.width).toBeLessThan(wide!.width);
+  const d = (await dock.boundingBox())!;
+  expect(d.width).toBeCloseTo(wide.width, 0);
+  await assistant.getByRole("button", { name: "Fold the assistant" }).click();
+  const folded = (await assistant.boundingBox())!;
+  expect(folded.height).toBeLessThan(60);
+  await page.reload();
   await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Assistant" }).click();
+  await expect(assistant.getByRole("button", { name: "Unfold the assistant" })).toBeVisible();
 });
 
 test("a dialog's close button stays in view while its list scrolls, and a click outside closes it", async ({ page }) => {

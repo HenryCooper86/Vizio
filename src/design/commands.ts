@@ -259,6 +259,144 @@ export function updateCustomPart(d: Design, spec: CustomPartSpec): Design {
   });
 }
 
+/** A wire end `replacePart` moved: the old pin's id and the new part's pin it now ends on. */
+export type ReattachedEnd = { wireId: string; from: string; to: string; by: "id" | "label" };
+/**
+ * A wire `replacePart` dropped, with the old pin it ended on: `no-match` (no
+ * pin of that id or printed label), `ambiguous` (the label names pins the new
+ * part doesn't join inside), `duplicate` (it would repeat another wire, or join
+ * a pin to itself).
+ */
+export type DroppedEnd = { wireId: string; pin: string; why: "no-match" | "ambiguous" | "duplicate" };
+export type ReplaceResult = {
+  design: Design;
+  kept: ReattachedEnd[];
+  dropped: DroppedEnd[];
+  cablesKept: string[];
+  cablesDropped: { cableId: string; port: string }[];
+  /** The new type is an own part, and the design holds as many others as it can: nothing changed. */
+  ownLimit?: true;
+};
+
+/**
+ * Puts another type of part in a placed part's place, under the same id, so
+ * its wires, cables, note and colour stay with it. The settings become the new
+ * type's defaults. Its name follows the new type unless the maker gave it one
+ * (a name addPart chose, "Name" or "Name 2", follows). Its places in the
+ * Picture view and on the breadboard go, since its shape is another's: Vizio
+ * lays it out there until the maker moves it. A joint goes unless the new type
+ * takes one.
+ *
+ * Each wire on the part moves to the new part's pin with the same id, else the
+ * one with the same printed label, exactly as printed (case and all). When
+ * either type is one of the maker's own parts, only the label counts: an own
+ * part's pin ids (p1, p2, …) are its list's order. Where that label is on
+ * more than one pin, the first is taken only when the part joins them all
+ * inside (its grounds); otherwise the wire goes. Never by position: a wire on
+ * the wrong pin is the worst thing this app can do. A cable stays where the
+ * new part has a port of the same id. A missing part, an unknown type or the
+ * same type returns the same design.
+ */
+export function replacePart(d: Design, partId: string, type: string): ReplaceResult {
+  const none: ReplaceResult = { design: d, kept: [], dropped: [], cablesKept: [], cablesDropped: [] };
+  const p = d.parts.find((x) => x.id === partId);
+  const oldDef = p && getPart(p.type);
+  const def = getPart(type);
+  if (!p || !def || p.type === type) return none;
+  const customParts = carrying(d, type);
+  if (customParts === null) return { ...none, ownLimit: true };
+
+  const settings = defaultSettings(def);
+  const oldPins = oldDef ? resolvePins(oldDef, p.settings) : [];
+  const newPins = resolvePins(def, settings).filter((x) => !x.port);
+  const tiedTogether = (ids: string[]) => (def.ties ?? []).some((t) => ids.every((id) => t.includes(id)));
+  // An own part's pin ids are only places in its list (p1, p2, …), so they say nothing about another part's.
+  const idsMean = !isCustomPartId(p.type) && !isCustomPartId(type);
+  const moveEnd = (pin: string): { to: string; by: "id" | "label" } | { why: "no-match" | "ambiguous" } => {
+    if (idsMean && newPins.some((x) => x.id === pin)) return { to: pin, by: "id" };
+    const label = oldPins.find((x) => x.id === pin)?.label;
+    const hits = label === undefined ? [] : newPins.filter((x) => x.label === label);
+    if (!hits.length) return { why: "no-match" };
+    if (hits.length > 1 && !tiedTogether(hits.map((x) => x.id))) return { why: "ambiguous" };
+    return { to: hits[0]!.id, by: "label" };
+  };
+
+  const kept: ReattachedEnd[] = [];
+  const dropped: DroppedEnd[] = [];
+  const wires: Wire[] = [];
+  const seen = new Set<string>();
+  const key = (a: PinRef, b: PinRef) => [`${a.part}\u0000${a.pin}`, `${b.part}\u0000${b.pin}`].sort().join("\u0000\u0000");
+  // Wires off the part first, so a moved wire that repeats one of them is the one that goes.
+  for (const w of d.wires) if (w.a.part !== partId && w.b.part !== partId) seen.add(key(w.a, w.b));
+  for (const w of d.wires) {
+    if (w.a.part !== partId && w.b.part !== partId) {
+      wires.push(w);
+      continue;
+    }
+    const ends: PinRef[] = [];
+    const moves: ReattachedEnd[] = [];
+    let lost: DroppedEnd | null = null;
+    for (const end of [w.a, w.b]) {
+      if (end.part !== partId) {
+        ends.push(end);
+        continue;
+      }
+      const m = moveEnd(end.pin);
+      if ("why" in m) {
+        lost ??= { wireId: w.id, pin: end.pin, why: m.why };
+        ends.push(end);
+      } else {
+        ends.push({ part: partId, pin: m.to });
+        moves.push({ wireId: w.id, from: end.pin, to: m.to, by: m.by });
+      }
+    }
+    if (lost) {
+      dropped.push(lost);
+      continue;
+    }
+    const [a, b] = ends as [PinRef, PinRef];
+    const k = key(a, b);
+    if (same(a, b) || seen.has(k)) {
+      dropped.push({ wireId: w.id, pin: w.a.part === partId ? w.a.pin : w.b.pin, why: "duplicate" });
+      continue;
+    }
+    seen.add(k);
+    kept.push(...moves);
+    wires.push(moves.length ? { ...w, a, b } : w);
+  }
+
+  const ports = new Set((def.ports ?? []).map((x) => x.id));
+  const cablesKept: string[] = [];
+  const cablesDropped: { cableId: string; port: string }[] = [];
+  const cables = d.cables.filter((c) => {
+    const mine = [c.a, c.b].find((e) => e.part === partId);
+    if (!mine) return true;
+    if (ports.has(mine.port)) {
+      cablesKept.push(c.id);
+      return true;
+    }
+    cablesDropped.push({ cableId: c.id, port: mine.port });
+    return false;
+  });
+
+  // "Name" and "Name 2", as addPart numbers them, follow the new type; a name the maker gave stays.
+  const oldName = oldDef?.name;
+  const tail = oldName && p.name.startsWith(`${oldName} `) ? p.name.slice(oldName.length + 1) : "";
+  const chosen = p.name === oldName || /^\d+$/.test(tail);
+  const others = { ...d, parts: d.parts.filter((x) => x.id !== partId) };
+  const { picture: _picture, breadboard: _breadboard, joint, ...rest } = p;
+  const next: PlacedPart = {
+    ...rest,
+    type,
+    name: chosen ? uniqueName(others, type, def.name) : p.name,
+    settings,
+    ...(joint !== undefined && takesJoint(type) ? { joint } : {}),
+  };
+  const parts = d.parts.map((x) => (x.id === partId ? next : x));
+  const design = clean(touch(d, { parts, wires, cables, ...(customParts ? { customParts } : {}), ...prune(parts, customParts ?? d.customParts) }));
+  return { design, kept, dropped, cablesKept, cablesDropped };
+}
+
 /** The pin a reference names, or undefined when the part or pin is gone. */
 function findPinDef(d: Design, ref: PinRef): PinDef | undefined {
   const p = d.parts.find((x) => x.id === ref.part);

@@ -11,7 +11,7 @@ import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape } from "./CableView";
 import { diagramExtent } from "./extent";
 import { usedPortsByPart } from "./layout";
-import { paletteFor } from "./palette";
+import { paletteFor, type Palette } from "./palette";
 import { FONT, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { useTheme } from "./ThemeProvider";
@@ -26,10 +26,13 @@ type Props = {
   marked: ReadonlySet<string>;
   /** What the picture shows, for someone who cannot see it. */
   label: string;
+  /** The colours to draw in; the page's theme when left out (the assistant's preview draws in LIGHT, as exports do). */
+  palette?: Palette;
 };
 
-export function DiagramStill({ design, lang, marked, label }: Props) {
-  const palette = paletteFor(useTheme().theme);
+export function DiagramStill({ design, lang, marked, label, palette: given }: Props) {
+  const themed = paletteFor(useTheme().theme);
+  const palette = given ?? themed;
   const routes = useMemo(() => routeWires(design), [design]);
   const used = useMemo(() => usedPortsByPart(design), [design]);
   const b = diagramExtent(design, lang, routes);

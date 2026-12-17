@@ -970,38 +970,12 @@ a.tutorial-entry { text-decoration: none; color: inherit; }
 .tutorial-entry-mark { grid-column: 2; grid-row: 1; }
 .tutorial-entry-mark em { font-style: normal; color: var(--muted); font-size: 0.9em; white-space: nowrap; }
 
-/* Assistant panel: docked right, non-modal, over the diagram's edge. */
-.assistant-panel {
-  position: fixed; z-index: 25; top: var(--assistant-top, 64px); right: 8px; bottom: 8px; width: min(380px, calc(100vw - 16px));
-  display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
-  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-surface); box-shadow: var(--shadow-surface);
-}
-.assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.assistant-head h2 { margin: 0; font-size: 1rem; font-weight: 600; }
-.assistant-actions { display: flex; gap: 4px; flex-wrap: wrap; }
-.assistant-setup { display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow-y: auto; }
-.assistant-setup label { display: flex; flex-direction: column; gap: 3px; font-size: 0.85rem; color: var(--muted); }
-.assistant-setup input[type="password"] { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); }
-.assistant-setup .assistant-check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
-.assistant-hint, .assistant-note { margin: 0; font-size: 0.8rem; color: var(--muted); }
-.assistant-log { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
-.assistant-starters { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.assistant-msg { display: flex; flex-direction: column; gap: 2px; }
-.assistant-who { font-size: 0.72rem; color: var(--muted); }
-.assistant-user { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--accent-soft); padding: 6px 8px; border-radius: var(--r-control); }
-.assistant-thinking { margin: 0; color: var(--muted); font-style: italic; }
 .answer { overflow-wrap: anywhere; font-size: 0.9rem; }
 .answer p { margin: 0 0 6px; white-space: pre-wrap; }
 .answer ul, .answer ol { margin: 0 0 6px; padding-left: 20px; }
 .answer code { background: var(--panel-2); padding: 0 3px; border-radius: 3px; }
 .answer pre { margin: 0 0 6px; padding: 8px; overflow-x: auto; background: var(--panel-2); border-radius: var(--r-control); }
 .answer pre code { background: none; padding: 0; }
-.assistant-composer { display: flex; gap: 6px; align-items: flex-end; padding: 8px 10px; border-top: 1px solid var(--line); }
-.assistant-composer textarea { flex: 1; resize: none; padding: 6px 8px; font: inherit; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); }
-.assistant-composer textarea:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
-/* Closed, it stays mounted (its chat lives on) but is gone from view, focus and the accessibility tree. */
-.assistant-panel[hidden] { display: none; }
-
 /* The console: two columns inside the bottom panel's Console tab. */
 .console-dock { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
 .console-dock[hidden] { display: none; }
@@ -1056,9 +1030,6 @@ a.tutorial-entry { text-decoration: none; color: inherit; }
 /* The starter program player (R192): its state and its Run / Stop control, above the log. */
 .console-autoplay { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 0.82rem; }
 .console-autoplay-status { flex: 1; min-width: 0; color: var(--ok-ink); }
-/* Wide enough, the Assistant is a column beside the workspace (diagram and bottom panel), not over it; narrower, it stays an overlay. */
-@media (min-width: 760px) { .app.with-assistant .body { margin-right: calc(380px + 16px); } }
-@media (max-width: 759px) { .assistant-panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }
 /* The console's real MicroPython: the shell switch, the program editor and a traceback's lines. */
 .console-mode { display: flex; margin: 6px 10px 0; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; }
 .console-mode button { padding: 4px 10px; font: inherit; font-size: 0.82rem; border: 0; background: var(--panel); color: var(--text); cursor: pointer; }
@@ -1245,34 +1216,6 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 .cp-pin > fieldset { border-radius: var(--r-control); }
 @media (max-width: 640px) { .cp-look { grid-template-columns: 1fr; } }
 
-/* Assistant */
-.assistant-panel { border-color: var(--line); }
-.assistant-head { background: var(--panel-2); }
-.assistant-msg.user .assistant-user {
-  align-self: flex-end; max-width: 92%; padding: 7px 11px; border-radius: 12px 12px 3px 12px;
-  background: var(--accent-soft); color: var(--text);
-}
-.assistant-starters { display: flex; flex-wrap: wrap; gap: 6px; }
-.assistant-action { border-color: var(--accent); color: var(--accent); }
-.assistant-steps { font-size: 0.8rem; color: var(--muted); }
-.assistant-steps summary { cursor: pointer; }
-.assistant-steps ol { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 2px; }
-.assistant-proposal {
-  margin-top: 6px; padding: 12px; border: 1px solid var(--accent); border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel));
-}
-.assistant-proposal.is-discarded, .assistant-proposal.is-stale { border-color: var(--line-strong); background: var(--panel-2); }
-.assistant-proposal.is-applied { border-color: var(--ok-line); background: var(--ok-soft); }
-.assistant-proposal h3 { margin: 0 0 6px; font-size: 0.95rem; font-weight: 600; }
-.assistant-proposal ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 2px; font-size: 0.86rem; }
-.assistant-more { list-style: none; color: var(--muted); }
-.assistant-checks { margin: 0 0 8px; font-size: 0.84rem; font-weight: 500; color: var(--ok-ink); }
-.assistant-checks.is-worse { color: var(--warning-ink); }
-.assistant-preview { display: block; width: 100%; height: auto; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
-.assistant-preview-btn { margin-bottom: 8px; font-size: 0.82rem; min-height: 28px; }
-.assistant-proposal .assistant-actions { margin-bottom: 6px; }
-.assistant-note.is-ok { color: var(--ok-ink); }
-.assistant-edit-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 10px 0; font-size: 0.82rem; color: var(--muted); }
 
 @media (max-width: 759px) {
   .tone { width: 34px; height: 34px; }
@@ -1560,3 +1503,275 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 .notice { border-left: 3px solid var(--accent); }
 .notice-error { border-left-color: var(--warning); }
 .tutorial-card { border-top: 3px solid var(--accent); }
+
+/* The assistant (R213, after Schematica's): a floating card over the workspace,
+   bottom right until the maker drags it by its header (src/assistant/useFloating.ts),
+   folded to its header by its fold button. Header, status line, body and foot are
+   split by hairlines. Below 760 px it is a full-screen overlay. */
+.assistant-panel {
+  position: fixed; z-index: 25; right: 16px; bottom: 16px; width: 380px; max-width: calc(100vw - 16px);
+  height: min(560px, 70vh); max-height: 70vh;
+  display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: 14px;
+  box-shadow: var(--shadow-surface);
+}
+.assistant-panel.is-focused:not(.is-folded), .assistant-panel.is-sheet:not(.is-folded) { height: 70vh; }
+.assistant-panel.is-folded { height: auto; width: auto; min-width: 200px; }
+.assistant-panel[hidden] { display: none; }
+.assistant-head {
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; flex: none;
+  border-bottom: 1px solid var(--line); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.assistant-panel.is-folded .assistant-head { border-bottom: 0; }
+.assistant-head.is-dragging { cursor: grabbing; }
+.assistant-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.assistant-head h2 {
+  margin: 0; font-family: var(--font-display); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--accent);
+}
+.assistant-badge {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 7px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.assistant-tools { margin-left: auto; display: inline-flex; gap: 2px; }
+.assistant-panel.is-folded .assistant-head > .assistant-icon-btn:first-of-type { margin-left: auto; }
+.assistant-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; padding: 0;
+  background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--muted); cursor: pointer; font: inherit;
+}
+.assistant-icon-btn:hover:not(:disabled) { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+.assistant-icon-btn.is-active { color: var(--accent); background: var(--accent-soft); }
+.assistant-icon-btn:disabled { opacity: 0.4; cursor: default; }
+.assistant-panel button:focus-visible, .assistant-panel summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The status line: a dot for the connection, the model in mono; the whole line opens the settings. */
+.assistant-meta {
+  display: flex; align-items: center; gap: 8px; width: 100%; flex: none; margin: 0; padding: 6px 12px;
+  background: var(--panel-2); border: 0; border-bottom: 1px solid var(--line); color: var(--muted);
+  font: inherit; font-size: 0.74rem; text-align: left; cursor: pointer;
+}
+.assistant-meta:hover { color: var(--text); }
+.assistant-meta span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-meta code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.72rem; color: var(--text); }
+.assistant-meta em { flex: none; font-style: normal; font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.assistant-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 3px var(--line); }
+.assistant-meta[data-state="ready"] .assistant-dot { background: var(--ok-ink); box-shadow: 0 0 0 3px var(--ok-soft); }
+.assistant-meta[data-state="ready"] em { color: var(--ok-ink); }
+.assistant-meta[data-state="single"] .assistant-dot { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+.assistant-meta[data-state="single"] em { color: var(--warning-ink); }
+.assistant-meta[data-state="unset"] .assistant-dot { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+.assistant-meta[data-state="unset"] em { color: var(--danger); }
+.assistant-banner { flex: none; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.assistant-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 10px; }
+.assistant-note { margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--muted); }
+.assistant-note.is-warn { color: var(--warning-ink); }
+.assistant-note a { color: var(--accent); }
+/* The intro and the eight action cards, only on an empty thread with an empty box. */
+.assistant-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; flex: none; }
+.assistant-intro { grid-column: 1 / -1; margin: 0 0 6px; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
+.assistant-card-note { grid-column: 1 / -1; margin: 4px 0 0; font-size: 0.8rem; color: var(--ok-ink); }
+.assistant-cards button {
+  display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 4px 8px; text-align: left;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--text);
+  font: inherit; font-size: 0.76rem; line-height: 1.25; cursor: pointer;
+}
+.assistant-cards button:hover { border-color: var(--accent); }
+.assistant-cards button svg { flex: none; color: var(--accent); }
+.assistant-cards button span { min-width: 0; }
+.assistant-cards button b { font-weight: 500; }
+.assistant-cards button small { display: none; }
+/* The thread. */
+.assistant-thread { display: flex; flex-direction: column; gap: 10px; font-size: 0.86rem; line-height: 1.5; }
+.assistant-thread:empty { display: none; }
+.assistant-msg { border-radius: 10px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.assistant-msg.user {
+  align-self: flex-end; max-width: 88%; padding: 7px 11px; white-space: pre-wrap; border-bottom-right-radius: 4px;
+  background: var(--accent-soft); border: 1px solid var(--line);
+}
+.assistant-msg.assistant { padding: 0 2px; }
+.assistant-msg.assistant .assistant-note { margin-top: 4px; }
+.assistant-msg.error {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; font-size: 0.82rem;
+  background: var(--danger-soft); border: 1px solid var(--danger); color: var(--danger);
+}
+.assistant-msg.error svg { flex: none; margin-top: 3px; }
+/* A run of tool steps: one block, a tick per finished step and a spinner on the live one. */
+.assistant-activity { display: flex; flex-direction: column; gap: 5px; margin-left: 4px; padding: 4px 0 4px 10px; border-left: 2px solid var(--line); }
+.assistant-status { display: flex; align-items: center; gap: 7px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.7rem; color: var(--muted); }
+.assistant-status svg { flex: none; color: var(--ok-ink); }
+.assistant-status.is-live { color: var(--text); }
+.assistant-status.is-live::before {
+  content: ""; flex: none; width: 9px; height: 9px; margin: 1.5px; border-radius: 50%;
+  border: 1.5px solid var(--line-strong); border-top-color: var(--accent); animation: assistant-spin 0.8s linear infinite;
+}
+@keyframes assistant-spin { to { transform: rotate(360deg); } }
+.assistant-typing { display: flex; gap: 4px; padding: 6px 4px; }
+.assistant-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0.3; animation: assistant-dots 1.2s ease-in-out infinite; }
+.assistant-typing i:nth-child(2) { animation-delay: 0.2s; }
+.assistant-typing i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes assistant-dots { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-status.is-live::before, .assistant-typing i { animation: none; }
+}
+.assistant-chips { display: flex; gap: 6px; margin-top: 8px; }
+.assistant-chips button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line-strong); color: var(--muted); font: inherit; font-size: 0.74rem; cursor: pointer;
+}
+.assistant-chips button:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.assistant-chips button:disabled { opacity: 0.45; cursor: default; }
+/* The foot: options and sources, the composer with its buttons inside, the usage line. */
+.assistant-foot { flex: 0 1 auto; min-height: 0; max-height: 65%; display: flex; flex-direction: column; padding: 8px 12px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+.assistant-options { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 8px; font-size: 0.8rem; }
+.assistant-options > summary { cursor: pointer; color: var(--muted); font-size: 0.76rem; padding: 2px 0; }
+.assistant-panel.is-focused .assistant-options[open] { max-height: min(240px, 28vh); }
+.assistant-options-body { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 2px; }
+.assistant-row { display: flex; align-items: center; gap: 7px; }
+.assistant-row input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.assistant-skill select { padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--text); font: inherit; font-size: 0.8rem; }
+.assistant-docs button, .assistant-history-head button, .assistant-history-confirm button {
+  padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--text);
+  font: inherit; font-size: 0.76rem; cursor: pointer;
+}
+.assistant-docs button:hover:not(:disabled), .assistant-history-head button:hover { border-color: var(--accent); }
+.assistant-docs button:disabled { opacity: 0.5; cursor: default; }
+.assistant-composer {
+  display: flex; flex-direction: column; gap: 4px; flex: none; padding: 8px 8px 6px 12px;
+  background: var(--canvas); border: 1px solid var(--line-strong); border-radius: 12px;
+}
+.assistant-composer:focus-within { border-color: var(--accent); }
+.assistant-composer textarea {
+  display: block; width: 100%; min-height: 22px; max-height: 132px; resize: none; padding: 1px 0; border: 0; outline: none;
+  background: transparent; color: var(--text); font: inherit; font-size: 0.88rem; line-height: 1.45; overflow-y: auto;
+}
+.assistant-panel.is-focused .assistant-composer textarea { min-height: 44px; max-height: min(220px, 24vh); }
+.assistant-composer textarea::placeholder { color: var(--muted); }
+.assistant-composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assistant-hint { font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.assistant-hint kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.66rem; color: var(--muted);
+  background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px;
+}
+.assistant-send, .assistant-stop {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; padding: 0;
+  border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--muted); cursor: pointer;
+}
+.assistant-send:disabled { cursor: default; opacity: 0.6; }
+.assistant-composer.has-text .assistant-send:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.assistant-stop { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.assistant-stop svg { fill: currentColor; }
+.assistant-usage {
+  margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.66rem; color: var(--muted);
+}
+/* The settings sheet: over the body, with Save and Test kept in view at its foot. */
+.assistant-settings { display: flex; flex-direction: column; gap: 10px; font-size: 0.82rem; color: var(--muted); }
+.assistant-settings label:not(.assistant-row), .assistant-field { display: flex; flex-direction: column; gap: 4px; }
+.assistant-settings label:not(.assistant-row) > span:first-child, .assistant-field > label {
+  font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.assistant-settings .assistant-row { color: var(--text); }
+.assistant-settings input[type="text"], .assistant-settings input[type="password"], .assistant-settings select {
+  width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--canvas); color: var(--text); font: inherit; font-size: 0.84rem;
+}
+.assistant-settings input:focus-visible, .assistant-settings select:focus-visible { outline: none; border-color: var(--accent); }
+.assistant-settings input:disabled { opacity: 0.55; }
+.assistant-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; font-size: 0.8rem !important; }
+.assistant-keywrap { position: relative; display: flex; }
+.assistant-keywrap input { flex: 1; padding-right: 36px !important; }
+.assistant-keywrap .assistant-icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.assistant-buttons {
+  position: sticky; bottom: -10px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; background: var(--panel);
+}
+.assistant-buttons button {
+  padding: 6px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-2); color: var(--text);
+  font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.assistant-buttons button:hover:not(:disabled) { border-color: var(--accent); }
+.assistant-buttons button:disabled { opacity: 0.5; cursor: default; }
+.assistant-buttons button.is-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.assistant-buttons button.is-danger, .assistant-history-confirm button.is-danger { color: var(--danger); }
+.assistant-result {
+  display: flex; align-items: flex-start; gap: 7px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-strong);
+  background: var(--panel-2); color: var(--text); font-size: 0.8rem; line-height: 1.45; white-space: pre-line;
+}
+.assistant-result svg { flex: none; margin-top: 2px; }
+.assistant-result.is-ok { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok-ink); }
+.assistant-result.is-warn { border-color: var(--warning); background: var(--warning-soft); color: var(--warning-ink); }
+.assistant-result.is-err { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.assistant-result.is-wait { color: var(--muted); }
+.assistant-privacy { padding-top: 10px; border-top: 1px solid var(--line); }
+/* The saved conversations. */
+.assistant-history { display: flex; flex-direction: column; gap: 8px; }
+.assistant-history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assistant-history-head h3 { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.assistant-history input[type="search"] {
+  padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--canvas); color: var(--text); font: inherit; font-size: 0.84rem;
+}
+.assistant-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.assistant-history-empty { padding: 10px 0; color: var(--muted); font-size: 0.82rem; }
+.assistant-history-row { display: flex; align-items: flex-start; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.assistant-history-row.is-confirming { flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 0.82rem; }
+.assistant-history-row.is-confirming p { margin: 0; }
+.assistant-history-confirm { display: flex; gap: 6px; }
+.assistant-history-open {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 6px 8px; text-align: left;
+  background: none; border: 0; border-radius: 6px; color: var(--text); font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.assistant-history-open:hover { background: var(--panel-2); }
+.assistant-history-open[aria-current="true"] { background: var(--accent-soft); }
+.assistant-history-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.assistant-history-open span { grid-column: 1; color: var(--muted); font-size: 0.74rem; }
+.assistant-history-open time { grid-column: 2; grid-row: 1; color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+.assistant-history-open small { grid-column: 1 / -1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The preview dialog: before and after side by side, the changes, the checks. */
+.assistant-preview-dialog { width: min(900px, calc(100vw - 32px)); max-height: 86vh; }
+.assistant-preview-dialog h3 { margin: 14px 0 6px; font-size: 0.92rem; font-weight: 600; }
+.assistant-preview-dialog h4 { margin: 0 0 4px; font-size: 0.84rem; font-weight: 600; }
+.assistant-preview-dialog ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 0.86rem; }
+.assistant-preview-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.assistant-preview-figure { margin: 0; }
+.assistant-preview-figure figcaption { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.assistant-preview-paper { display: flex; align-items: center; justify-content: center; min-height: 140px; height: 260px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.assistant-preview-paper .diagram-still { display: block; width: 100%; height: 100%; }
+.assistant-preview-outcome, .assistant-preview-removals { margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel-2); }
+.assistant-preview-outcome h3, .assistant-preview-removals h3 { margin-top: 0; }
+.assistant-preview-outcome ul, .assistant-preview-removals ul { list-style: none; padding-left: 0; }
+.assistant-preview-outcome .is-ok { color: var(--ok-ink); }
+.assistant-preview-outcome .is-open, .assistant-preview-checks .is-problem { color: var(--danger); }
+.assistant-preview-outcome .is-new { color: var(--warning-ink); }
+.assistant-preview-removals { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.assistant-preview-checks .is-todo { color: var(--muted); }
+.assistant-preview-actions { position: sticky; bottom: -18px; margin: 14px -18px -18px; padding: 10px 18px 12px; background: var(--panel); border-top: 1px solid var(--line); justify-content: flex-end; align-items: center; }
+.assistant-preview-actions .assistant-note { flex: 1; color: var(--warning-ink); }
+/* While a request runs the workspace and the top bar's controls are inert: they say so by fading a little. */
+.app[data-assistant-busy] .library, .app[data-assistant-busy] .topbar [inert] { opacity: 0.55; }
+.app[data-assistant-busy] .main { cursor: progress; }
+@media (max-width: 759px) {
+  .assistant-panel, .assistant-panel.is-focused:not(.is-folded), .assistant-panel.is-sheet:not(.is-folded) {
+    top: 0; right: 0; bottom: 0; left: 0; width: 100vw; max-width: none; height: auto; max-height: none; border-radius: 0; border: 0;
+  }
+  .assistant-head { cursor: default; touch-action: auto; }
+  .assistant-cards button { min-height: 40px; }
+  .assistant-icon-btn { width: 36px; height: 36px; }
+  .assistant-preview-pair { grid-template-columns: 1fr; }
+}
+
+/* Assistant documents picker (src/assistant/documents/DocumentsPicker.tsx). */
+.assistant-docs { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-radius: var(--r-control); }
+.assistant-docs.is-over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
+.assistant-docs-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 0.85rem; }
+.assistant-docs-buttons { display: flex; gap: 4px; flex-wrap: wrap; }
+.assistant-docs-note, .assistant-docs-summary, .assistant-docs-status { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.assistant-docs-status:empty { display: none; }
+.assistant-docs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
+.assistant-doc { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--panel); font-size: 0.82rem; }
+.assistant-doc-name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.assistant-doc-count, .assistant-doc-warning { grid-column: 1; font-size: 0.74rem; color: var(--muted); }
+.assistant-doc-warning { color: var(--warning-ink); }
+.assistant-doc-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
+.assistant-docs-issues { font-size: 0.78rem; color: var(--warning-ink); background: var(--warning-soft); border-radius: var(--r-control); padding: 4px 8px; }
+.assistant-docs-issues p { margin: 0 0 2px; }
+.assistant-docs-issues ul { margin: 0; padding-left: 16px; overflow-wrap: anywhere; }
+.assistant-docs-preview { width: min(640px, calc(100vw - 32px)); }
+.assistant-docs-text { max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 8px; background: var(--panel-2); border-radius: var(--r-control); font-size: 0.8rem; }

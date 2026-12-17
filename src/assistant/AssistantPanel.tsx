@@ -1,347 +1,454 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import type { Design } from "../design/types";
+// The assistant's floating card (ruling R213, after Schematica's panel): the
+// header (badge, title, history, new thread, settings, fold, close) that is
+// also its handle, the provider status line, then the body (the intro and the
+// action cards on an empty thread, the thread, or the settings sheet or the
+// saved conversations over it) and the foot (options and sources, the
+// composer, the usage line). Below 760 px it is a full-screen overlay.
+//
+// Mounted on first open and kept for the session: closing only hides it (and
+// stops a request), so the thread and an unremembered key live on.
+
+import {
+  ArrowUp, BookOpen, Cable, ChevronDown, ChevronUp, ClipboardCheck, CodeXml, FileText, History, LayoutDashboard,
+  MessageSquarePlus, SlidersHorizontal, Sparkles, Square, Wrench, X, Zap, type LucideIcon,
+} from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { runChecks, type Warning } from "../checks";
 import { useWarningsHidden } from "../challenges/hiding";
-import { ASSISTANT, PANEL } from "../i18n/assistant";
-import { ASSISTANT_EDIT, type AssistantEditMessages } from "../i18n/assistantEdit";
-import { CHANGES_SHOWN, type Proposal } from "./changes";
+import type { Design } from "../design/types";
+import { PANEL } from "../i18n/assistant";
+import { ASSISTANT_PANEL } from "../i18n/assistantPanel";
 import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import type { Lang } from "../i18n/lang";
-import Answer from "./Answer";
-import { PRESETS, checkBaseUrl, type PresetId } from "./providers";
-import { hostOf, presetSettings, setupReady, useAssistant, type Failure, type Msg } from "./useAssistant";
+import { getPart } from "../parts/catalog";
+import type { CustomPartSpec } from "../parts/custom";
+import { NARROW, useMedia } from "../ui/useMedia";
+import { DocumentsPicker } from "./documents/DocumentsPicker";
+import { HistoryList } from "./HistoryList";
+import { PreviewDialog } from "./PreviewDialog";
+import { SettingsSheet } from "./SettingsSheet";
+import { SKILL_IDS, type SkillId } from "./skills";
+import { Thread } from "./Thread";
+import { useAssistant, providerName } from "./useAssistant";
+import { useFloating } from "./useFloating";
+import { estimateCost } from "./usage";
 
-const MODELS: Partial<Record<PresetId, string[]>> = {
-  claude: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"],
-  deepseek: ["deepseek-chat", "deepseek-reasoner"],
-  "qwen-cn": ["qwen-plus", "qwen-max", "qwen-turbo"],
-  "qwen-intl": ["qwen-plus", "qwen-max", "qwen-turbo"],
-  openai: ["gpt-4o", "gpt-4o-mini"],
-};
+/** The eight cards, in Schematica's two columns. */
+const CARDS: { id: SkillId; icon: LucideIcon }[] = [
+  { id: "build", icon: LayoutDashboard },
+  { id: "fix", icon: Wrench },
+  { id: "review", icon: ClipboardCheck },
+  { id: "wire", icon: Cable },
+  { id: "power", icon: Zap },
+  { id: "part", icon: FileText },
+  { id: "code", icon: CodeXml },
+  { id: "explain", icon: BookOpen },
+];
 
-/** The panel's top: just below the top bar's real bottom (it can grow), with the same 8 px gutter as its other edges. */
-function useBarBottom(open: boolean): number | null {
-  const [top, setTop] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const bar = document.querySelector(".topbar");
-    if (!bar) return;
-    const measure = () => setTop(Math.round(bar.getBoundingClientRect().bottom) + 8);
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-    ro?.observe(bar);
-    return () => {
-      window.removeEventListener("resize", measure);
-      ro?.disconnect();
-    };
-  }, [open]);
-  return top;
-}
+/** A message raised elsewhere in the app: a warning's "Ask the assistant" or "Fix"; `n` changes with each one. */
+export type AssistantRequest = { text: string; targets?: Warning[]; n: number };
 
-/**
- * Mounted on first open and kept for the session: closing only hides it, so the
- * chat and an un-remembered key survive until another design opens or the page reloads.
- */
-export default function AssistantPanel({
-  design,
-  lang,
-  open = true,
-  onClose,
-  readOnly = false,
-  onApply,
-  ask,
-}: {
+type Props = {
   design: Design;
   lang: Lang;
   open?: boolean;
   onClose: () => void;
-  /** The open design is a shared copy: the assistant can read it and answer, never change it. */
+  /** The open design is a shared copy: the assistant reads it and answers, never changes it. */
   readOnly?: boolean;
-  /** Puts an applied proposal into the open design, as one undo step. */
+  /** The selected part's id. */
+  selected?: string | null;
+  /** The design's warnings, as the app has them (the Fix card's targets). */
+  warnings?: Warning[];
+  request?: AssistantRequest | null;
   onApply?: (next: Design) => void;
-  /** A question raised elsewhere in the app (a warning's "Ask the assistant"); `n` changes with each one. */
-  ask?: { text: string; n: number } | null;
-}) {
+  onUndo?: () => void;
+  onHighlight?: (h: { parts: string[]; wires: string[] } | null, on?: Design) => void;
+  onSaveOwnParts?: (specs: CustomPartSpec[]) => string[] | void;
+  /** A request is running: the app keeps the design still meanwhile. */
+  onBusy?: (busy: boolean) => void;
+};
+
+export default function AssistantPanel({ design, lang, open = true, onClose, readOnly = false, selected = null, warnings: given, request, onApply, onUndo, onHighlight, onSaveOwnParts, onBusy }: Props) {
   const m = PANEL[lang];
-  const e = ASSISTANT_EDIT[lang];
-  const a = useAssistant(design, lang, { readOnly, onApply });
+  const t = ASSISTANT_PANEL[lang];
+  const a = useAssistant(design, lang, { readOnly, selected, onApply, onUndo, onHighlight, onSaveOwnParts, onBusy });
   const paused = useWarningsHidden();
-  const [draft, setDraft] = useState("");
+  const narrow = useMedia(NARROW);
+  const root = useRef<HTMLElement>(null);
+  const floating = useFloating(root, { open, enabled: !narrow });
   const composer = useRef<HTMLTextAreaElement>(null);
-  const keyField = useRef<HTMLInputElement>(null);
-  const log = useRef<HTMLDivElement>(null);
+  const hintId = useId();
+  // Focus was inside the card when a request began: the composer is disabled while it runs, so focus falls to the page, and comes back when it ends.
+  const focusInside = useRef(false);
+  const body = useRef<HTMLDivElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(true);
+  const empty = a.items.length === 0;
+  const focused = !empty || a.composer.trim() !== "" || a.busy;
 
-  const label = (id: PresetId) => m.preset[id] ?? PRESETS[id].label;
-  const provider = (() => {
-    if (a.settings.preset !== "custom") return label(a.settings.preset);
-    try {
-      return new URL(a.settings.baseUrl.trim()).host || m.customName;
-    } catch {
-      return m.customName;
-    }
-  })();
-
-  const top = useBarBottom(open);
+  // The options fold away once a conversation starts, as Schematica's do; the maker can open them again.
+  const wasEmpty = useRef(empty);
   useEffect(() => {
-    if (open) (a.view === "chat" ? composer.current : keyField.current)?.focus();
-  }, [a.view, open]);
+    if (wasEmpty.current && !empty) setOptionsOpen(false);
+    wasEmpty.current = empty;
+  }, [empty]);
+
+  const provider = providerName(a.settings, lang);
+  const meta = `${provider} · ${a.settings.model || t.noModel}`;
+
+  useEffect(() => {
+    if (open && a.view === "chat" && !floating.folded) composer.current?.focus();
+  }, [a.view, open, floating.folded]);
+  // A request ended: put focus back in the composer, but only if it was in the card and nothing else has taken it since.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    const ended = wasBusy.current && !a.busy;
+    wasBusy.current = a.busy;
+    if (!ended || !open || !focusInside.current || a.view !== "chat" || floating.folded) return;
+    const at = document.activeElement;
+    // A control that went disabled under focus (the Send button) keeps it in some engines and not in others.
+    if (!at || at === document.body || at === composer.current || (at as HTMLButtonElement).disabled) composer.current?.focus();
+  }, [a.busy, a.view, open, floating.folded]);
   const { stop } = a;
   useEffect(() => {
     if (!open) stop("closed");
   }, [open, stop]);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (el && a.view === "chat") el.scrollTop = el.scrollHeight;
+  }, [a.items, a.view]);
+  // The composer grows with its text up to a few lines, then scrolls.
+  useLayoutEffect(() => {
+    const el = composer.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight || 0, focused ? 220 : 132)}px`;
+  }, [a.composer, focused]);
+
+  // A message from elsewhere in the app: sent at once when ready, else left in the box.
+  const handled = useRef(0);
+  const { send, queue, busy, pending } = a;
   useEffect(() => {
-    log.current?.scrollTo?.({ top: log.current.scrollHeight });
-  }, [a.messages]);
+    if (!request || request.n === handled.current) return;
+    handled.current = request.n;
+    if (paused) return;
+    if (busy || pending) {
+      if (request.targets?.length) queue(request.text, request.targets);
+      else a.setComposer(request.text);
+      return;
+    }
+    void send(request.text, { targets: request.targets, skill: request.targets?.length ? "fix" : undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, paused, busy, pending, send, queue]);
+
+  const warnings = useMemo(() => given ?? (open ? runChecks(design, lang) : []), [given, design, lang, open]);
+  // A card's word when it has nothing to do (Fix with no warnings); gone with the next change of the box.
+  const [cardNote, setCardNote] = useState("");
+  useEffect(() => setCardNote(""), [a.composer, a.items.length]);
+
+  const submit = (text: string) => {
+    if (!text.trim() || a.busy || a.pending || paused) return;
+    void a.send(text);
+  };
+  const card = (id: SkillId) => {
+    const p = t.prompts;
+    switch (id) {
+      case "build":
+        a.fill(p.build, "build");
+        return composer.current?.focus();
+      case "part":
+        a.fill(p.part, "part");
+        setOptionsOpen(true);
+        return composer.current?.focus();
+      case "wire": {
+        const part = selected ? design.parts.find((x) => x.id === selected) : undefined;
+        if (part && getPart(part.type)?.category !== "Boards") return void a.send(p.wire(part.name), { skill: "wire" });
+        a.fill(p.wireAsk, "wire");
+        return composer.current?.focus();
+      }
+      case "fix":
+        if (!warnings.length) return setCardNote(t.noWarnings);
+        return void a.send(p.fix, { targets: warnings, skill: "fix" });
+      default:
+        return void a.send(p[id], { skill: id });
+    }
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    // Escape inside a dialog (the document preview, the changes preview) belongs to that dialog.
+    if ((e.target as HTMLElement | null)?.closest?.("dialog")) return;
     onClose();
     // The diagram listens on the window: don't let it also cancel a waiting wire.
     e.preventDefault();
     e.stopPropagation();
   };
-  const submit = (text: string) => {
-    if (!text.trim() || a.streaming || paused) return;
-    setDraft("");
-    void a.send(text);
-  };
-  // A question from a warning: sent at once when the chat is ready, else left in the box for after setup.
-  const asked = useRef(0);
-  const { view, streaming, send } = a;
-  useEffect(() => {
-    if (!ask || ask.n === asked.current) return;
-    asked.current = ask.n;
-    if (view === "chat" && !streaming) void send(ask.text);
-    else setDraft(ask.text);
-  }, [ask, view, streaming, send]);
-  const noteText = (n: NonNullable<Msg["note"]>) => (n === "toolless" ? e.toolless : n === "refusal" ? e.refusal : e.rounds(n.rounds));
-  const failText = (f: Failure) =>
-    f.kind === "unreachable" ? m.unreachable(provider)
-    : f.kind === "key" ? m.keyRejected(provider)
-    : f.kind === "rate" ? m.rate(provider)
-    : f.kind === "stream" ? m.streamError(f.detail)
-    : m.other(f.status, f.detail ?? "");
 
-  const urlBad = a.settings.kind === "openai" && a.settings.baseUrl.trim() !== "" && checkBaseUrl(a.settings.baseUrl) !== "ok";
-  const privacy = <p className="assistant-note">{m.privacy(provider)}</p>;
+  const usageLine = (() => {
+    const last = a.lastUsage;
+    if (!last) return "";
+    const priced = a.settings.kind === "anthropic";
+    const totals = a.totals;
+    const thread = t.usage(totals.input, totals.output, totals.cacheRead, last.usage && priced ? last.threadCost : priced ? estimateCost(a.settings.model, totals) : null);
+    if (!last.usage) return t.usageThread(thread);
+    return t.usageLast(t.usage(last.usage.input, last.usage.output, last.usage.cacheRead, last.lastCost), thread);
+  })();
+
+  const sources = a.docs.contextInfo.entries.length;
+  const headButtons = !floating.folded;
 
   return (
-    <section
-      className="assistant-panel"
-      role="region"
-      aria-label={m.title}
-      hidden={!open}
-      style={top === null ? undefined : ({ "--assistant-top": `${top}px` } as CSSProperties)}
-      onKeyDown={onKeyDown}
-    >
-      <header className="assistant-head">
-        <h2>{m.title}</h2>
-        <div className="assistant-actions">
-          {a.view === "chat" && (
-            <>
-              <button type="button" className="icon-btn" onClick={() => { a.reset(); setDraft(""); composer.current?.focus(); }}>{m.newChat}</button>
-              <button type="button" className="icon-btn" aria-label={m.settings} title={m.settings} onClick={() => { a.stop(); a.setView("setup"); }}>⚙</button>
-            </>
+    <>
+      <section
+        ref={root}
+        className={`assistant-panel${floating.folded ? " is-folded" : ""}${focused ? " is-focused" : ""}${a.view !== "chat" ? " is-sheet" : ""}${floating.moved ? " is-moved" : ""}`}
+        role="region"
+        aria-label={m.title}
+        hidden={!open}
+        style={floating.style}
+        onKeyDown={onKeyDown}
+        onFocusCapture={() => {
+          focusInside.current = true;
+        }}
+        onBlurCapture={(e) => {
+          const to = e.relatedTarget as Node | null;
+          // A control going disabled under focus is not the maker leaving.
+          if (!to && (e.target as HTMLInputElement).disabled) return;
+          focusInside.current = !!to && !!root.current?.contains(to);
+        }}
+        data-assistant-panel=""
+        data-busy={a.busy ? "" : undefined}
+      >
+        <div
+          className={`assistant-head${floating.dragging ? " is-dragging" : ""}`}
+          tabIndex={narrow ? undefined : 0}
+          role={narrow ? undefined : "group"}
+          aria-label={narrow ? undefined : t.move}
+          aria-roledescription={narrow ? undefined : t.moveRole}
+          aria-describedby={narrow ? undefined : `${hintId}`}
+          onPointerDown={floating.onPointerDown}
+          onKeyDown={floating.onKeyDown}
+          data-assistant-handle=""
+        >
+          {!narrow && (
+            <span id={hintId} className="sr-only">
+              {t.moveHint}
+            </span>
           )}
-          <button type="button" className="icon-btn" aria-label={m.close} title={m.close} onClick={onClose}>×</button>
+          <span className="assistant-badge" aria-hidden>
+            <Sparkles size={14} />
+          </span>
+          <h2>{m.title}</h2>
+          {headButtons && (
+            <span className="assistant-tools">
+              <button
+                type="button"
+                className={`assistant-icon-btn${a.view === "history" ? " is-active" : ""}`}
+                aria-label={t.history}
+                title={t.history}
+                aria-expanded={a.view === "history"}
+                disabled={a.busy || !!a.pending}
+                onClick={() => a.openHistory(a.view !== "history")}
+              >
+                <History aria-hidden size={15} />
+              </button>
+              <button
+                type="button"
+                className="assistant-icon-btn"
+                aria-label={t.newThread}
+                title={t.newThread}
+                disabled={a.busy || !!a.pending}
+                onClick={() => {
+                  a.reset();
+                  composer.current?.focus();
+                }}
+              >
+                <MessageSquarePlus aria-hidden size={15} />
+              </button>
+              <button
+                type="button"
+                className={`assistant-icon-btn${a.view === "setup" ? " is-active" : ""}`}
+                aria-label={m.settings}
+                title={m.settings}
+                aria-expanded={a.view === "setup"}
+                onClick={() => a.setView(a.view === "setup" ? "chat" : "setup")}
+              >
+                <SlidersHorizontal aria-hidden size={15} />
+              </button>
+            </span>
+          )}
+          {!narrow && (
+            <button
+              type="button"
+              className="assistant-icon-btn"
+              aria-label={floating.folded ? t.unfold : t.fold}
+              title={floating.folded ? t.unfold : t.fold}
+              aria-expanded={!floating.folded}
+              onClick={() => floating.setFolded(!floating.folded)}
+            >
+              {floating.folded ? <ChevronUp aria-hidden size={15} /> : <ChevronDown aria-hidden size={15} />}
+            </button>
+          )}
+          <button type="button" className="assistant-icon-btn" aria-label={m.close} title={t.closeTitle} onClick={onClose}>
+            <X aria-hidden size={15} />
+          </button>
         </div>
-      </header>
-
-      {a.view === "setup" ? (
-        <form className="assistant-setup" onSubmit={(e) => { e.preventDefault(); a.start(); }}>
-          <label>{m.provider}
-            <select value={a.settings.preset} onChange={(e) => {
-                const next = presetSettings(e.target.value as PresetId);
-                if (hostOf(next) !== hostOf(a.settings)) a.setKey("");
-                a.setSettings(next);
-              }}>
-              {(Object.keys(PRESETS) as PresetId[]).map((id) => <option key={id} value={id}>{label(id)}</option>)}
-            </select>
-          </label>
-          {a.settings.kind === "openai" && (
-            <label>{m.baseUrl}
-              <input type="text" value={a.settings.baseUrl} spellCheck={false} onChange={(e) => {
-                  const next = { ...a.settings, baseUrl: e.target.value };
-                  // A key typed for one host never follows the address to another.
-                  if (hostOf(next) !== hostOf(a.settings)) a.setKey("");
-                  a.setSettings(next);
-                }} />
-              {urlBad && <span className="field-error">{m.baseUrlBad}</span>}
-            </label>
-          )}
-          {a.settings.preset === "ollama" && <p className="assistant-note">{m.ollamaNote}</p>}
-          <label>{m.model}
-            <input type="text" list="assistant-models" value={a.settings.model} spellCheck={false} onChange={(e) => a.setSettings({ ...a.settings, model: e.target.value })} />
-            <datalist id="assistant-models">{(MODELS[a.settings.preset] ?? []).map((x) => <option key={x} value={x} />)}</datalist>
-          </label>
-          <label>{m.key}
-            <input ref={keyField} type="password" autoComplete="off" spellCheck={false} value={a.key} onChange={(e) => a.setKey(e.target.value)} />
-          </label>
-          <label className="assistant-check">
-            <input type="checkbox" checked={a.remember} onChange={(e) => a.setRemember(e.target.checked)} />
-            <span>{m.remember}</span>
-          </label>
-          <p className="assistant-hint">{m.rememberHint}</p>
-          {privacy}
-          <div className="assistant-actions">
-            <button type="submit" className="icon-btn primary" disabled={!setupReady(a.settings, a.key)}>{m.start}</button>
-            <button type="button" className="icon-btn danger" onClick={a.forgetKey}>{m.forgetKey}</button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <div className="assistant-log" ref={log}>
-            {a.messages.length === 0 && (
-              <>
-                {privacy}
-                <div className="assistant-starters">
-                  {m.starters.map((s) => <button key={s} type="button" className="icon-btn" disabled={paused} onClick={() => submit(s)}>{s}</button>)}
-                  {a.canEdit && !readOnly && e.actions.map((x) => (
-                    <button
-                      key={x.label}
-                      type="button"
-                      className="icon-btn assistant-action"
-                      data-assistant-action=""
-                      onClick={() => {
-                        if (x.send) return submit(x.prompt);
-                        setDraft(x.prompt);
-                        composer.current?.focus();
-                      }}
-                    >
-                      {x.label}
-                    </button>
-                  ))}
-                </div>
-              </>
+        {!floating.folded && (
+          <>
+            <button
+              type="button"
+              className="assistant-meta"
+              data-state={a.connection}
+              data-assistant-status=""
+              title={t.statusTitle(meta, t.states[a.connection])}
+              onClick={() => a.setView("setup")}
+            >
+              <i className="assistant-dot" aria-hidden />
+              <span>
+                {provider} · <code>{a.settings.model || t.noModel}</code>
+              </span>
+              <em>{t.states[a.connection]}</em>
+            </button>
+            {a.historyFailed && a.view !== "history" && (
+              <p className="assistant-note is-warn assistant-banner" role="status">
+                {t.historyFailed}
+              </p>
             )}
-            {a.messages.map((msg, i) => {
-              const last = i === a.messages.length - 1;
-              return (
-                <div key={i} className={`assistant-msg ${msg.role}`}>
-                  <span className="assistant-who">{msg.role === "user" ? m.you : m.assistant}</span>
-                  {!!msg.steps?.length && (
-                    <details className="assistant-steps" data-assistant-steps="" open={a.streaming && last}>
-                      <summary>{e.steps} ({msg.steps.length})</summary>
-                      <ol>{msg.steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
-                    </details>
+            <div className="assistant-body" ref={body}>
+              {a.view === "setup" ? (
+                <SettingsSheet
+                  lang={lang}
+                  settings={a.settings}
+                  keyValue={a.key}
+                  onSave={a.saveSetup}
+                  onProbe={a.recordProbe}
+                  onForget={a.forgetKey}
+                  notice={a.setupNote}
+                />
+              ) : a.view === "history" ? (
+                <HistoryList
+                  lang={lang}
+                  list={a.conversations()}
+                  current={a.sessionId()}
+                  failed={a.historyFailed}
+                  onOpen={a.openConversation}
+                  onDelete={a.deleteConversation}
+                  onBack={() => a.openHistory(false)}
+                />
+              ) : (
+                <>
+                  {/* While a challenge hides the warnings the assistant waits: it reads the checks, and would name the fault. */}
+                  {paused && (
+                    <p className="assistant-note" data-assistant-paused="">
+                      {CHALLENGE_LEAD[lang].assistantOff}
+                    </p>
                   )}
-                  {msg.role === "user" ? (
-                    <p className="assistant-user">{msg.content}</p>
-                  ) : msg.content ? (
-                    <Answer text={msg.content} />
-                  ) : a.streaming && last ? (
-                    <p className="assistant-thinking">{m.thinking}</p>
-                  ) : null}
-                  {msg.note && <p className="assistant-note" data-assistant-note="">{noteText(msg.note)}</p>}
-                  {msg.proposal && (
-                    <ProposalCard
-                      proposal={msg.proposal}
-                      text={e.proposal}
-                      lang={lang}
-                      stale={msg.proposal.base !== design || readOnly}
-                      onApply={() => a.settle(i, "apply")}
-                      onDiscard={() => a.settle(i, "discard")}
-                    />
+                  {!focused && !paused && (
+                    <div className="assistant-cards">
+                      <p className="assistant-intro">{t.intro}</p>
+                      {CARDS.map(({ id, icon: Icon }) =>
+                        readOnly && (id === "build" || id === "fix" || id === "wire" || id === "part") ? null : (
+                          <button key={id} type="button" data-assistant-action={id} aria-label={t.skillName[id]} title={t.skillDesc[id]} onClick={() => card(id)}>
+                            <Icon aria-hidden size={13} />
+                            <span>
+                              <b>{t.skillName[id]}</b>
+                              <small>{t.skillDesc[id]}</small>
+                            </span>
+                          </button>
+                        ),
+                      )}
+                      {cardNote && (
+                        <p className="assistant-card-note" role="status">
+                          {cardNote}
+                        </p>
+                      )}
+                    </div>
                   )}
-                  {msg.cutOff && <p className="assistant-note">{ASSISTANT[lang].cutShort}</p>}
-                  {msg.stopped && <p className="assistant-note">{ASSISTANT[lang].stoppedOnClose}</p>}
-                </div>
-              );
-            })}
-            {a.failure && <p className="dialog-error" role="alert">{failText(a.failure)}</p>}
-          </div>
-          {/* While a challenge hides the warnings the assistant waits: it reads the checks, and would name the fault. */}
-          {paused && <p className="assistant-note" data-assistant-paused="">{CHALLENGE_LEAD[lang].assistantOff}</p>}
-          {!readOnly && !paused && (
-            <label className="assistant-check assistant-edit-toggle" title={e.canEditHint}>
-              <input type="checkbox" checked={a.canEdit} disabled={a.streaming} onChange={(ev) => a.setCanEdit(ev.target.checked)} />
-              <span>{e.canEdit}</span>
-            </label>
-          )}
-          {!paused && <form className="assistant-composer" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
-            <textarea
-              ref={composer}
-              rows={2}
-              aria-label={m.composer}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  submit(draft);
-                }
-              }}
-            />
-            {a.streaming ? (
-              <button type="button" className="icon-btn" onClick={() => a.stop()}>{m.stop}</button>
-            ) : (
-              <button type="submit" className="icon-btn primary" disabled={!draft.trim()}>{m.send}</button>
+                  {a.resumed && <p className="assistant-note assistant-banner">{t.reopened}</p>}
+                  <div className="assistant-thread" role="log" aria-busy={a.busy}>
+                    <Thread items={a.items} busy={a.busy} design={design} lang={lang} onUndo={a.undoReply} onShow={a.showChanges} />
+                  </div>
+                </>
+              )}
+            </div>
+            {a.view === "chat" && !paused && (
+              <div className="assistant-foot">
+                <details className="assistant-options" open={optionsOpen} onToggle={(e) => setOptionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
+                  <summary>
+                    {t.options}
+                    {sources > 0 && t.sourceCount(sources)}
+                  </summary>
+                  <div className="assistant-options-body">
+                    {!readOnly && (
+                      <label className="assistant-row">
+                        <input type="checkbox" checked={a.preview} onChange={(e) => a.setPreview(e.target.checked)} data-assistant-preview-switch="" />
+                        <span>{t.previewSwitch}</span>
+                      </label>
+                    )}
+                    <DocumentsPicker docs={a.docs} />
+                    <label className="assistant-row assistant-skill">
+                      <span>{t.skill}</span>
+                      <select value={a.skill} disabled={a.busy} onChange={(e) => a.setSkill(e.target.value as SkillId | "auto")}>
+                        <option value="auto">{t.automatic}</option>
+                        {SKILL_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            {t.skillName[id]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </details>
+                <form
+                  className={`assistant-composer${a.composer.trim() ? " has-text" : ""}`}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit(a.composer);
+                  }}
+                >
+                  <textarea
+                    ref={composer}
+                    rows={1}
+                    aria-label={t.composer}
+                    placeholder={t.placeholder}
+                    value={a.composer}
+                    disabled={a.busy}
+                    onChange={(e) => a.setComposer(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        submit(a.composer);
+                      }
+                    }}
+                  />
+                  <div className="assistant-composer-row">
+                    <span className="assistant-hint">
+                      <kbd>Enter</kbd> {t.hintSend} · <kbd>Shift</kbd>+<kbd>Enter</kbd> {t.hintBreak}
+                    </span>
+                    {a.busy ? (
+                      <button type="button" className="assistant-stop" aria-label={m.stop} title={t.stopTitle} onClick={() => a.stop("user")}>
+                        <Square aria-hidden size={11} />
+                      </button>
+                    ) : (
+                      <button type="submit" className="assistant-send" aria-label={m.send} title={t.sendTitle} disabled={!a.composer.trim() || !!a.pending || !!a.docs.importing}>
+                        <ArrowUp aria-hidden size={15} />
+                      </button>
+                    )}
+                  </div>
+                </form>
+                {usageLine && (
+                  <div className="assistant-usage" data-assistant-usage="" title={usageLine}>
+                    {usageLine}
+                  </div>
+                )}
+              </div>
             )}
-          </form>}
-        </>
-      )}
-      <div className="sr-only" aria-live="polite">{a.announce}</div>
-    </section>
-  );
-}
-
-/**
- * What the assistant proposes: the changes in words, the checks before and
- * after, the diagram with the changes on request, and the two buttons. The
- * design is untouched until Apply, and Apply is refused once the design has
- * moved on from the one the proposal was made from.
- */
-function ProposalCard({
-  proposal: p,
-  text: t,
-  lang,
-  stale,
-  onApply,
-  onDiscard,
-}: {
-  proposal: Proposal;
-  text: AssistantEditMessages["proposal"];
-  lang: Lang;
-  stale: boolean;
-  onApply(): void;
-  onDiscard(): void;
-}) {
-  const [picture, setPicture] = useState<string | null>(null);
-  const shown = p.changes.slice(0, CHANGES_SHOWN);
-  const worse = p.after.problems > p.before.problems;
-  const pending = p.status === "pending";
-  const showPicture = () => {
-    // The export's drawing of the draft, shown as an image: an image runs no script, whatever a part is named.
-    void import("../export/diagramSvg").then(({ diagramSvg }) => setPicture(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(diagramSvg(p.draft, lang))}`));
-  };
-  return (
-    <section className={`assistant-proposal is-${p.status}`} data-proposal={p.status} aria-label={t.title}>
-      <h3>{t.title}</h3>
-      <ul>
-        {shown.map((c, i) => <li key={i}>{c}</li>)}
-        {p.changes.length > shown.length && <li className="assistant-more">{t.more(p.changes.length - shown.length)}</li>}
-      </ul>
-      <p className={`assistant-checks${worse ? " is-worse" : ""}`} data-proposal-checks="">
-        {t.checks(p.before.problems, p.before.todos, p.after.problems, p.after.todos)}
-      </p>
-      {picture ? (
-        <img className="assistant-preview" src={picture} alt={t.previewAlt} />
-      ) : (
-        <button type="button" className="icon-btn assistant-preview-btn" data-proposal-preview="" onClick={showPicture}>{t.preview}</button>
-      )}
-      {pending && !stale && (
-        <>
-          <div className="assistant-actions">
-            <button type="button" className="icon-btn primary" data-proposal-apply="" onClick={onApply}>{t.apply}</button>
-            <button type="button" className="icon-btn" data-proposal-discard="" onClick={onDiscard}>{t.discard}</button>
-          </div>
-          <p className="assistant-hint">{t.pendingHint}</p>
-        </>
-      )}
-      {pending && stale && <p className="assistant-note" role="status">{t.stale}</p>}
-      {p.status === "applied" && <p className="assistant-note is-ok">{t.applied}</p>}
-      {p.status === "discarded" && <p className="assistant-note">{t.discarded}</p>}
-      {p.status === "stale" && <p className="assistant-note">{t.stale}</p>}
-    </section>
+          </>
+        )}
+        <div className="sr-only" aria-live="polite">
+          {open ? a.announce : ""}
+        </div>
+      </section>
+      {a.pending && <PreviewDialog proposal={a.pending.proposal} design={design} readOnly={readOnly} lang={lang} onSettle={a.settle} />}
+    </>
   );
 }

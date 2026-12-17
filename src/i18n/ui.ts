@@ -262,6 +262,9 @@ export interface UiMessages {
     ask: string;
     /** The question that button sends. */
     askPrompt(what: string): string;
+    /** The row's "Fix": the assistant fixes this warning, and the result always previews (R213). */
+    fixWith: string;
+    fixPrompt(what: string): string;
     footer: string;
   };
   panel: {
@@ -605,6 +608,9 @@ const en: UiMessages = {
     learnMore: "Learn more",
     ask: "Ask the assistant",
     askPrompt: (what) => `Explain this warning and propose a fix for it, changing nothing else: “${what}”`,
+    fixWith: "Fix",
+    fixPrompt: (what) =>
+      `Fix this warning: “${what}” Change only what it needs; leave the rest of the design as it is. Don't delete or disconnect anything to clear it; if the fix needs something the design doesn't give, change nothing and say what is needed.`,
     footer: "These checks catch common mistakes. They don't guarantee a design is safe.",
   },
   panel: {
@@ -943,6 +949,8 @@ const zh: UiMessages = {
     learnMore: "了解更多",
     ask: "询问助手",
     askPrompt: (what) => `解释这条警告并提出修复方案，不要改动其他地方：“${what}”`,
+    fixWith: "修复",
+    fixPrompt: (what) => `修复这条警告：“${what}”只改它需要改的地方，设计的其他部分保持原样。不要为了消除它而删除或断开任何东西；如果修复需要设计里没有的信息，就什么都不改，并说明需要什么。`,
     footer: "这些检查能发现常见错误，但不能保证设计一定安全。",
   },
   panel: {

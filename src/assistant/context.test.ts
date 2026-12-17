@@ -5,7 +5,7 @@ import type { Design } from "../design/types";
 import { strayEnglish } from "../i18n/testing";
 import { obstacleCar } from "../examples/obstacleCar";
 import { runChecks } from "../checks";
-import { assistantContext, CONTEXT_MAX, systemPrompt, trimHistory } from "./context";
+import { assistantContext, CONTEXT_MAX, trimHistory } from "./context";
 
 describe("assistantContext", () => {
   const d = obstacleCar("en");
@@ -53,19 +53,6 @@ describe("assistantContext", () => {
     const text = assistantContext(newDesign("Empty"), "en");
     expect(text).toContain("(no parts yet)");
     expect(text).toContain("(no warnings)");
-  });
-});
-
-describe("systemPrompt", () => {
-  it("has the instructions and the context; Chinese adds the answer-in line", () => {
-    const d = obstacleCar("en");
-    const en = systemPrompt(d, "en");
-    expect(en).toContain("cannot change the design");
-    expect(en).toContain(d.name);
-    expect(en).not.toContain("Simplified Chinese");
-    const zh = systemPrompt(obstacleCar("zh"), "zh");
-    expect(zh).toContain("Answer in Simplified Chinese");
-    expect(zh).toContain("设计名称");
   });
 });
 

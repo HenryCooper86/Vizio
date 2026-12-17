@@ -6,6 +6,7 @@
 // card), docked above the bottom panel on a phone, where its text folds
 // away. It never handles Escape, and every control is a native button.
 
+import { ASSISTANT_MOVED } from "../ui/assistantPlace";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
@@ -77,7 +78,12 @@ export default function ChallengeCard(p: Props) {
   useEffect(() => {
     const bump = () => setTick((n) => n + 1);
     window.addEventListener("resize", bump);
-    return () => window.removeEventListener("resize", bump);
+    // The floating assistant moved or folded: the card keeps off it.
+    window.addEventListener(ASSISTANT_MOVED, bump);
+    return () => {
+      window.removeEventListener("resize", bump);
+      window.removeEventListener(ASSISTANT_MOVED, bump);
+    };
   }, []);
   useLayoutEffect(() => {
     const vw = window.innerWidth;

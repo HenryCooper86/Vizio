@@ -33,43 +33,67 @@ async function editingClaude(page: Page, ops: unknown[], answer: string) {
   return bodies;
 }
 
-test("the assistant proposes a servo; nothing changes until Apply, and Undo takes it back", async ({ page }) => {
+test("the assistant drafts a servo: the preview shows it, nothing changes until Apply, and Undo takes it back", async ({ page }) => {
   const bodies = await editingClaude(
     page,
     [
       { op: "add_part", type: "sg90", ref: "s", name: "Pan servo" },
       { op: "connect", from: { part: "s", pin: "signal" }, to: { part: "Arduino Uno R3", pin: "D9" } },
     ],
-    "I've proposed a pan servo on D9.",
+    "I've added a pan servo on D9.",
   );
   await page.goto("/");
-  await expect(page.locator("[data-part]").first()).toBeVisible();
-  const before = await page.locator("[data-part]").count();
+  const parts = page.locator(".body [data-part]");
+  await expect(parts.first()).toBeVisible();
+  const before = await parts.count();
   await page.getByRole("button", { name: "Assistant" }).click();
   const panel = page.getByRole("region", { name: "Assistant" });
-  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
-  await panel.getByRole("button", { name: "Start" }).click();
-  await panel.getByRole("textbox", { name: "Ask about your design" }).fill("add a pan servo on D9");
+  await panel.getByLabel("Key", { exact: true }).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByRole("textbox", { name: "Message the assistant" }).fill("add a pan servo on D9");
   await panel.getByRole("button", { name: "Send" }).click();
 
-  const proposal = panel.locator("[data-proposal]");
-  await expect(proposal).toContainText("Add Pan servo");
-  await expect(proposal).toContainText("Wire Pan servo");
-  await expect(panel).toContainText("I've proposed a pan servo on D9.");
+  const preview = page.getByRole("dialog", { name: "Preview the assistant's changes" });
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("[data-preview-changes]")).toContainText("Add Pan servo");
+  await expect(preview.locator("[data-preview-changes]")).toContainText("Pan servo");
+  await expect(preview.getByRole("img", { name: "Your design with the changes" })).toBeVisible();
+  await expect(panel).toContainText("I've added a pan servo on D9.");
+  await expect(panel.locator("[data-assistant-steps]")).toContainText("Made 2 changes to the draft");
   expect(bodies).toHaveLength(2);
   expect(JSON.parse(bodies[0]).tools.map((t: { name: string }) => t.name)).toContain("apply_edits");
   // The second request hands the tool's result back.
   expect(JSON.parse(bodies[1]).messages.at(-1).content[0]).toMatchObject({ type: "tool_result", tool_use_id: "tu_1" });
   for (const b of bodies) expect(b).not.toContain("dummy-key-not-real");
-  await expect(page.locator("[data-part]")).toHaveCount(before); // still a proposal
+  await expect(parts).toHaveCount(before); // still a draft
 
-  await proposal.locator("[data-proposal-preview]").click();
-  await expect(proposal.getByRole("img", { name: "The diagram with the proposed changes" })).toBeVisible();
-  await proposal.getByRole("button", { name: "Apply changes" }).click();
-  await expect(page.locator("[data-part]")).toHaveCount(before + 1);
-  await expect(proposal).toHaveAttribute("data-proposal", "applied");
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("[data-part]")).toHaveCount(before);
+  await preview.getByRole("button", { name: "Apply changes" }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(parts).toHaveCount(before + 1);
+  await expect(page.getByRole("button", { name: "Pan servo, select part" })).toBeVisible();
+  await expect(panel).toContainText("Draft applied.");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(parts).toHaveCount(before);
+});
+
+test("with the preview off a draft goes straight in; Undo this takes it back", async ({ page }) => {
+  await editingClaude(page, [{ op: "add_part", type: "sg90", name: "Tilt servo" }], "Added a tilt servo.");
+  await page.goto("/");
+  const parts = page.locator(".body [data-part]");
+  await expect(parts.first()).toBeVisible();
+  const before = await parts.count();
+  await page.keyboard.press("a");
+  const panel = page.getByRole("region", { name: "Assistant" });
+  await panel.getByLabel("Key", { exact: true }).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByRole("checkbox", { name: "Preview changes before applying" }).uncheck();
+  await panel.getByRole("textbox", { name: "Message the assistant" }).fill("add a tilt servo");
+  await panel.getByRole("textbox", { name: "Message the assistant" }).press("Enter");
+  await expect(parts).toHaveCount(before + 1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Undo this" }).click();
+  await expect(parts).toHaveCount(before);
+  await expect(panel.getByRole("button", { name: "Undo this" })).toBeDisabled();
 });
 
 test("a part's card: a note that survives a reload, and a wire made from lists", async ({ page }) => {

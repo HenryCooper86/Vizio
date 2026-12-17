@@ -4,7 +4,6 @@
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
 import { ASSISTANT } from "../i18n/assistant";
-import { ASSISTANT_EDIT } from "../i18n/assistantEdit";
 import type { Lang } from "../i18n/lang";
 import { partText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
@@ -103,19 +102,6 @@ export function assistantContext(d: Design, lang: Lang): string {
   text = build(kept, m.trimmed(rows.length - lo, rows.length));
   // Warnings or parts alone too long (absurd): hard cap.
   return text.length > CONTEXT_MAX ? text.slice(0, CONTEXT_MAX) : text;
-}
-
-/**
- * The instructions, then the design. With `edit` the model has tools and its
- * instructions say how to use them (and, for a read-only design, that it
- * can't change it); without, it is told it can only read and answer.
- */
-export function systemPrompt(d: Design, lang: Lang, mode: { edit: boolean; readOnly?: boolean } = { edit: false }): string {
-  const m = ASSISTANT[lang];
-  const e = ASSISTANT_EDIT[lang];
-  const rules = mode.edit ? (mode.readOnly ? [e.instructions, e.readOnlyRule] : [e.instructions]) : [m.instructions];
-  const head = m.answerIn ? [...rules, m.answerIn] : rules;
-  return [...head, "", assistantContext(d, lang)].join("\n");
 }
 
 export function trimHistory(h: ChatMessage[]): ChatMessage[] {

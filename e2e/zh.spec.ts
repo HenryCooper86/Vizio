@@ -128,9 +128,9 @@ test("the assistant in Chinese: labels, setup and an answer", async ({ page }) =
   await btn.click();
   const panel = page.getByRole("region", { name: "助手" });
   await expect(panel).toBeVisible();
-  await panel.getByLabel(/密钥/).fill("dummy-key-not-real");
-  await panel.getByRole("button", { name: "开始" }).click();
-  await panel.getByRole("button", { name: "解释我的警告" }).click();
+  await panel.getByLabel("密钥", { exact: true }).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "保存" }).click();
+  await panel.getByRole("button", { name: "讲解我的设计" }).click();
   await expect(panel).toContainText("接线没有问题。");
   await panel.getByRole("button", { name: "关闭助手" }).click();
   await expect(btn).toBeFocused();

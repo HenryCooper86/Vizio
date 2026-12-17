@@ -3,6 +3,7 @@ import { buildRequest, type ProviderSettings } from "./providers";
 import { ChatFailure, parseSse, streamChat, type StreamEvent } from "./stream";
 
 const KEY = "sk-test-SECRET-123";
+const SYS = { stable: "S", dynamic: "" };
 const ant = (o: object) => `event: x\ndata: ${JSON.stringify(o)}\n\n`;
 const td = (t: string) => ant({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } });
 const oai = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
@@ -65,8 +66,8 @@ describe("parseSse", () => {
   });
 });
 
-const s: ProviderSettings = { preset: "claude", kind: "anthropic", baseUrl: "", model: "m" };
-const req = buildRequest(s, KEY, "S", []);
+const s: ProviderSettings = { preset: "claude", kind: "anthropic", baseUrl: "", model: "m", effort: "medium" };
+const req = buildRequest(s, KEY, SYS, []);
 
 function body(chunks: string[]): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();
@@ -84,6 +85,31 @@ async function collect(it: AsyncGenerator<StreamEvent>) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+describe("usage events", () => {
+  it("reads Claude's message_start and replaces output from message_delta", () => {
+    const ev = feed("anthropic", [
+      ant({ type: "message_start", message: { usage: { input_tokens: 10, cache_read_input_tokens: 200, cache_creation_input_tokens: 30, output_tokens: 1 } } }),
+      ant({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 57 } }),
+    ]);
+    expect(ev).toEqual([
+      { type: "usage", usage: { input: 10, cacheRead: 200, cacheWrite: 30, output: 1 } },
+      { type: "usage", usage: { output: 57 } },
+    ]);
+  });
+  it("reads an OpenAI usage chunk split anywhere, with cached tokens taken out of the input", () => {
+    const whole = oai({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 7, prompt_tokens_details: { cached_tokens: 40 } } });
+    for (let n = 1; n <= 9; n++) {
+      const chunks: string[] = [];
+      for (let i = 0; i < whole.length; i += n) chunks.push(whole.slice(i, i + n));
+      expect(feed("openai", chunks)).toEqual([{ type: "usage", usage: { input: 60, cacheRead: 40, output: 7 } }]);
+    }
+  });
+  it("ignores a missing or non-numeric usage", () => {
+    expect(feed("openai", [oai({ choices: [], usage: { prompt_tokens: "x" } })])).toEqual([]);
+    expect(feed("anthropic", [ant({ type: "message_start", message: { usage: {} } })])).toEqual([]);
+  });
+});
+
 describe("streamChat", () => {
   it("streams events from a mocked response and passes the signal", async () => {
     const f = vi.fn().mockResolvedValue(new Response(body([td("A"), td("B"), ant({ type: "message_stop" })])));
@@ -97,7 +123,7 @@ describe("streamChat", () => {
   });
   it("flushes a final line with no newline", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([`data: ${JSON.stringify({ choices: [{ delta: { content: "z" } }] })}`]))));
-    const r = buildRequest({ ...s, kind: "openai", baseUrl: "https://x.test" }, KEY, "S", []);
+    const r = buildRequest({ ...s, kind: "openai", baseUrl: "https://x.test" }, KEY, SYS, []);
     expect(await collect(streamChat(r, "openai", new AbortController().signal))).toEqual([{ type: "text", text: "z" }, { type: "done" }]);
   });
   it("maps a TypeError to unreachable", async () => {

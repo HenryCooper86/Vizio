@@ -69,7 +69,9 @@ import { useChallenge } from "./challenges/useChallenge";
 import { SHARED_ID } from "./challenges/ids";
 import type { SharedChallenge } from "./challenges/memory";
 import { CHALLENGE_LEAD } from "./i18n/challengesLead";
-import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
+import { OPEN_ANYWAY, isTypingTarget, modalOpen, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
+import type { AssistantRequest } from "./assistant/AssistantPanel";
+import type { Warning } from "./checks";
 
 // The assistant's code is its own chunk, fetched when the panel is first opened.
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
@@ -255,11 +257,16 @@ export default function App({
   const [challengeFocus, setChallengeFocus] = useState(0);
   const [shareChallengeOpen, setShareChallengeOpen] = useState(false);
   // The assistant panel mounts on first open and then stays for the session, hidden
-  // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
+  // while closed, so its thread and key survive closing; another design archives the thread (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantLoaded, setAssistantLoaded] = useState(false);
-  // A question a warning's row raised: the panel sends it (or holds it in its box until it is set up).
-  const [assistantAsk, setAssistantAsk] = useState<{ text: string; n: number } | null>(null);
+  // A message a warning's row raised ("Ask the assistant", or "Fix" with the warning as its target):
+  // the panel sends it, or holds it in its box until it is set up.
+  const [assistantRequest, setAssistantRequest] = useState<AssistantRequest | null>(null);
+  // A request is running: the design holds still (the workspace is inert) so the reply stays one undo step (R213).
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  // What the assistant's last change touched, shown only while the design is the one it was shown on.
+  const [assistantMarks, setAssistantMarks] = useState<{ design: Design; parts: string[]; wires: string[] } | null>(null);
   // The console lives in the bottom panel's Console tab: mounted on first open and kept while another
   // tab shows. It is "open" while that tab is selected and the panel expanded; its simulated devices'
   // visuals reach the diagram then.
@@ -577,10 +584,11 @@ export default function App({
   const [warningHighlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   // The servos the 3D view's Robot is pointing at (a joint that just moved, a row under the pointer, R193) light up like a warning's parts.
   const [sim3dParts, setSim3dParts] = useState<string[]>([]);
-  const highlight = useMemo(
-    () => (sim3dParts.length ? { parts: [...(warningHighlight?.parts ?? []), ...sim3dParts], wires: warningHighlight?.wires ?? [] } : warningHighlight),
-    [warningHighlight, sim3dParts],
-  );
+  const highlight = useMemo(() => {
+    // A warning pointed at wins; else what the assistant changed, while the design is still the one it changed.
+    const base = warningHighlight ?? (assistantMarks && assistantMarks.design === d.design ? { parts: assistantMarks.parts, wires: assistantMarks.wires } : null);
+    return sim3dParts.length ? { parts: [...(base?.parts ?? []), ...sim3dParts], wires: base?.wires ?? [] } : base;
+  }, [warningHighlight, sim3dParts, assistantMarks, d.design]);
   const center = useRef({ x: 400, y: 300 });
   // The zoom level and what changed it: the top bar says it, but not the fit
   // a design opens with, and wheel steps once they settle (A65).
@@ -748,6 +756,57 @@ export default function App({
   // A wire waiting for its second tap is dropped by anything that changes the
   // design under it or covers the diagram, so a later tap never finishes it.
   const cancelPending = () => diagram.current?.cancelPending();
+
+  // ---- The assistant (R213) ----
+  const openAssistant = useCallback(() => {
+    diagram.current?.cancelPending();
+    setAssistantLoaded(true);
+    setAssistantOpen(true);
+  }, []);
+  // A warning's "Ask the assistant" and "Fix": the panel opens and sends (a Fix with the warning as its target).
+  const askAssistant = (w: Warning, fix: boolean) => {
+    openAssistant();
+    const words = UI[langRef.current].warnings;
+    setAssistantRequest((x) => ({ text: fix ? words.fixPrompt(w.what) : words.askPrompt(w.what), targets: fix ? [w] : undefined, n: (x?.n ?? 0) + 1 }));
+  };
+  // A: the panel opens and closes, when no field has the keys, no dialog is open and nothing is presented.
+  const assistantKey = useRef({ presenting, open: assistantOpen });
+  assistantKey.current = { presenting, open: assistantOpen };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "a" && e.key !== "A") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
+      if (isTypingTarget(e.target) || modalOpen() || assistantKey.current.presenting) return;
+      e.preventDefault();
+      if (assistantKey.current.open) {
+        setAssistantOpen(false);
+        if (document.activeElement?.closest(".assistant-panel")) focusAssistantButton();
+      } else openAssistant();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openAssistant]);
+  // While a request runs the top bar's controls are inert too (all but the Assistant button), and the
+  // keys that edit from anywhere (undo, redo, delete, the picture's turn and nudge) do nothing.
+  useEffect(() => {
+    if (!assistantBusy) return;
+    const held = [...document.querySelectorAll<HTMLElement>(".topbar button, .topbar input, .topbar select")].filter((el) => !el.matches("[data-assistant-btn]") && !el.hasAttribute("inert"));
+    for (const el of held) el.setAttribute("inert", "");
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as Element | null)?.closest?.(".assistant-panel, dialog")) return;
+      const k = e.key.toLowerCase();
+      const edits = ((e.metaKey || e.ctrlKey) && (k === "z" || k === "y")) || k === "delete" || k === "backspace" || (!e.metaKey && !e.ctrlKey && k === "r") || (e.shiftKey && k.startsWith("arrow"));
+      if (!edits) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      for (const el of held) el.removeAttribute("inert");
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [assistantBusy]);
+
   useEffect(() => diagram.current?.cancelPending(), [d.design.id, d.readOnly]);
   const tourPins =
     tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
@@ -909,8 +968,9 @@ export default function App({
     <CustomPartsContext.Provider value={partActions}>
     <WarningsHiddenContext.Provider value={ch.hiding}>
     <div
-      className={`app${assistantOpen && !presenting ? " with-assistant" : ""}${libraryCollapsed ? " library-collapsed" : ""}${presenting ? " is-presenting" : ""}${presenting && pointer ? " has-pointer" : ""}`}
+      className={`app${libraryCollapsed ? " library-collapsed" : ""}${presenting ? " is-presenting" : ""}${presenting && pointer ? " has-pointer" : ""}`}
       data-presenting={presenting ? "" : undefined}
+      data-assistant-busy={assistantBusy ? "" : undefined}
     >
       <TopBar
         showFlow={showFlow}
@@ -962,9 +1022,9 @@ export default function App({
           setTutorialsOpen(true);
         }}
         onAssistant={() => {
-          cancelPending();
-          setAssistantLoaded(true);
-          setAssistantOpen(true);
+          // The button toggles, as the A key does.
+          if (assistantOpen) setAssistantOpen(false);
+          else openAssistant();
         }}
         assistantOpen={assistantOpen}
         onConsole={!hasBoard ? undefined : () => {
@@ -1039,7 +1099,7 @@ export default function App({
           if (!picked) focusTutorialButton();
         }}
       />
-      <div className="body">
+      <div className="body" inert={assistantBusy}>
         <Library
           open={drawer}
           onClose={closeDrawer}
@@ -1101,11 +1161,8 @@ export default function App({
               cables={d.design.cables}
               onHighlight={setHighlight}
               onSelect={d.select}
-              onAsk={(w) => {
-                setAssistantLoaded(true);
-                setAssistantOpen(true);
-                setAssistantAsk((x) => ({ text: UI[langRef.current].warnings.askPrompt(w.what), n: (x?.n ?? 0) + 1 }));
-              }}
+              onAsk={(w) => askAssistant(w, false)}
+              onFix={d.readOnly ? undefined : (w) => askAssistant(w, true)}
             />
           </section>
           <BottomPanel
@@ -1170,11 +1227,28 @@ export default function App({
             lang={lang}
             open={assistantOpen}
             readOnly={d.readOnly}
-            ask={assistantAsk}
+            selected={d.selection?.kind === "part" ? d.selection.id : null}
+            warnings={warnings}
+            request={assistantRequest}
             onApply={(next) => {
               cancelPending();
+              // A part the assistant placed may land out of view: show the whole design again.
+              const placed = next.parts.some((p) => !d.design.parts.some((q) => q.id === p.id));
               d.apply(next);
+              if (placed) requestAnimationFrame(() => diagram.current?.fit());
             }}
+            onUndo={() => {
+              cancelPending();
+              d.undo();
+            }}
+            onHighlight={(h, on) => setAssistantMarks(h ? { design: on ?? d.design, ...h } : null)}
+            onSaveOwnParts={(specs) => {
+              // The names of the parts the library would not take, so the thread can say so.
+              const lost = specs.filter((spec) => !storeAll.saveCustomPart(spec).ok).map((spec) => spec.name);
+              setLibraryCustomParts(storeAll.listCustomParts());
+              return lost;
+            }}
+            onBusy={setAssistantBusy}
             onClose={() => {
               setAssistantOpen(false);
               focusAssistantButton();

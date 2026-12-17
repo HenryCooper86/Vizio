@@ -15,6 +15,7 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { WireType } from "../tables/pinTable";
 import { FIRST_WIRING } from "../tutorial/defs";
 import { PANEL } from "./assistant";
+import { ASSISTANT_PANEL } from "./assistantPanel";
 import { article, joinList } from "./checks/shared";
 import { CHALLENGE_LEAD } from "./challengesLead";
 import { CONNECT } from "./connect";
@@ -151,6 +152,7 @@ const c = CONSOLE.en;
 const se = STAGE.en;
 const o = CUSTOM_PARTS.en;
 const a = PANEL.en;
+const ap = ASSISTANT_PANEL.en;
 const p = pins("en");
 const firstTitle = tutorialListText("en", "first-wiring").title;
 const codeNames = u.pinSetupDialog.languageNames;
@@ -374,13 +376,15 @@ const en: GuideMessages = {
     },
   },
   assistant: {
-    intro: `${b(u.topBar.assistant)} opens a chat about your design. It reads the parts, wiring, warnings and power budget and answers your questions. It can also propose changes (add a part, wire pins, fix a warning): you see what would change and the warnings before and after, and nothing reaches your design until you press Apply changes. Undo takes an applied change back.`,
+    intro: `${b(u.topBar.assistant)} (or the A key) opens a card that floats over the workspace; drag it by its header, or fold it to the header. Describe a robot and it builds it; ask for a change or a fix and it makes it. It reads the parts, wiring, warnings and power budget, and works on a draft: with ${b(ap.previewSwitch)} on (as it is each time the page opens) you see the draft before and after, what would change and the warnings before and after, and nothing reaches your design until you press ${b(ap.apply)}. Every reply is a single undo step: ${b(ap.undoThis)} or Undo takes it back.`,
     rows: [
-      { term: "Your own key", text: "Choose a provider and paste a key from it. Vizio has no key and no server of its own." },
-      { term: "Where it goes", text: "Your design and your questions go from your browser straight to that provider, with your key. The key goes nowhere else." },
+      { term: "Your own key", text: "Choose a provider and paste a key from it. Vizio has no key and no server of its own. Test connection says whether the model can call tools; one that can't answers in one plan (single-shot)." },
+      { term: "Where it goes", text: "Your design, your messages and the text of any documents you attach go from your browser straight to that provider, with your key. The key goes nowhere else." },
       { term: a.remember, text: `Off by default: the key lasts only while the page is open. When on, it is stored in this browser until you press ${b(a.forgetKey)}.` },
+      { term: u.warnings.fixWith, text: `On a warning's row: the assistant fixes that warning, and the draft is always shown first with what the fix did. ${b(u.warnings.ask)} asks about it instead.` },
+      { term: ap.conversations, text: "Each conversation is saved in this browser with the design it was about, and can be searched, reopened or deleted. Opening another design starts a new one." },
     ],
-    note: "Everything else in Vizio works without the assistant. The assistant can be wrong; Vizio's own warnings come from the parts' datasheets.",
+    note: "Everything else in Vizio works without the assistant. The assistant can be wrong; Vizio's own warnings come from the parts' datasheets. The price on the usage line is an estimate; your provider's bill is the real figure.",
   },
   present: {
     intro: `Three buttons beside the zoom controls, above the diagram, are for showing your design to other people. In a window under 760 pixels wide they are under ${b(u.topBar.more)}.`,
@@ -502,6 +506,7 @@ const cz = CONSOLE.zh;
 const sz = STAGE.zh;
 const oz = CUSTOM_PARTS.zh;
 const az = PANEL.zh;
+const apz = ASSISTANT_PANEL.zh;
 const pz = pins("zh");
 const firstTitleZh = tutorialListText("zh", "first-wiring").title;
 const codeNamesZh = uz.pinSetupDialog.languageNames;
@@ -725,13 +730,15 @@ const zh: GuideMessages = {
     },
   },
   assistant: {
-    intro: `${b(uz.topBar.assistant)}会打开一个关于你的设计的对话。它读取元件、接线、警告和电源预算，回答你的问题。它也可以提出修改（添加元件、连接引脚、修复警告）：你会看到将要改动的内容，以及修改前后的警告；在你按下“应用修改”之前，设计不会改变。已应用的修改可以用“撤销”还原。`,
+    intro: `${b(uz.topBar.assistant)}（或按 A 键）会打开一张浮在工作区上方的卡片；拖动标题栏可以移动它，也可以把它收起到只剩标题栏。描述一个机器人，它就会搭建出来；让它修改或修复，它就会动手。它读取元件、接线、警告和电源预算，并在草稿上修改：开启${b(apz.previewSwitch)}时（每次打开页面都是开启的），你会看到草稿修改前后的样子、将要改动的内容以及修改前后的警告；在你按下${b(apz.apply)}之前，设计不会改变。每次回复都是一步撤销：用${b(apz.undoThis)}或“撤销”就能还原。`,
     rows: [
-      { term: "你自己的密钥", text: "选择一个服务商，粘贴你从那里获得的密钥。Vizio 自己没有密钥，也没有服务器。" },
-      { term: "数据去了哪里", text: "你的设计和问题会带着你的密钥，从你的浏览器直接发送给那个服务商。密钥不会发送到其他任何地方。" },
+      { term: "你自己的密钥", text: "选择一个服务商，粘贴你从那里获得的密钥。Vizio 自己没有密钥，也没有服务器。“测试连接”会告诉你这个模型能否调用工具；不能调用工具的模型会一次给出整个方案（单次模式）。" },
+      { term: "数据去了哪里", text: "你的设计、你的消息以及你附上的文档文字，会带着你的密钥，从你的浏览器直接发送给那个服务商。密钥不会发送到其他任何地方。" },
       { term: az.remember, text: `默认关闭：密钥只在页面打开期间有效。开启后，密钥会保存在这个浏览器里，直到你按${b(az.forgetKey)}。` },
+      { term: uz.warnings.fixWith, text: `在一条警告上：助手会修复这条警告，草稿总会先给你看，并说明修复的结果。${b(uz.warnings.ask)}则是向它提问。` },
+      { term: apz.conversations, text: "每段对话都会和它所讲的设计一起保存在这个浏览器里，可以搜索、重新打开或删除。打开另一个设计会开始新的对话。" },
     ],
-    note: "Vizio 的其他功能都不需要助手。助手也可能出错；Vizio 自己的警告来自元件的数据手册。",
+    note: "Vizio 的其他功能都不需要助手。助手也可能出错；Vizio 自己的警告来自元件的数据手册。用量一行里的价格只是估算，以服务商的账单为准。",
   },
   present: {
     intro: `接线图上方、缩放控件旁边的三个按钮，用来把你的设计展示给别人看。窗口宽度不足 760 像素时，它们在${b(uz.topBar.more)}里。`,
