@@ -6,13 +6,16 @@ import type { Usage } from "./usage";
 
 export type StreamEvent =
   | { type: "text"; text: string }
+  // The reply is not whole: a token limit, or a stream that closed before the provider said it was finished.
   | { type: "cut-off" }
   // Claude: a content block that isn't plain text began (a tool call, thinking). `block` is the block as sent.
   | { type: "block"; index: number; block: Record<string, unknown> }
   // Claude: more of that block: a tool call's input JSON, thinking text, or a thinking signature.
   | { type: "block-delta"; index: number; kind: "json" | "thinking" | "signature"; text: string }
   // OpenAI-compatible: a piece of tool call number `index` (its id and name come once, its arguments in pieces).
-  | { type: "tool-delta"; index: number | null; id?: string; name?: string; args?: string }
+  | { type: "tool-delta"; index: number | null; id?: string; name?: string; args?: string; extra?: Record<string, unknown> }
+  // OpenAI-compatible: the model's reasoning. Never shown; some servers want it back with the tool results.
+  | { type: "reasoning"; text: string }
   // The model stopped to have its tool calls run, or declined to answer.
   | { type: "stop"; reason: "tool_use" | "refusal" }
   // Token counts, as much as the provider has said so far. Output is the running total for the message (replace, don't add).
@@ -20,10 +23,16 @@ export type StreamEvent =
   | { type: "error"; message: string }
   | { type: "done" };
 
-export type ChatError = { kind: "unreachable" | "key" | "rate" | "other"; status?: number; detail?: string };
+export type ChatError = {
+  kind: "unreachable" | "key" | "rate" | "other"; status?: number; detail?: string;
+  /** Seconds the provider asked to wait, where the browser may read it. */
+  retryAfter?: number;
+};
 
 export class ChatFailure extends Error {
   readonly chat: ChatError;
+  /** What the rounds before the failure used: they were billed. */
+  usage?: Usage;
   constructor(chat: ChatError) {
     super(chat.kind);
     this.name = "ChatFailure";
@@ -39,7 +48,7 @@ export function errorText(raw: unknown, key: string): string {
 
 const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
-function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[] {
+function lineEvents(kind: ProviderKind, data: string, key: string, onFinish: () => void): StreamEvent[] {
   if (kind === "openai" && data === "[DONE]") return [{ type: "done" }];
   let j: any;
   try {
@@ -48,6 +57,7 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
     return [];
   }
   const out: StreamEvent[] = [];
+  if (kind === "anthropic" ? j?.type === "message_delta" && j.delta?.stop_reason : j?.choices?.[0]?.finish_reason) onFinish();
   if (kind === "anthropic") {
     if (j?.type === "message_start" && j.message?.usage && typeof j.message.usage === "object") {
       const u = j.message.usage;
@@ -67,7 +77,7 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
       out.push({ type: "block-delta", index: Number(j.index) || 0, kind: "thinking", text: j.delta.thinking });
     } else if (j?.type === "content_block_delta" && j.delta?.type === "signature_delta" && typeof j.delta.signature === "string") {
       out.push({ type: "block-delta", index: Number(j.index) || 0, kind: "signature", text: j.delta.signature });
-    } else if (j?.type === "message_delta" && j.delta?.stop_reason === "max_tokens") out.push({ type: "cut-off" });
+    } else if (j?.type === "message_delta" && ["max_tokens", "model_context_window_exceeded"].includes(j.delta?.stop_reason)) out.push({ type: "cut-off" });
     else if (j?.type === "message_delta" && (j.delta?.stop_reason === "tool_use" || j.delta?.stop_reason === "refusal"))
       out.push({ type: "stop", reason: j.delta.stop_reason });
     else if (j?.type === "message_stop") out.push({ type: "done" });
@@ -78,6 +88,7 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
   if (j?.error) return [{ type: "error", message: errorText(typeof j.error === "string" ? j.error : j.error?.message, key) }];
   const c = j?.choices?.[0];
   if (typeof c?.delta?.content === "string" && c.delta.content) out.push({ type: "text", text: c.delta.content });
+  if (typeof c?.delta?.reasoning_content === "string" && c.delta.reasoning_content) out.push({ type: "reasoning", text: c.delta.reasoning_content });
   if (Array.isArray(c?.delta?.tool_calls)) {
     for (const t of c.delta.tool_calls) {
       if (!t || typeof t !== "object") continue;
@@ -90,6 +101,8 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
         ...(typeof t.id === "string" && t.id ? { id: t.id } : {}),
         ...(typeof t.function?.name === "string" && t.function.name ? { name: t.function.name } : {}),
         ...(args !== undefined ? { args } : {}),
+        // Gemini signs its calls here, and wants the signature back.
+        ...(t.extra_content && typeof t.extra_content === "object" ? { extra: t.extra_content } : {}),
       });
     }
   }
@@ -106,8 +119,8 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
   return out;
 }
 
-/** Stateful: feed chunks as they arrive; lines may split anywhere. */
-export function parseSse(kind: ProviderKind, key = ""): (chunk: string) => StreamEvent[] {
+/** Stateful: feed chunks as they arrive; lines may split anywhere. `onFinish` is called when the provider says why it stopped. */
+export function parseSse(kind: ProviderKind, key = "", onFinish: () => void = () => {}): (chunk: string) => StreamEvent[] {
   let buf = "";
   // An event's data may span several "data:" lines, joined by newlines; a blank line ends it.
   // Providers send one line an event, so a line that is whole on its own goes out at once.
@@ -138,7 +151,7 @@ export function parseSse(kind: ProviderKind, key = ""): (chunk: string) => Strea
       const text = data.join("\n");
       if (!whole(text)) continue;
       data = [];
-      out.push(...lineEvents(kind, text, key));
+      out.push(...lineEvents(kind, text, key, onFinish));
     }
     return out;
   };
@@ -152,21 +165,29 @@ function keyOf(init: RequestInit): string {
 
 export async function failure(res: Response, key: string): Promise<ChatFailure> {
   const status = res.status;
-  if (status === 401 || status === 403) return new ChatFailure({ kind: "key", status });
-  if (status === 429) return new ChatFailure({ kind: "rate", status });
+  const kind = status === 401 || status === 403 ? "key" : status === 429 ? "rate" : "other";
   let detail = "";
   try {
     const text = await res.text();
     try {
       const j = JSON.parse(text);
       detail = String(j?.error?.message ?? j?.message ?? (typeof j?.error === "string" ? j.error : text));
+      // After "didn't accept the key" only the provider's own sentence helps, not a raw body.
+      if (kind !== "other" && detail === text) detail = "";
     } catch {
-      detail = text;
+      detail = kind === "other" ? text : "";
     }
   } catch {
     /* no body */
   }
-  return new ChatFailure({ kind: "other", status, detail: errorText(detail, key) });
+  // The provider's own words go with every kind: a 401 may be an account that blocks browser calls, a 429 a spent budget.
+  const wait = Number(res.headers.get("retry-after") ?? NaN);
+  return new ChatFailure({
+    kind,
+    status,
+    detail: errorText(detail, key),
+    ...(wait >= 0 ? { retryAfter: wait } : {}),
+  });
 }
 
 export async function* streamChat(
@@ -184,7 +205,8 @@ export async function* streamChat(
   }
   if (!res.ok) throw await failure(res, key);
   if (!res.body) throw new ChatFailure({ kind: "unreachable" });
-  const parse = parseSse(kind, key);
+  let finished = false;
+  const parse = parseSse(kind, key, () => (finished = true));
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   try {
@@ -196,7 +218,9 @@ export async function* streamChat(
         if (ev.type === "error" || ev.type === "done") return;
       }
       if (done) {
-        // The stream ended without a terminal event: close it cleanly.
+        // The stream closed with no terminal event. Some servers leave it out after a whole reply; without
+        // even a reason for stopping, the reply was cut.
+        if (!finished) yield { type: "cut-off" };
         yield { type: "done" };
         return;
       }

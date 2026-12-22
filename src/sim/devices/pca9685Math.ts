@@ -38,9 +38,12 @@ export const prescaleFor = (hz: number): number => Math.max(PRESCALE_MIN, Math.r
 /** Servo frames: 50 Hz, so PRE_SCALE 121 (an actual 50.03 Hz). */
 export const SERVO_HZ = 50;
 export const SERVO_PRESCALE = prescaleFor(SERVO_HZ);
-/** MODE1 while setting the frequency (asleep, auto-increment, all-call) and after (awake). */
-export const MODE1_SETUP = MODE1.SLEEP | MODE1.AI | MODE1.ALLCALL; // 0x31
-export const MODE1_RUN = MODE1.AI | MODE1.ALLCALL; // 0x21
+/**
+ * MODE1 while setting the frequency (asleep, auto-increment) and after (awake). ALLCALL is cleared: left on, the
+ * chip also answers at the all-call address, 0x70, which is the HT16K33 display's, and its text would drive the servos.
+ */
+export const MODE1_SETUP = MODE1.SLEEP | MODE1.AI; // 0x30
+export const MODE1_RUN = MODE1.AI; // 0x20
 
 /** The pulse widths the helpers give 0° and 180°: the SG90's, which every console servo path uses (R106). */
 export const SERVO_US = SERVO_PULSE_US.sg90;

@@ -97,7 +97,7 @@ describe("a servo behind a PCA9685 in the Serial Monitor", () => {
     const sh = serialMonitor(m, d, "en")!;
     const i2c = m.i2cDevice(0x40)!.i2c!;
     // setup() woke the chip: awake with auto-increment, 50 Hz.
-    expect(i2c.read(1, 0x00, 0)).toEqual([0x21]);
+    expect(i2c.read(1, 0x00, 0)).toEqual([0x20]);
     expect(i2c.read(1, 0xfe, 0)).toEqual([121]);
     for (const deg of [0, 1, 37, 90, 179, 180]) {
       sh.run(`servo1 ${deg}`);
@@ -118,9 +118,9 @@ describe("a servo behind a PCA9685 in the Serial Monitor", () => {
     expect(code).not.toMatch(/Adafruit_PWMServoDriver|PCA9685\.h|<Servo\.h>/);
     for (const needle of [
       "Wire.begin();",
-      "pcaWrite(0x00, 0x31);",
+      "pcaWrite(0x00, 0x30);",
       "pcaWrite(0xFE, 121);",
-      "pcaWrite(0x00, 0x21);",
+      "pcaWrite(0x00, 0x20);",
       "void pcaWrite(uint8_t reg, uint8_t value) {",
       "  Wire.beginTransmission(0x40);",
       "void pcaServo(uint8_t channel, int deg) {",
@@ -135,8 +135,8 @@ describe("a servo behind a PCA9685 in the Serial Monitor", () => {
     expect(code.match(/void pcaServo\(/g)).toHaveLength(1);
     expect(code.match(/pcaWrite\(0xFE/g)).toHaveLength(1);
     // The setup lines come in that order: asleep, PRE_SCALE, awake.
-    expect(code.indexOf("pcaWrite(0x00, 0x31);")).toBeLessThan(code.indexOf("pcaWrite(0xFE, 121);"));
-    expect(code.indexOf("pcaWrite(0xFE, 121);")).toBeLessThan(code.indexOf("pcaWrite(0x00, 0x21);"));
+    expect(code.indexOf("pcaWrite(0x00, 0x30);")).toBeLessThan(code.indexOf("pcaWrite(0xFE, 121);"));
+    expect(code.indexOf("pcaWrite(0xFE, 121);")).toBeLessThan(code.indexOf("pcaWrite(0x00, 0x20);"));
     // SDA and SCL belong to the driver, not to bare pin reads.
     expect(code).not.toMatch(/pinA4|pinA5/);
   });
@@ -233,9 +233,9 @@ describe("servo_driver() in the scripted Python REPLs", () => {
       const m = model(d, board);
       const sh = createShell(m, d, "en")!;
       expect(sh.run("i2c.scan()")).toEqual(["[64]"]);
-      expect(sh.run("i2c.writeto_mem(0x40, 0x00, bytes([0x31]))")).toEqual([]);
+      expect(sh.run("i2c.writeto_mem(0x40, 0x00, bytes([0x30]))")).toEqual([]);
       expect(sh.run("i2c.writeto_mem(0x40, 0xFE, bytes([121]))")).toEqual([]);
-      expect(sh.run("i2c.writeto_mem(0x40, 0x00, bytes([0x21]))")).toEqual([]);
+      expect(sh.run("i2c.writeto_mem(0x40, 0x00, bytes([0x20]))")).toEqual([]);
       expect(sh.run("i2c.readfrom_mem(0x40, 0xFE, 1)")).toEqual(["b'y'"]);
       // ON 0, OFF 410 (0x19A): 2000 µs.
       expect(sh.run("i2c.writeto_mem(0x40, 0x12, bytes([0, 0, 0x9A, 0x01]))")).toEqual([]);
@@ -249,13 +249,13 @@ describe("servo_driver() in the scripted Python REPLs", () => {
       for (const line of [
         "from smbus2 import SMBus",
         "bus = SMBus(1)",
-        "bus.write_byte_data(0x40, 0x00, 0x31)",
+        "bus.write_byte_data(0x40, 0x00, 0x30)",
         "bus.write_byte_data(0x40, 0xFE, 121)",
-        "bus.write_byte_data(0x40, 0x00, 0x21)",
+        "bus.write_byte_data(0x40, 0x00, 0x20)",
         "bus.write_i2c_block_data(0x40, 0x2A, [0, 0, 205, 0])",
       ])
         expect(sh.run(line), line).toEqual([]);
-      expect(sh.run("bus.read_byte_data(0x40, 0x00)")).toEqual(["33"]);
+      expect(sh.run("bus.read_byte_data(0x40, 0x00)")).toEqual(["32"]);
       expect(angleOf(m, s9)).toBeCloseTo(angleFor(205), 9);
       expect(angleOf(m, s9)).toBeLessThan(1);
     }

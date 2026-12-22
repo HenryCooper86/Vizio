@@ -427,3 +427,31 @@ test("the console runs the starter program by itself: the car's wheels turn, and
   await expect(bench).toBeAttached({ timeout: 60000 });
   await expect(bench).toHaveAttribute("data-wires", /\d+/);
 });
+
+test.describe("when something goes wrong, or goes to paper (R216)", () => {
+  // Its own page: a failed download is a console error, which the shared page fails a test on.
+  test("a panel whose file doesn't download says so, and the diagram stays", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.getByRole("button", { name: "No thanks" }).click();
+    await page.route("**/assets/ConsolePanel-*.js", (r) => r.abort());
+    await page.getByRole("tab", { name: "Console" }).click();
+    await expect(page.locator(".load-failed")).toContainText("The rest still works");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await page.unroute("**/assets/ConsolePanel-*.js");
+    await page.getByRole("button", { name: "Reload the page" }).click();
+    await page.getByRole("tab", { name: "Console" }).click();
+    await expect(page.locator(".console-log")).toBeVisible();
+    await context.close();
+  });
+
+  for (const path of ["/guide.html", "/parts.html"])
+    test(`${path} prints whole: no section waits to be scrolled to`, async ({ page }) => {
+      await page.goto(path);
+      await page.locator(".guide-section").first().waitFor();
+      await page.emulateMedia({ media: "print" });
+      const faded = await page.locator(".guide-section").evaluateAll((all) => all.filter((s) => getComputedStyle(s).opacity !== "1").length);
+      expect(faded).toBe(0);
+    });
+});

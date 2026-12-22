@@ -5,7 +5,8 @@
 // needs. three.js, MuJoCo and the model load only with ArmView, so a design
 // without an arm fetches none of them.
 
-import { lazy, Suspense, useId, useMemo, useState } from "react";
+import { lazy, useId, useMemo, useState } from "react";
+import { Loaded } from "../ui/Loaded";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import { exampleText } from "../i18n/examples";
@@ -174,9 +175,9 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
         ))}
       </div>
       {shown === "bench" ? (
-        <Suspense fallback={<p className="sim3d-status" role="status">{b.loading}</p>}>
+        <Loaded fallback={<p className="sim3d-status" role="status">{b.loading}</p>}>
           <BenchView design={design} visuals={visuals} active={active} lang={lang} run={run} />
-        </Suspense>
+        </Loaded>
       ) : arm.kind === "none" ? (
         <div className="sim3d-empty">
           <p>{m.needs}</p>
@@ -194,7 +195,7 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
           {howToMove}
         </div>
       ) : (
-        <Suspense fallback={<p className="sim3d-status" role="status">{m.loading}</p>}>
+        <Loaded fallback={<p className="sim3d-status" role="status">{m.loading}</p>}>
           <ArmView robot={robot} targets={targets} live={live} active={active} lang={lang} jointParts={partsOfJoints} selectedJoint={selectedJoint} onMarkParts={onMarkParts}>
             <div className="sim3d-pick">
               <label htmlFor={pickId}>{m.robot}</label>
@@ -238,7 +239,7 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
             <p className="sim3d-fine">{m.note}</p>
             <p className="sim3d-fine">{CREDIT[robot](m)}</p>
           </ArmView>
-        </Suspense>
+        </Loaded>
       )}
     </div>
   );

@@ -1,8 +1,10 @@
 // Rule 1: a DC motor terminal wired straight to a board pin or to a board's
-// own supply pin (5V, 3.3V), or a driver's motor output wired to a signal pin.
+// own supply pin (5V, 3.3V), or a driver's motor output wired to a signal pin,
+// to ground, to a supply, or to the other output of its own channel.
 
 import { pick } from "../../i18n/lang";
 import { motorOnPinMessages } from "../../i18n/checks/motorOnPin";
+import { DRIVER_CHANNELS } from "../../connect/channels";
 import { getPart } from "../../parts/catalog";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
@@ -120,6 +122,25 @@ function outputOnSignal(
   };
 }
 
+/**
+ * A driver's output joined to what it must never meet: ground, a live supply,
+ * or the other output of its channel. Two channels' outputs joined are left
+ * alone: that is how a driver is paralleled (R212's rule counts its motors).
+ */
+function outputShort(ctx: RuleContext, net: Net, outputs: NetPin[]): NetPin[] | null {
+  const grounds = net.pins.filter((p) => p.def.kind === "ground");
+  const supplies = ctx.power.netVolts.get(net.id)?.sources ?? [];
+  if (grounds.length && supplies.length) return null; // a supply on ground is the mistake, and rule 3's
+  if (grounds.length) return [outputs[0], grounds[0]];
+  if (supplies.length) return [outputs[0], supplies[0]];
+  for (const a of outputs) {
+    const pair = DRIVER_CHANNELS[a.partType]?.channels.find((ch) => ch[0] === a.def.id);
+    const b = pair && outputs.find((p) => p.ref.part === a.ref.part && p.def.id === pair[1]);
+    if (b) return [a, b];
+  }
+  return null;
+}
+
 export const motorOnPin: Rule = (ctx) => {
   const out: Warning[] = [];
   for (const net of ctx.nets) {
@@ -142,7 +163,19 @@ export const motorOnPin: Rule = (ctx) => {
     } else if (outputs.length && signals.length) {
       text = outputOnSignal(ctx, outputs[0], signals);
       pins = [outputs[0], ...signals];
-    } else continue;
+    } else {
+      const short = outputs.length ? outputShort(ctx, net, outputs) : null;
+      if (!short) continue;
+      const m = msgs(ctx);
+      const [a, b] = short;
+      pins = short;
+      text = {
+        what: m.shortWhat(pinName(ctx, a), pinName(ctx, b)),
+        why: m.shortWhy(pinLabel(ctx, a.def.label), partName(ctx, a.ref.part)),
+        fix: m.shortFix(pinLabel(ctx, a.def.label)),
+        estimate: false,
+      };
+    }
 
     out.push({
       id: warningId(

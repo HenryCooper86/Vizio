@@ -29,7 +29,7 @@ import {
   NearestFilter,
   LineBasicMaterial,
   LineSegments,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PMREMGenerator,
   Texture,
   Mesh,
@@ -500,7 +500,7 @@ export class BenchStage {
     // The realistic look (R170): a soft room to reflect in metal and gloss, a sun that casts shadows on
     // the desk, and filmic tone mapping. The CAD look turns the shadows and the room off.
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
     const pmrem = new PMREMGenerator(this.renderer);
@@ -653,7 +653,10 @@ export class BenchStage {
       this.live.partLeds.clear();
       this.live.pixels.clear();
     }
-    if (this.selected && !items.some((i) => i.part.id === this.selected)) this.selected = null;
+    if (this.selected && !items.some((i) => i.part.id === this.selected)) {
+      this.selected = null;
+      this.onSelect?.(null);
+    }
     this.drawDims();
     // Light for the look: shadows and the room's reflections when realistic, flat and even for CAD.
     const real = this.look === "real";
@@ -1494,6 +1497,7 @@ export class BenchStage {
       sprite.scale.set(text * 4, text, 1);
       sprite.position.set(...at);
       sprite.renderOrder = 6;
+      sprite.userData.ownMap = true;
       this.dims.add(sprite);
     };
     tag(w, [(x0 + x1) / 2, y0 - off - text, 0]);
@@ -1667,6 +1671,8 @@ export class BenchStage {
     g.traverse((o) => {
       if (o instanceof LineSegments || o instanceof Sprite) {
         o.geometry.dispose();
+        // A dimension's label is its own texture; a glow's is shared.
+        if (o.userData.ownMap) (o as Sprite).material.map?.dispose();
         (o.material as Material).dispose();
       }
       if (o instanceof Mesh) {

@@ -53,7 +53,8 @@ async function turn(
   const byIndex = new Map<number, { block: Record<string, unknown>; json: string }>();
   let openText: Record<string, unknown> | null = null;
   // OpenAI-compatible: tool calls by index.
-  const calls: { id: string; name: string; args: string }[] = [];
+  const calls: { id: string; name: string; args: string; extra?: Record<string, unknown> }[] = [];
+  let reasoning = "";
   let last = -1;
 
   for await (const ev of streamChat(req, settings.kind, signal)) {
@@ -81,26 +82,32 @@ async function turn(
       last = at;
       if (ev.id) c.id = ev.id;
       if (ev.name) c.name = ev.name;
+      if (ev.extra) c.extra = { ...c.extra, ...ev.extra };
       if (ev.args && c.args.length <= MAX_ARGS_CHARS) c.args += ev.args;
-    } else if (ev.type === "cut-off") stop = "max_tokens";
+    } else if (ev.type === "reasoning") reasoning += ev.text;
+    else if (ev.type === "cut-off") stop = "max_tokens";
     else if (ev.type === "stop") stop = ev.reason;
     else if (ev.type === "usage") usage = { ...usage, ...ev.usage };
     else if (ev.type === "error") error = ev.message;
   }
 
   if (settings.kind === "anthropic") {
+    // Another model took over partway: the first one's calls and thinking are not run and not sent back
+    // (server-side fallback, "Send the turn back").
+    const handover = blocks.findLastIndex((b) => b.type === "fallback");
+    const kept = blocks.filter((b, i) => i >= handover || !["tool_use", "thinking", "redacted_thinking", "connector_text"].includes(String(b.type)));
     const out: ToolCall[] = [];
     for (const { block, json } of byIndex.values()) {
-      if (block.type !== "tool_use") continue;
+      if (block.type !== "tool_use" || !kept.includes(block)) continue;
       const parsed = parseArgs(json);
       block.input = parsed.input ?? {}; // what is replayed must be an object
       out.push({ id: String(block.id ?? ""), name: String(block.name ?? ""), ...parsed });
     }
     // Calls made as the reply was cut off or declined are not run.
     const run = stop === "tool_use" || (stop === "end" && out.length > 0);
-    return { usage, text, calls: run ? out : [], stop: run ? "tool_use" : stop, error, replay: { role: "assistant", content: blocks } };
+    return { usage, text, calls: run ? out : [], stop: run ? "tool_use" : stop, error, replay: { role: "assistant", content: kept } };
   }
-  const made = calls.filter((c) => c && c.name).map((c, i) => ({ id: c.id || `call_${i}`, name: c.name, args: c.args }));
+  const made = calls.filter((c) => c && c.name).map((c, i) => ({ id: c.id || `call_${i}`, name: c.name, args: c.args, extra: c.extra }));
   const run = made.length > 0 && stop !== "max_tokens" && stop !== "refusal";
   return {
     usage,
@@ -111,7 +118,8 @@ async function turn(
     replay: {
       role: "assistant",
       content: text || null,
-      ...(run ? { tool_calls: made.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.args || "{}" } })) } : {}),
+      ...(reasoning ? { reasoning_content: reasoning } : {}),
+      ...(run ? { tool_calls: made.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.args || "{}" }, ...(c.extra ? { extra_content: c.extra } : {}) })) } : {}),
     },
   };
 }
@@ -136,6 +144,21 @@ function resultMessages(kind: ProviderSettings["kind"], results: { call: ToolCal
 
 /** A server that answered "bad request" to a request with tools most likely has no tool support. */
 const looksToolless = (e: unknown) => e instanceof ChatFailure && e.chat.kind === "other" && [400, 404, 422, 501].includes(e.chat.status ?? 0);
+
+/** Waits between tries, in seconds, when a provider is briefly too busy. */
+const RETRY_WAITS = [2, 8];
+const RETRY_WAIT_MAX = 30;
+const busy = (e: unknown) => e instanceof ChatFailure && [429, 503, 529].includes(e.chat.status ?? 0) && (e.chat.retryAfter ?? 0) <= RETRY_WAIT_MAX;
+const pause = (seconds: number, signal: AbortSignal) =>
+  new Promise<void>((done) => {
+    const end = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", end);
+      done();
+    };
+    const timer = setTimeout(end, seconds * 1000);
+    signal.addEventListener("abort", end);
+  });
 
 export type RunResult = {
   text: string;
@@ -196,11 +219,33 @@ export async function runRequest(o: RunOptions): Promise<RunResult & { usage: Us
       if (before && !before.endsWith("\n")) text += "\n\n";
       t = await turn(o.settings, o.key, o.system, messages, tools, o.signal, grow);
     } catch (e) {
-      if (!(round === 1 && tools && looksToolless(e)) || o.signal.aborted) throw e;
-      tools = undefined;
-      toolless = true;
-      text = before;
-      t = await turn(o.settings, o.key, o.system, messages, undefined, o.signal, grow);
+      if (round === 1 && tools && looksToolless(e) && !o.signal.aborted) {
+        tools = undefined;
+        toolless = true;
+        text = before;
+        t = await turn(o.settings, o.key, o.system, messages, undefined, o.signal, grow);
+      } else {
+        // Past the first round there is a draft to lose, so a busy provider is asked again. The error came
+        // in place of a reply, so nothing was said twice.
+        let failed: unknown = e;
+        let again: Turn | null = null;
+        for (const wait of round > 1 ? RETRY_WAITS : []) {
+          if (!busy(failed) || o.signal.aborted) break;
+          await pause((failed as ChatFailure).chat.retryAfter ?? wait, o.signal);
+          if (o.signal.aborted) break;
+          try {
+            again = await turn(o.settings, o.key, o.system, messages, tools, o.signal, grow);
+            break;
+          } catch (e2) {
+            failed = e2;
+          }
+        }
+        if (!again) {
+          if (failed instanceof ChatFailure) failed.usage = usage;
+          throw failed;
+        }
+        t = again;
+      }
     }
     usage = addUsage(usage, t.usage);
     if (!t.text) text = before; // a round of tool calls only adds no paragraph break

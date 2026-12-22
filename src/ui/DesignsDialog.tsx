@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
+import { Loaded } from "./Loaded";
 import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
@@ -300,9 +301,9 @@ export function DesignsDialog(p: Props) {
       </div>
     </dialog>
     {wokwiOpen && (
-      <Suspense fallback={null}>
+      <Loaded floating>
         <WokwiDialog open onOpenDesign={openImported} onClose={() => setWokwiOpen(false)} />
-      </Suspense>
+      </Loaded>
     )}
     </>
   );

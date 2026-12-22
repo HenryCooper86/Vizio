@@ -5,6 +5,7 @@
 // message, the read-only and single-shot rules, the selected part, and the
 // design as text. Model-facing, so English in both interface languages.
 
+import { partsForSingleShot } from "./tools";
 import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { assistantContext } from "./context";
@@ -80,7 +81,7 @@ export function dynamicSystem(design: Design, lang: Lang, o: DynamicOptions): st
   const guidance = skillInstructions(o.userText, o.skill);
   if (guidance) out.push(guidance);
   if (o.readOnly) out.push(READ_ONLY);
-  if (o.singleShot) out.push(SINGLE_SHOT_RULES);
+  if (o.singleShot) out.push(SINGLE_SHOT_RULES, partsForSingleShot(design, o.userText, lang));
   const selected = o.selected ? design.parts.find((p) => p.id === o.selected) : undefined;
   if (selected) out.push(`The maker has selected "${selected.name}" (id ${selected.id}, type ${selected.type}). "This part" or "it" likely means it.`);
   out.push(assistantContext(design, lang));

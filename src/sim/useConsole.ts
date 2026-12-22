@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
+import { useSimInputs } from "./inputs";
 import { pinSetup } from "../export/pinSetup";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
@@ -190,8 +191,8 @@ export type ConsoleOptions = {
 };
 
 export function useConsole(
-  design: Design,
-  warnings: Warning[],
+  latestDesign: Design,
+  latestWarnings: Warning[],
   lang: Lang,
   open: boolean,
   preferredBoard: string | null,
@@ -200,13 +201,19 @@ export function useConsole(
 ): ConsoleState {
   const m = CONSOLE[lang];
   const ap = AUTOPLAY[lang];
+  // Everything below sees the design the board was built from: an edit that leaves the circuit alone changes nothing here.
+  const { design, warnings } = useSimInputs(latestDesign, latestWarnings, open);
   const boards = useMemo(() => boardsIn(design), [design]);
   const [chosen, setChosen] = useState<string | null>(null);
+  // The last board the maker selected: selecting a sensor, or nothing, is not a wish for the first board again.
+  const lastBoard = useRef<string | null>(null);
+  if (preferredBoard && boards.some((b) => b.id === preferredBoard)) lastBoard.current = preferredBoard;
+  const picked = lastBoard.current;
   const boardId = useMemo(() => {
     if (chosen && boards.some((b) => b.id === chosen)) return chosen;
-    if (preferredBoard && boards.some((b) => b.id === preferredBoard)) return preferredBoard;
+    if (picked && boards.some((b) => b.id === picked)) return picked;
     return boards[0]?.id ?? null;
-  }, [boards, chosen, preferredBoard]);
+  }, [boards, chosen, picked]);
   const [generation, setGeneration] = useState(0);
   const boardType = boards.find((b) => b.id === boardId)?.type ?? "";
   const labFamily = labFamilyOf(boardType);

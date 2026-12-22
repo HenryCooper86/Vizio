@@ -377,7 +377,7 @@ export default function SerialMonitor({ lang, onClose, serial = browserSerial(),
           </div>
         </div>
       )}
-      <div className="console-log" ref={logEl} role="log" aria-label={m.output} aria-live="polite" data-serial-log="">
+      <div className="console-log" ref={logEl} role="log" tabIndex={0} aria-label={m.output} aria-live="polite" data-serial-log="">
         {log.dropped > 0 && <div className="console-line console-info">{m.dropped(log.dropped)}</div>}
         {log.lines.map((line, i) => (
           <div key={log.dropped + i} className="console-line">

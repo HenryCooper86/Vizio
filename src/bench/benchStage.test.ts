@@ -6,7 +6,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Group, Material, Mesh, OrthographicCamera, PerspectiveCamera } from "three";
-import { Vector3 } from "three";
+import { Texture, Vector3 } from "three";
 import { addPart } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { ControlEvent } from "../ui/surface";
@@ -108,6 +108,21 @@ function topOf(item: BenchItem, controlIndex = 0): { x: number; y: number; z: nu
   );
   return { x: c.centre.x, y: c.centre.y, z: z + item.lift };
 }
+
+describe("the picked part", () => {
+  it("is let go when its part leaves the desk, and its dimension labels are freed", () => {
+    const s = stageWith(["push-button-6mm"]);
+    const id = s.items[0].part.id;
+    const freed = vi.spyOn(Texture.prototype, "dispose");
+    s.stage.select(id);
+    freed.mockClear();
+    s.stage.build([], () => ({ color: "#fff", label: "", pads: [] }), "Pin list");
+    expect(s.selected.at(-1)).toBeNull();
+    expect(freed.mock.instances.length).toBeGreaterThanOrEqual(3);
+    freed.mockRestore();
+    s.dispose();
+  });
+});
 
 describe("the stage's hands (R215)", () => {
   it("a press on a button is the button's: down, a drag, up; the part doesn't move, though it is picked", () => {

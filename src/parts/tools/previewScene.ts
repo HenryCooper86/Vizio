@@ -2,7 +2,7 @@
 // The app loads the resulting WebP files without starting WebGL.
 import {
   Box3, DirectionalLight, HemisphereLight, InstancedMesh, Mesh, NeutralToneMapping, OrthographicCamera,
-  PCFSoftShadowMap, PMREMGenerator, Scene, Vector3, WebGLRenderer, type MeshStandardMaterial,
+  PCFShadowMap, PMREMGenerator, Scene, Vector3, WebGLRenderer, type MeshStandardMaterial,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildShape, ShapeMaterials } from "../../bench/shapeMesh";
@@ -16,7 +16,7 @@ renderer.setClearColor(0, 0);
 renderer.setSize(1024, 1024);
 renderer.toneMapping = NeutralToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFSoftShadowMap;
+renderer.shadowMap.type = PCFShadowMap;
 
 const scene = new Scene();
 const studio = new RoomEnvironment();

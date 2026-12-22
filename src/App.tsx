@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, OWN_PARTS_LIMIT_MESSAGE, PARTS_LIMIT_MESSAGE, renameDesign, updateCustomPart } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
@@ -70,6 +70,7 @@ import { useChallenge } from "./challenges/useChallenge";
 import { SHARED_ID } from "./challenges/ids";
 import type { SharedChallenge } from "./challenges/memory";
 import { CHALLENGE_LEAD } from "./i18n/challengesLead";
+import { Loaded } from "./ui/Loaded";
 import { OPEN_ANYWAY, isTypingTarget, modalOpen, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 import type { AssistantRequest } from "./assistant/AssistantPanel";
 import type { Warning } from "./checks";
@@ -1146,7 +1147,7 @@ export default function App({
           )}
           <section className="diagram" aria-label={ui.diagram.region}>
             {picture ? (
-              <Suspense fallback={null}>
+              <Loaded>
                 <PictureView
                   {...canvas}
                   breadboard={breadboard}
@@ -1163,7 +1164,7 @@ export default function App({
                     stop: () => setPictureRunning(false),
                   } : undefined}
                 />
-              </Suspense>
+              </Loaded>
             ) : (
               <Diagram {...canvas} />
             )}
@@ -1224,7 +1225,7 @@ export default function App({
             }}
             sim3d={
               sim3dLoaded && (
-                <Suspense fallback={null}>
+                <Loaded>
                   <Sim3DPanel
                     design={d.design}
                     visuals={simVisuals}
@@ -1237,12 +1238,12 @@ export default function App({
                     // The bench's controls (R215) press with the console's hands; the console runs while the tab shows.
                     run={hasBoard ? bench3dRun : undefined}
                   />
-                </Suspense>
+                </Loaded>
               )
             }
             console={
               consoleLoaded && (
-                <Suspense fallback={null}>
+                <Loaded>
                   <ConsolePanel
                     design={d.design}
                     warnings={consoleWarnings}
@@ -1257,14 +1258,14 @@ export default function App({
                     onControls={setConsoleControls}
                     readOnly={d.readOnly}
                   />
-                </Suspense>
+                </Loaded>
               )
             }
           />
         </main>
       </div>
       {assistantLoaded && (
-        <Suspense fallback={null}>
+        <Loaded floating>
           <AssistantPanel
             design={d.design}
             lang={lang}
@@ -1297,15 +1298,15 @@ export default function App({
               focusAssistantButton();
             }}
           />
-        </Suspense>
+        </Loaded>
       )}
       {shareChallengeOpen && (
-        <Suspense fallback={null}>
+        <Loaded floating>
           <ShareChallengeDialog open design={d.design} onClose={() => setShareChallengeOpen(false)} />
-        </Suspense>
+        </Loaded>
       )}
       {challengesLoaded && (
-        <Suspense fallback={null}>
+        <Loaded floating>
           <ChallengesDialog
             store={storeAll}
             open={challengesOpen}
@@ -1320,10 +1321,10 @@ export default function App({
             onOpenDesign={(x, discard, drop) => openDesign(x, discard || !!drop, !drop)}
             onClose={() => setChallengesOpen(false)}
           />
-        </Suspense>
+        </Loaded>
       )}
       {(ch.run || ch.solved) && (
-        <Suspense fallback={null}>
+        <Loaded floating>
           <ChallengeCard
             run={ch.run}
             solved={ch.solved}
@@ -1337,7 +1338,7 @@ export default function App({
             onDismiss={ch.dismiss}
             onMore={openChallenges}
           />
-        </Suspense>
+        </Loaded>
       )}
       <TutorialCard
         view={tour.view}

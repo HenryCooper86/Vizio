@@ -90,9 +90,9 @@ def servo_driver(i2c, channel, angle):
     if channel < 0 or channel > 15 or angle < 0 or angle > 180:
         raise ValueError('channel is 0 to 15 and angle 0 to 180')
     if i2c.readfrom_mem(0x40, 0xFE, 1)[0] != 121 or i2c.readfrom_mem(0x40, 0x00, 1)[0] & 0x10:
-        i2c.writeto_mem(0x40, 0x00, bytes([0x31]))  # MODE1: sleep (PRE_SCALE is writable only asleep), auto-increment
+        i2c.writeto_mem(0x40, 0x00, bytes([0x30]))  # MODE1: sleep (PRE_SCALE is writable only asleep), auto-increment
         i2c.writeto_mem(0x40, 0xFE, bytes([121]))  # PRE_SCALE: round(25 MHz / (4096 x 50 Hz)) - 1
-        i2c.writeto_mem(0x40, 0x00, bytes([0x21]))  # wake, auto-increment on
+        i2c.writeto_mem(0x40, 0x00, bytes([0x20]))  # wake, auto-increment on
         time.sleep_ms(1)  # the oscillator takes up to 500 us to start
     us = 1000 + angle * 1000 / 180  # 1000 to 2000 us is 0 to 180 degrees
     off = int(us * 25 / 122 + 0.5)  # one count is 122 / 25 MHz = 4.88 us

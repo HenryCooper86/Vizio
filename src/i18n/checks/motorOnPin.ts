@@ -26,6 +26,10 @@ export interface MotorOnPinMessages {
   /** The board pin goes to the driver's input instead. */
   outputFixInput(signal: string, input: string, output: string): string;
   outputFix(output: string, signal: string): string;
+  /** A driver's output joined to ground, a supply, or its channel's other output. */
+  shortWhat(output: string, other: string): string;
+  shortWhy(output: string, driver: string): string;
+  shortFix(output: string): string;
 }
 
 const en: MotorOnPinMessages = {
@@ -53,6 +57,9 @@ const en: MotorOnPinMessages = {
     `Wire ${signal} → ${input} to control the motor, and ${output} only to a motor terminal.`,
   outputFix: (output, signal) =>
     `Wire ${output} only to a motor terminal, and drive ${signal} from a board pin.`,
+  shortWhat: (output, other) => `${output}, a motor output, is wired straight to ${other}.`,
+  shortWhy: (output, driver) => `When the driver switches ${output} the other way, that is a short circuit, and it can destroy the ${driver}.`,
+  shortFix: (output) => `Take that wire off, and wire ${output} only to a motor terminal.`,
 };
 
 const zh: MotorOnPinMessages = {
@@ -77,6 +84,9 @@ const zh: MotorOnPinMessages = {
     cn`连接 ${signal} → ${input} 来控制电机，${output}只连接电机的接线端。`,
   outputFix: (output, signal) =>
     cn`${output}只连接电机的接线端，${signal}改由主板引脚来驱动。`,
+  shortWhat: (output, other) => cn`${output}（电机输出）直接连接到了${other}。`,
+  shortWhy: (output, driver) => cn`当驱动板把${output}切换到另一个方向时，就会短路，可能烧毁${driver}。`,
+  shortFix: (output) => cn`拆掉这条导线，${output}只连接电机的接线端。`,
 };
 
 export const motorOnPinMessages: Record<Lang, MotorOnPinMessages> = { en, zh };

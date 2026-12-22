@@ -28,7 +28,7 @@ WORKDIR /opt/vizio
 # Exact versions, the same as package.json's devDependencies
 # (lab/src/dockerfile.test.ts holds them to it).
 RUN echo '{"name":"vizio-lab-companion","private":true,"type":"module"}' > package.json \
- && npm install --omit=dev --no-audit --no-fund node-pty@1.1.0 ws@8.22.2 \
+ && npm install --omit=dev --no-audit --no-fund node-pty@1.1.0 ws@8.23.4 \
  && node -e "require('node-pty'); require('ws')"
 
 # ---- the system a session's shell sees

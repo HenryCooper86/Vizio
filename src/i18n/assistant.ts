@@ -122,6 +122,8 @@ export interface PanelMessages {
   unreachable(provider: string): string;
   keyRejected(provider: string): string;
   rate(provider: string): string;
+  /** The provider's own words, after one of the two above; nothing when it gave none. */
+  said(detail: string): string;
   other(status: number | undefined, detail: string): string;
   streamError(detail: string): string;
   /** Shown with the Ollama preset: it must allow calls from this page. */
@@ -152,6 +154,7 @@ const en: PanelMessages = {
     `Your browser couldn't reach ${p}. It may not accept calls from web pages, or it may be blocked where you are. Try another provider.`,
   keyRejected: (p) => `${p} didn't accept the key.`,
   rate: (p) => `${p} says too many requests. Wait a moment and try again.`,
+  said: (detail) => (detail ? ` It said: ${detail}` : ""),
   other: (status, detail) => `Error${status ? ` ${status}` : ""}${detail ? `: ${detail}` : "."}`,
   streamError: (detail) => `The provider reported an error${detail ? `: ${detail}` : "."}`,
   ollamaNote: "Start Ollama with OLLAMA_ORIGINS=https://vizio.bionicloud.net so this page can reach it.",
@@ -179,6 +182,7 @@ const zh: PanelMessages = {
   unreachable: (p) => `你的浏览器无法连接 ${p}。它可能不接受来自网页的请求，或者在你所在的地区被屏蔽。请换一个服务商试试。`,
   keyRejected: (p) => `${p} 不接受这个密钥。`,
   rate: (p) => `${p} 提示请求太多。请稍等片刻再试。`,
+  said: (detail) => (detail ? `服务商的说明：${detail}` : ""),
   other: (status, detail) => `错误${status ? ` ${status}` : ""}${detail ? `：${detail}` : "。"}`,
   streamError: (detail) => `服务商返回了错误${detail ? `：${detail}` : "。"}`,
   ollamaNote: "启动 Ollama 时请设置 OLLAMA_ORIGINS=https://vizio.bionicloud.net，这个页面才能连接到它。",

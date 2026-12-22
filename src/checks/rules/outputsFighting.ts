@@ -3,16 +3,28 @@
 
 import { pick } from "../../i18n/lang";
 import { outputsFightingMessages } from "../../i18n/checks/outputsFighting";
-import { pinKey } from "../nets";
-import type { Rule, Warning } from "../types";
+import { pinKey, type NetPin } from "../nets";
+import type { Rule, RuleContext, Warning } from "../types";
 import { freePins, partName, partsOf, pinName, warningId } from "./shared";
+
+/**
+ * SPI's shared answer line: each part drives its MISO only while its own chip
+ * select picks it, so several on one wire is how the bus is meant to be wired.
+ * Two parts picked by one wire would answer at once, and that is a fight.
+ */
+function sharedMiso(ctx: RuleContext, outputs: NetPin[]): boolean {
+  if (!outputs.every((p) => p.def.needs?.includes("spi-miso"))) return false;
+  const parts = new Set(outputs.map((p) => p.ref.part));
+  if (parts.size !== outputs.length) return false;
+  return !ctx.nets.some((net) => new Set(net.pins.filter((p) => parts.has(p.ref.part) && (p.def.id === "cs" || p.def.id === "csn")).map((p) => p.ref.part)).size > 1);
+}
 
 export const outputsFighting: Rule = (ctx) => {
   const m = pick(outputsFightingMessages, ctx.lang);
   const out: Warning[] = [];
   for (const net of ctx.nets) {
     const outputs = net.pins.filter((p) => p.def.kind === "output");
-    if (outputs.length < 2) continue;
+    if (outputs.length < 2 || sharedMiso(ctx, outputs)) continue;
     // A supply on the net is the one mistake: rule 3 says to take the wire
     // off the outputs, as rules 2 and 8 also leave it to (R20).
     if (ctx.power.netVolts.get(net.id)?.sources.length) continue;

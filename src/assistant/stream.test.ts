@@ -40,11 +40,11 @@ describe("parseSse", () => {
       { type: "error", message: "Overloaded" },
     ]);
   });
-  it("parses OpenAI content, ignores reasoning_content, ends at [DONE]", () => {
+  it("parses OpenAI content, keeps reasoning_content apart, ends at [DONE]", () => {
     const ev = feed("openai", [
       oai({ choices: [{ delta: { reasoning_content: "think" } }] }), oc("Hi"), "data: [DONE]\n\n",
     ]);
-    expect(ev).toEqual([{ type: "text", text: "Hi" }, { type: "done" }]);
+    expect(ev).toEqual([{ type: "reasoning", text: "think" }, { type: "text", text: "Hi" }, { type: "done" }]);
   });
   it("handles frames split anywhere, including mid-JSON and CRLF", () => {
     const whole = (td("Hello") + td(" wörld") + ant({ type: "message_stop" })).replace(/\n/g, "\r\n");
@@ -122,7 +122,7 @@ describe("streamChat", () => {
     expect(f.mock.calls[0][1].signal).toBe(ac.signal);
   });
   it("flushes a final line with no newline", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([`data: ${JSON.stringify({ choices: [{ delta: { content: "z" } }] })}`]))));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([`data: ${JSON.stringify({ choices: [{ delta: { content: "z" }, finish_reason: "stop" }] })}`]))));
     const r = buildRequest({ ...s, kind: "openai", baseUrl: "https://x.test" }, KEY, SYS, []);
     expect(await collect(streamChat(r, "openai", new AbortController().signal))).toEqual([{ type: "text", text: "z" }, { type: "done" }]);
   });
@@ -182,11 +182,13 @@ describe("streamChat", () => {
     expect(ev).toEqual([{ type: "error", message: "invalid [key] here" }]);
     expect(JSON.stringify(ev)).not.toContain(KEY);
   });
-  it("yields done when the stream ends without a terminal event", async () => {
+  it("a stream that ends with no reason for stopping is cut off; one that gave its reason is whole", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([td("A")]))));
     expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
-      { type: "text", text: "A" }, { type: "done" },
+      { type: "text", text: "A" }, { type: "cut-off" }, { type: "done" },
     ]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([td("A"), ant({ type: "message_delta", delta: { stop_reason: "end_turn" } })]))));
+    expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([{ type: "text", text: "A" }, { type: "done" }]);
   });
   it("throws unreachable when the connection drops after text", async () => {
     const rs = new ReadableStream<Uint8Array>({

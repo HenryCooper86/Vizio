@@ -311,7 +311,7 @@ const en: GuideMessages = {
     rulesIntro: "Every warning comes from one of these checks.",
     kind: { problem: "Problem", todo: u.warnings.toFinish, both: `Problem or ${u.warnings.toFinish.toLowerCase()}` },
     rules: {
-      "motor-on-pin": { name: "Motor on a pin", what: "A motor wired straight to a board pin or to a board's own supply pin, or a driver's motor output wired to a signal pin. A motor needs a driver." },
+      "motor-on-pin": { name: "Motor on a pin", what: "A motor wired straight to a board pin or to a board's own supply pin, or a driver's motor output wired to a signal pin, to ground, to a supply or to its channel's other output. A motor needs a driver." },
       "voltage-mismatch": { name: "Signal voltage", what: "A signal too high for the pin it reaches, such as 5 V into a 3.3 V pin, or a high too low for an input to read as high." },
       "power-wrong-place": { name: "Power in the wrong place", what: "A supply wired to ground (a short), to a signal pin, to a power pin it is too high or too low for, or to another supply at a different voltage." },
       "too-much-current": { name: "Too much current", what: "Parts drawing more current than their supply can give, or motors sharing a driver channel that can't give enough for them all." },
@@ -665,7 +665,7 @@ const zh: GuideMessages = {
     rulesIntro: "每条警告都来自下面的某一项检查。",
     kind: { problem: "问题", todo: uz.warnings.toFinish, both: `问题或${uz.warnings.toFinish}` },
     rules: {
-      "motor-on-pin": { name: "电机接在引脚上", what: "电机直接接在主板引脚或主板自己的电源引脚上，或者驱动板的电机输出接到了信号引脚上。电机需要驱动板。" },
+      "motor-on-pin": { name: "电机接在引脚上", what: "电机直接接在主板引脚或主板自己的电源引脚上，或者驱动板的电机输出接到了信号引脚、GND、电源或同一通道的另一个输出上。电机需要驱动板。" },
       "voltage-mismatch": { name: "信号电压", what: "信号电压对它连到的引脚来说太高，比如把 5 V 接进 3.3 V 引脚；或者高电平太低，输入端读不出高电平。" },
       "power-wrong-place": { name: "电源接错地方", what: "电源接到了 GND（地）上（短路）、信号引脚上、电压过高或过低的电源引脚上，或者另一个电压不同的电源上。" },
       "too-much-current": { name: "电流过大", what: "元件需要的电流超过了电源能提供的电流，或者几个电机共用一个驱动通道，需要的电流超过了这个通道能提供的电流。" },

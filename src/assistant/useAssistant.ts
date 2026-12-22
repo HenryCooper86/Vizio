@@ -415,6 +415,7 @@ export function useAssistant(design: Design, lang: Lang, o: AssistantOptions = {
     });
     let failure: Failure | null = null;
     let r: Awaited<ReturnType<typeof runRequest>> | null = null;
+    let spent = emptyUsage();
     try {
       // Built here, not before busy is set: a throw while writing the prompt ends the request like any failure.
       const system = {
@@ -424,6 +425,7 @@ export function useAssistant(design: Design, lang: Lang, o: AssistantOptions = {
       r = singleShot ? await runSingleShot(options(system)) : await runRequest({ ...options(system), tools: TOOLS });
       if (!ac.signal.aborted && r.error) failure = r.error === "not-json" ? { kind: "not-json" } : { kind: "stream", detail: r.error };
     } catch (e) {
+      if (e instanceof ChatFailure && e.usage) spent = e.usage;
       if (!ac.signal.aborted) failure = e instanceof ChatFailure ? e.chat : { kind: "unreachable" };
     }
     if (abort.current === ac) abort.current = null;
@@ -432,7 +434,7 @@ export function useAssistant(design: Design, lang: Lang, o: AssistantOptions = {
     setBusy(false);
     // Read through a function: the ref is set by stop() while this request awaited.
     const stopped = ac.signal.aborted ? (whyStopped() ?? "user") : null;
-    const usage = r?.usage ?? emptyUsage();
+    const usage = r?.usage ?? spent;
     const priced = settings.kind === "anthropic";
     const nextTotals = addUsage(latest.current.totals, usage);
     setTotals(nextTotals);
@@ -454,6 +456,7 @@ export function useAssistant(design: Design, lang: Lang, o: AssistantOptions = {
     if (r && !stopped && r.rejected !== undefined) notes.push(e.rejected);
     if (stopped === "closed") notes.push(ASSISTANT[lang].stoppedOnClose);
     else if (stopped) notes.push(t.stopped);
+    const incomplete = r?.stop === "max_tokens" || r?.stop === "rounds";
     const refused = !!r && !stopped && r.stop === "refusal";
     const proposal = makeProposal(base, draft, lang, targets);
     setItems((xs) => {
@@ -479,7 +482,8 @@ export function useAssistant(design: Design, lang: Lang, o: AssistantOptions = {
       } else if (failure || stopped || refused) {
         patch(reply, (m) => ({ ...m, outcome: "discarded" }));
         push({ role: "status", text: t.discarded });
-      } else if (latest.current.preview || targets.length || mustPreview(proposal)) {
+      } else if (latest.current.preview || targets.length || incomplete || mustPreview(proposal)) {
+        // A reply that stopped partway may have left its draft half made: it is always shown first.
         setPending({ proposal, reply });
       } else applyDraft(proposal, reply);
     }
@@ -629,8 +633,8 @@ export function failText(f: Failure, lang: Lang, s: ProviderSettings): string {
   const provider = providerName(s, lang);
   if (f.kind === "not-json") return ASSISTANT_PANEL[lang].notJson;
   if (f.kind === "unreachable") return m.unreachable(provider);
-  if (f.kind === "key") return m.keyRejected(provider);
-  if (f.kind === "rate") return m.rate(provider);
+  if (f.kind === "key") return m.keyRejected(provider) + m.said(f.detail ?? "");
+  if (f.kind === "rate") return m.rate(provider) + m.said(f.detail ?? "");
   if (f.kind === "stream") return m.streamError(f.detail);
   return m.other(f.status, f.detail ?? "");
 }

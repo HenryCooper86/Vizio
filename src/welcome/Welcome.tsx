@@ -4,7 +4,8 @@
 // does, each one heading, one line and the app moving. The guide has the rest.
 
 import { Cable, Languages, Pause, Play } from "lucide-react";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
+import { Loaded } from "../ui/Loaded";
 import { EXAMPLES } from "../examples";
 import { HTML_LANG, type Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -133,9 +134,9 @@ export function Welcome() {
               <p className="welcome-fine">{t.fine}</p>
             </div>
             <div className="welcome-hero-car">
-              <Suspense fallback={<p className="car-loading">{t.car.loading}</p>}>
+              <Loaded fallback={<p className="car-loading">{t.car.loading}</p>}>
                 <RobotCar key={heading} moving={moving} heading={heading} onDrive={setDriving} />
-              </Suspense>
+              </Loaded>
             </div>
           </div>
         </section>

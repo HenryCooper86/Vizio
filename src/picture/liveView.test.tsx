@@ -78,6 +78,19 @@ describe("the hands (useHands)", () => {
     expect(hook.result.current.hands.held.get(id)).toBeUndefined();
   });
 
+  it("a control whose part goes while it is held is let go, so it doesn't come back pressed", () => {
+    const { design, ids } = bench(["push-button-6mm"]);
+    const id = ids["push-button-6mm"];
+    const picture = pictureModel(design);
+    const run: Run = { running: true, start: vi.fn(), console: fake() };
+    const hook = renderHook(({ p }: { p: { parts: typeof picture.parts } }) => useHands(design.id, p, "en", undefined, run), { initialProps: { p: picture as { parts: typeof picture.parts } } });
+    act(() => void hook.result.current.onControl(ev(id, "button", "button", { phase: "down", x: 0, y: 0 })));
+    hook.rerender({ p: { parts: [] } });
+    act(() => void hook.result.current.onControl(ev(id, "button", "button", { phase: "up", moved: false })));
+    hook.rerender({ p: picture });
+    expect(hook.result.current.hands.held.get(id)).toBeUndefined();
+  });
+
   it("a press while the console is stopped starts it, and lands once the board is up", () => {
     vi.useFakeTimers();
     const { ids, hook, run } = setup(["push-button-6mm"], { running: false, console: null });

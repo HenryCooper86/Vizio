@@ -33,16 +33,16 @@ const oa = (label: string, baseUrl: string, model = "", models: string[] = model
 export const PRESETS: Record<PresetId, Preset> = {
   claude: {
     kind: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5", label: "Claude",
-    models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
+    models: ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
     modelList: true, docsUrl: "https://console.anthropic.com/settings/keys",
   },
-  deepseek: oa("DeepSeek", "https://api.deepseek.com", "deepseek-chat", ["deepseek-chat", "deepseek-reasoner"], "https://platform.deepseek.com/api_keys"),
+  deepseek: oa("DeepSeek", "https://api.deepseek.com", "deepseek-flash", ["deepseek-flash", "deepseek-v4-pro"], "https://platform.deepseek.com/api_keys"),
   "qwen-cn": oa("Qwen (China)", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus", ["qwen-plus", "qwen-max", "qwen-turbo"]),
   "qwen-intl": oa("Qwen (international)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-plus", ["qwen-plus", "qwen-max", "qwen-turbo"]),
   "kimi-cn": oa("Kimi (China)", "https://api.moonshot.cn/v1"),
   "kimi-intl": oa("Kimi (international)", "https://api.moonshot.ai/v1"),
   "zhipu-intl": oa("Zhipu GLM (international)", "https://api.z.ai/api/paas/v4"),
-  openai: oa("OpenAI", "https://api.openai.com/v1", "", ["gpt-4o", "gpt-4o-mini"], "https://platform.openai.com/api-keys"),
+  openai: oa("OpenAI", "https://api.openai.com/v1", "", ["gpt-6-luna"], "https://platform.openai.com/api-keys"),
   openrouter: oa("OpenRouter", "https://openrouter.ai/api/v1"),
   gemini: oa("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "", ["gemini-3.8-flash"], "https://aistudio.google.com/apikey"),
   groq: oa("Groq", "https://api.groq.com/openai/v1", "", ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"], "https://console.groq.com/keys"),
@@ -57,7 +57,7 @@ export const usesEffort = (s: { kind: ProviderKind; model: string }) =>
   s.kind === "anthropic" && /^claude-(opus|sonnet|haiku)-5|^claude-fable-/.test(s.model);
 /** The models that may fall back to another server-side (header `anthropic-beta`). */
 const usesFallbacks = (s: { kind: ProviderKind; model: string }) =>
-  s.kind === "anthropic" && /^claude-(opus-5-5|sonnet-5-5|fable-5-)/.test(s.model);
+  s.kind === "anthropic" && /^claude-(opus-5-[56]|sonnet-5-[56]|fable-5-)/.test(s.model);
 
 /** https always; http only for localhost / 127.0.0.1. */
 export function checkBaseUrl(url: string): "ok" | "not-https" {
@@ -75,8 +75,24 @@ export function checkBaseUrl(url: string): "ok" | "not-https" {
 /** Ollama on the maker's own computer takes no key. */
 export const keyOptional = (s: { preset: PresetId }) => s.preset === "ollama";
 
-// Named presets report token usage in the stream; Ollama and a custom server may refuse the option.
-const reportsUsage = (preset: PresetId) => preset !== "custom" && preset !== "ollama";
+/** Ids a preset once offered that its maker has ended (DeepSeek, 2026-07-24), and what took their place. */
+export const REPLACED_MODELS: Partial<Record<PresetId, Record<string, string>>> = {
+  deepseek: { "deepseek-chat": "deepseek-flash", "deepseek-reasoner": "deepseek-v4-pro" },
+};
+
+// Named presets report token usage in the stream; Ollama and a custom server may refuse the option,
+// and Mistral's API page does not list it.
+const reportsUsage = (preset: PresetId) => preset !== "custom" && preset !== "ollama" && preset !== "mistral";
+
+/** What one maker's API needs beyond the common shape, from its own documents. */
+function extras(s: ProviderSettings, withTools: boolean): Record<string, unknown> {
+  // With thinking on (the default), DeepSeek answers 400 unless every earlier reply's reasoning comes back,
+  // in later requests too; Vizio's history keeps words only.
+  if (s.preset === "deepseek") return { thinking: { type: "disabled" } };
+  // "Chat Completions supports function calling only with reasoning_effort set to none."
+  if (s.preset === "openai" && withTools && s.model.startsWith("gpt-6-luna")) return { reasoning_effort: "none" };
+  return {};
+}
 
 export function buildRequest(
   s: ProviderSettings,
@@ -133,6 +149,7 @@ export function buildRequest(
         model: s.model,
         stream: true,
         ...(reportsUsage(s.preset) ? { stream_options: { include_usage: true } } : {}),
+        ...extras(s, !!tools?.length),
         messages: [{ role: "system", content: system.dynamic.trim() ? `${system.stable}\n\n${system.dynamic}` : system.stable }, ...history],
         ...(tools?.length
           ? { tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })) }

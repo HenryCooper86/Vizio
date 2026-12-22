@@ -171,6 +171,16 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([drv, "out1"], [servo, "signal"]);
     }),
   },
+  {
+    name: "a driver's motor output on ground",
+    rule: "motor-on-pin",
+    says: "that is a short circuit",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const drv = b.add("l298n");
+      b.wire([drv, "out1"], [uno, "gnd1"]);
+    }),
+  },
 
   // Rule 2: voltage-mismatch.
   {

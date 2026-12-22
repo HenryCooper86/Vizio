@@ -18,16 +18,28 @@ export async function probeTools(settings: ProviderSettings, key: string, signal
   );
   // The test needs one short reply, not the full output budget.
   const body = JSON.parse(req.init.body as string);
-  body.max_tokens = 1024;
+  // OpenAI's reasoning models refuse max_tokens; the other servers know no other name.
+  body[settings.preset === "openai" ? "max_completion_tokens" : "max_tokens"] = 4096;
+  if (settings.preset === "openai") delete body.max_tokens;
   delete body.thinking;
   delete body.output_config;
   req.init = { ...req.init, body: JSON.stringify(body) };
   let called = false;
+  let cut = false;
+  try {
   for await (const ev of streamChat(req, settings.kind, signal)) {
     if (ev.type === "block" && ev.block.type === "tool_use" && ev.block.name === "ping") called = true;
     else if (ev.type === "tool-delta" && ev.name === "ping") called = true;
+    else if (ev.type === "cut-off") cut = true;
     else if (ev.type === "error") throw new ChatFailure({ kind: "other", detail: ev.message });
   }
+  } catch (e) {
+    // "… does not support tools": an answer to the question, not a failed test.
+    if (e instanceof ChatFailure && [400, 404, 422, 501].includes(e.chat.status ?? 0) && /\b(tools?|function)\b/i.test(e.chat.detail ?? "")) return false;
+    throw e;
+  }
+  // A reply cut short before any call says nothing about tools.
+  if (!called && cut) throw new ChatFailure({ kind: "other", detail: "the test reply was cut short" });
   return called;
 }
 

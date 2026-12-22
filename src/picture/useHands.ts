@@ -166,7 +166,11 @@ export function useHands(designId: string, picture: { parts: readonly HandPart[]
       const { picture: pic, sim: visuals, run: r } = now.current;
       const p = pic.parts.find((x) => x.id === e.part);
       const c = p && controlsOf(p.type, p.shape).find((x) => x.id === e.control);
-      if (!p || !c) return false;
+      if (!p || !c) {
+        // The part went while its control was held (an undo): let go, or it comes back drawn pressed.
+        if (e.phase === "up" || e.phase === "cancel") hold(e.part, e.control, null);
+        return false;
+      }
       const v = visuals?.get(p.id);
       const state = controlState(c.kind, v, heldNow.current.get(p.id)?.get(c.id));
       // Without a run the wheel zooms as before; while stopped it still does, so a scroll never starts the board.

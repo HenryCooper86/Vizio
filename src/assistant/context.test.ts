@@ -62,7 +62,8 @@ describe("trimHistory", () => {
     const t = trimHistory(h);
     expect(t).toHaveLength(20);
     expect(t[0].content.startsWith("4")).toBe(true);
-    expect(t.every((m) => m.content.length === 4000)).toBe(true);
+    expect(t.slice(0, -1).every((m) => m.content.length === 4000)).toBe(true);
+    expect(t.at(-1)!.content).toHaveLength(5000); // the message being sent goes whole
     expect(t[0].role).toBe("user");
     expect(trimHistory([])).toEqual([]);
   });
@@ -70,7 +71,7 @@ describe("trimHistory", () => {
     const h = Array.from({ length: 21 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: "a" }));
     const t = trimHistory(h); // last 20 start with an assistant message
     expect(t[0].role).toBe("user");
-    const emoji = trimHistory([{ role: "user", content: "😀".repeat(4001) }]);
+    const emoji = trimHistory([{ role: "user", content: "😀".repeat(4001) }, { role: "assistant", content: "ok" }]);
     expect(Array.from(emoji[0].content)).toHaveLength(4000);
     expect(emoji[0].content.endsWith("😀")).toBe(true);
   });

@@ -16,7 +16,7 @@ import type { Cable, Wire, Design } from "./types";
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
 
 const id = z.string().min(1).max(100);
-const name = z.string().transform((s) => s.trim().slice(0, NAME_MAX));
+const name = z.string().transform((s) => s.replace(/[\r\n\t\u2028\u2029]+/g, " ").trim().slice(0, NAME_MAX));
 const coord = z.number().finite();
 const pinRef = z.object({ part: id, pin: id });
 const portRef = z.object({ part: id, port: id });

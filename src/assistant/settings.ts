@@ -6,7 +6,7 @@
 // The key is never logged. (src/storage/store.ts reads only `vizio-maker-v1:design:` keys and its
 // own index, so neither record, nor the conversations, is ever mistaken for a design.)
 
-import { checkBaseUrl, EFFORTS, PRESETS, type Effort, type PresetId, type ProviderSettings } from "./providers";
+import { checkBaseUrl, EFFORTS, PRESETS, type Effort, type PresetId, type ProviderSettings, REPLACED_MODELS } from "./providers";
 
 export const SETTINGS_KEY = "vizio-maker-v1:ai-settings";
 export const AI_KEY = "vizio-maker-v1:ai";
@@ -59,7 +59,7 @@ function readSettings(s: any): ProviderSettings | null {
   )
     return null;
   const effort: Effort = EFFORTS.includes(s.effort) ? s.effort : "medium";
-  return { preset: s.preset as PresetId, kind: s.kind, baseUrl: s.baseUrl.slice(0, 500), model: s.model.slice(0, 200), effort };
+  return { preset: s.preset as PresetId, kind: s.kind, baseUrl: s.baseUrl.slice(0, 500), model: (REPLACED_MODELS[s.preset as PresetId]?.[s.model] ?? s.model).slice(0, 200), effort };
 }
 
 const readJson = (key: string): any => {

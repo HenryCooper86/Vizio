@@ -117,7 +117,8 @@ html:has(> body.guide-page) { background: var(--panel); scroll-padding-top: 12px
    timelines, so nothing is ever hidden waiting for a script. Each arrival is
    tied to the scroll position, so it plays again every time a section comes
    back into view. */
-@media (prefers-reduced-motion: no-preference) {
+/* On screen only: printed, a section that was never scrolled to would come out blank. */
+@media screen and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     /* How far down the page the reader is, along the top of the window. */
     .guide::before {

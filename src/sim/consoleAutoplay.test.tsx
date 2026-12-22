@@ -114,8 +114,13 @@ describe("the starter program in the console", () => {
     const d = obstacleCar();
     const view = render(<Harness design={d} />);
     await wait(500);
+    // Moving a part is no edit of the circuit: the program carries on (R216).
     const moved = movePart(d, d.parts[1].id, { x: d.parts[1].x + 10, y: d.parts[1].y });
     view.rerender(<Harness design={moved} />);
+    await wait(0);
+    expect(logText()).not.toContain(t.rebuilt);
+    expect(screen.getByRole("button", { name: t.stop })).toBeEnabled();
+    view.rerender(<Harness design={{ ...moved, wires: moved.wires.slice(0, -1) }} />);
     await wait(0);
     expect(logText()).toContain(t.rebuilt);
     await wait(NOTICE_MS + 2000);

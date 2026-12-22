@@ -5,7 +5,8 @@
 // so a lab session stays connected. Nothing here edits the design.
 
 import { pinRows, type PinRow } from "./pinReadout";
-import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Loaded } from "../ui/Loaded";
 import { createPortal } from "react-dom";
 import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
@@ -293,7 +294,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
   ) : c.mode === "lab" ? (
     // The terminal stays mounted while the session lives, even with the tab hidden (no board is built then),
     // so its scrollback and a full-screen editor survive switching tabs.
-    <Suspense fallback={<div className="console-terminal" />}>
+    <Loaded fallback={<div className="console-terminal" />}>
       <LabTerminal
         theme={theme}
         label={m.lab.terminal}
@@ -301,7 +302,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
         onData={c.lab.sendTerm}
         onResize={c.lab.resize}
       />
-    </Suspense>
+    </Loaded>
   ) : !c.board || !c.shell ? (
     <p className="console-empty">{m.notYet(boardPart?.name ?? "")}</p>
   ) : (
@@ -345,7 +346,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
           )}
         </div>
       )}
-      <div className="console-log" ref={log} role="log" aria-label={m.output} aria-live="polite">
+      <div className="console-log" ref={log} role="log" tabIndex={0} aria-label={m.output} aria-live="polite">
         {c.lines.map((l, i) => (
           <div key={i} className={`console-line console-${l.kind}${l.text.startsWith("\u2139 ") ? " console-info" : ""}`}>{l.text}</div>
         ))}
@@ -384,9 +385,9 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
   );
 
   const shown: ReactNode = usb ? (
-    <Suspense fallback={<div className="serial-monitor" />}>
+    <Loaded fallback={<div className="serial-monitor" />}>
       <SerialMonitor lang={lang} onClose={() => setUsb(false)} design={design} boardId={c.boardId} />
-    </Suspense>
+    </Loaded>
   ) : (
     main
   );

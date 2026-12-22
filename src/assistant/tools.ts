@@ -296,6 +296,29 @@ function search(d: Design, query: string, lang: Lang): string {
   return hits.map((p) => `- ${p.id}: ${p.name} [${p.category}]${isCustomPartId(p.id) ? " (the maker's own part)" : ""} — ${p.description.slice(0, 140)}`).join("\n");
 }
 
+const SHEETS_MAX_CHARS = 12_000;
+
+/**
+ * For a model that can't call tools, what it would have looked up: the type id of every part, and the pins
+ * of the parts already placed and of those the message seems to name.
+ */
+export function partsForSingleShot(d: Design, userText: string, lang: Lang): string {
+  const all = allParts(d);
+  const words = [...new Set(userText.toLowerCase().match(/[a-z0-9-]{3,}/g) ?? [])].filter((w) => !["add", "and", "the", "with", "for", "this", "that", "please", "part", "wire", "connect", "board"].includes(w));
+  const score = (p: PartDef) => {
+    const names = `${p.id} ${p.name} ${p.keywords.join(" ")}`.toLowerCase();
+    return words.filter((w) => names.includes(w)).length;
+  };
+  const asked = all.map((p) => ({ p, n: score(p) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5).map((x) => x.p);
+  const placed = all.filter((p) => d.parts.some((q) => q.type === p.id));
+  let sheets = "";
+  for (const p of new Set([...asked, ...placed])) {
+    const sheet = `${partSheet(p, lang)}\n\n`;
+    if (sheets.length + sheet.length <= SHEETS_MAX_CHARS) sheets += sheet;
+  }
+  return `## Parts you can add (type id: name)\n${all.map((p) => `- ${p.id}: ${p.name}`).join("\n")}${sheets ? `\n\n## Part data\n${sheets.trimEnd()}` : ""}`;
+}
+
 /** The draft with every id the edit operations take. */
 export function designText(d: Design, lang: Lang): string {
   const name = (id: string) => d.parts.find((p) => p.id === id)?.name ?? id;

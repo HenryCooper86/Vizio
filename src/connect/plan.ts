@@ -324,6 +324,9 @@ function bridgeGround(s: State, partId: string, lang: Lang, supply: string, boar
     netOf(s.ctx, { part: supply, pin: g.id })?.pins.some((p) => p.ref.part === board && p.def.kind === "ground"),
   );
   if (joined) return s;
+  // A cell on a TP4056: the module's protection sits between B− and OUT− (R202), so joining the cell's − to the
+  // board's ground would bypass it. The board's ground comes from OUT−.
+  if (grounds.some((g) => netOf(s.ctx, { part: supply, pin: g.id })?.pins.some((p) => p.partType === "tp4056-module" && p.def.id === "b_minus"))) return s;
   for (const to of groundPlaces(s.ctx, board, [])) {
     const r = tryWire(s, partId, lang, { part: supply, pin: grounds[0].id }, to, true);
     if ("next" in r) return r.next;

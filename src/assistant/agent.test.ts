@@ -186,3 +186,56 @@ describe("runSingleShot", () => {
     expect(m.f).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("what a provider needs back, and what is lost when it stops", () => {
+  const tools = [{ name: "get_design", description: "d", input_schema: {} }];
+  const oaiCall = () =>
+    sse(
+      oai({ choices: [{ delta: { reasoning_content: "let me " } }] }),
+      oai({ choices: [{ delta: { reasoning_content: "look" } }] }),
+      oai({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "get_design", arguments: "{}" }, extra_content: { google: { thought_signature: "S" } } }] }, finish_reason: "tool_calls" }] }),
+      "data: [DONE]\n\n",
+    );
+  it("returns an OpenAI-compatible model's reasoning and a call's signature with the results", async () => {
+    const m = setup(oaiCall, () => oaiText("Done"));
+    await runRequest(base({ settings: groq, tools }));
+    expect(m.body(1).messages.find((x: { role: string }) => x.role === "assistant")).toMatchObject({
+      reasoning_content: "let me look",
+      tool_calls: [{ id: "c1", extra_content: { google: { thought_signature: "S" } } }],
+    });
+  });
+  it("does not run or send back what a declined Claude model left before the handover", async () => {
+    const m = setup(
+      () =>
+        sse(
+          ant({ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "x" } }),
+          ant({ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "old", name: "get_design", input: {} } }),
+          ant({ type: "content_block_start", index: 2, content_block: { type: "fallback" } }),
+          ant({ type: "content_block_start", index: 3, content_block: { type: "tool_use", id: "new", name: "get_design", input: {} } }),
+          ant({ type: "message_delta", delta: { stop_reason: "tool_use" } }),
+          ant({ type: "message_stop" }),
+        ),
+      () => claudeText("Done"),
+    );
+    const run = vi.fn(() => ({ text: "ok", isError: false }));
+    await runRequest(base({ run, tools }));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(m.body(1).messages[1].content.map((b: { type: string; id?: string }) => b.id ?? b.type)).toEqual(["fallback", "new"]);
+  });
+  it("does not run the calls of a stream that broke off", async () => {
+    setup(() => sse(oai({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "get_design", arguments: "{}" } }] } }] })));
+    const run = vi.fn();
+    expect(await runRequest(base({ settings: groq, tools, run }))).toMatchObject({ stop: "max_tokens" });
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("asks a busy provider again once there is work to lose", async () => {
+    const wait = () => new Response("{}", { status: 429, headers: { "retry-after": "0" } });
+    const m = setup(() => claudeCall("t1", "get_design", "{}"), wait, () => claudeText("Done"));
+    expect(await runRequest(base({ tools }))).toMatchObject({ text: "Done", stop: "end" });
+    expect(m.f).toHaveBeenCalledTimes(3);
+  });
+  it("a failure past the first round says what was already used", async () => {
+    setup(() => claudeCall("t1", "get_design", "{}"), () => new Response('{"error":{"message":"monthly limit"}}', { status: 429, headers: { "retry-after": "3600" } }));
+    await expect(runRequest(base({ tools }))).rejects.toMatchObject({ chat: { kind: "rate", detail: "monthly limit" }, usage: { input: 100, output: 20 } });
+  });
+});

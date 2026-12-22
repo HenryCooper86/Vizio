@@ -110,8 +110,9 @@ export function trimHistory(h: ChatMessage[]): ChatMessage[] {
   const first = last.findIndex((x) => x.role === "user");
   if (first < 0) return [];
   // Cut by code points so a surrogate pair is never split.
-  return last.slice(first).map((x) => ({
+  // The message being sent goes whole: a pasted list must not lose its end unseen.
+  return last.slice(first).map((x, i, all) => ({
     ...x,
-    content: x.content.length > HISTORY_MAX_CHARS ? Array.from(x.content).slice(0, HISTORY_MAX_CHARS).join("") : x.content,
+    content: i < all.length - 1 && x.content.length > HISTORY_MAX_CHARS ? Array.from(x.content).slice(0, HISTORY_MAX_CHARS).join("") : x.content,
   }));
 }

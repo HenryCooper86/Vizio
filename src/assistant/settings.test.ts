@@ -54,7 +54,7 @@ describe("the key", () => {
   it("migrates the old { settings, key } record once", () => {
     localStorage.setItem(AI_KEY, JSON.stringify({ settings: { preset: "deepseek", kind: "openai", baseUrl: PRESETS.deepseek.baseUrl, model: "deepseek-chat" }, key: "old" }));
     const s = loadSettings();
-    expect(s).toMatchObject({ preset: "deepseek", model: "deepseek-chat", effort: "medium", remember: true });
+    expect(s).toMatchObject({ preset: "deepseek", model: "deepseek-flash", effort: "medium", remember: true });
     expect(loadKey("api.deepseek.com")).toBe("old");
     expect(JSON.parse(localStorage.getItem(AI_KEY)!).v).toBe(2);
     expect(loadSettings()).toEqual(s); // second load reads the new record

@@ -40,12 +40,12 @@ describe("buildRequest", () => {
     expect(buildRequest({ ...s, baseUrl: "https://x.test/v1/" }, KEY, SYS, hist).url).toBe("https://x.test/v1/chat/completions");
   });
   it("sends a Bearer header and a system message for OpenAI-compatible", () => {
-    const s: ProviderSettings = { preset: "deepseek", kind: "openai", baseUrl: PRESETS.deepseek.baseUrl, model: "deepseek-chat", effort: "medium" };
+    const s: ProviderSettings = { preset: "deepseek", kind: "openai", baseUrl: PRESETS.deepseek.baseUrl, model: "deepseek-flash", effort: "medium" };
     const r = buildRequest(s, KEY, SYS, hist);
     expect((r.init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
     const body = JSON.parse(r.init.body as string);
     expect(body).toEqual({
-      model: "deepseek-chat", stream: true, stream_options: { include_usage: true },
+      model: "deepseek-flash", stream: true, stream_options: { include_usage: true }, thinking: { type: "disabled" },
       messages: [{ role: "system", content: "STABLE\n\nDYN" }, ...hist],
     });
   });
@@ -82,6 +82,7 @@ describe("model families", () => {
     expect(body({ ...claude, model: "claude-haiku-5-5" })).toMatchObject({ thinking: { type: "adaptive" } });
     expect(body({ ...claude, model: "claude-haiku-5-5" })).not.toHaveProperty("fallbacks");
     expect(body({ ...claude, model: "claude-opus-5-5", effort: "xhigh" })).toMatchObject({ output_config: { effort: "xhigh" }, fallbacks: "default" });
+    for (const model of ["claude-opus-5-6", "claude-sonnet-5-6"]) expect(body({ ...claude, model })).toMatchObject({ thinking: { type: "adaptive" }, fallbacks: "default" });
     expect(body({ ...claude, model: "claude-fable-5-2" })).toMatchObject({ fallbacks: "default" });
   });
   it("never sends sampling parameters or a forced tool choice", () => {
@@ -91,9 +92,15 @@ describe("model families", () => {
       for (const k of ["temperature", "top_p", "top_k", "tool_choice"]) expect(b).not.toHaveProperty(k);
     }
   });
+  it("turns gpt-6-luna's reasoning off only when it is given tools", () => {
+    const s: ProviderSettings = { preset: "openai", kind: "openai", baseUrl: PRESETS.openai.baseUrl, model: "gpt-6-luna", effort: "medium" };
+    expect(JSON.parse(buildRequest(s, KEY, SYS, hist, [{ name: "t", description: "d", input_schema: {} }]).init.body as string)).toMatchObject({ reasoning_effort: "none" });
+    expect(body(s)).not.toHaveProperty("reasoning_effort");
+  });
   it("asks for stream usage only from named OpenAI-compatible presets", () => {
     const oa = (preset: ProviderSettings["preset"]): ProviderSettings => ({ preset, kind: "openai", baseUrl: "https://x.test", model: "m", effort: "medium" });
     expect(body(oa("groq"))).toHaveProperty("stream_options");
+    expect(body(oa("mistral"))).not.toHaveProperty("stream_options");
     expect(body(oa("custom"))).not.toHaveProperty("stream_options");
     expect(body(oa("ollama"))).not.toHaveProperty("stream_options");
   });
@@ -107,13 +114,13 @@ describe("model families", () => {
 
 describe("presets and checkBaseUrl", () => {
   it("has the spec's table", () => {
-    expect(PRESETS.deepseek.model).toBe("deepseek-chat");
+    expect(PRESETS.deepseek.model).toBe("deepseek-flash");
     expect(PRESETS["qwen-cn"].baseUrl).toBe("https://dashscope.aliyuncs.com/compatible-mode/v1");
     expect(PRESETS["kimi-intl"].model).toBe("");
     expect(PRESETS.ollama.baseUrl).toBe("http://localhost:11434/v1");
     expect(Object.keys(PRESETS)).not.toContain("zhipu-cn");
     expect(PRESETS.claude.model).toBe("claude-opus-5-5");
-    expect(PRESETS.claude.models).toEqual(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]);
+    expect(PRESETS.claude.models).toEqual(["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]);
     expect(PRESETS.gemini.baseUrl).toBe("https://generativelanguage.googleapis.com/v1beta/openai");
     expect(PRESETS.groq.models).toEqual(["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]);
     expect(PRESETS.mistral.label).toBe("Mistral AI");

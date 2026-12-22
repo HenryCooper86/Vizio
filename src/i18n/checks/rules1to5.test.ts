@@ -72,6 +72,9 @@ const motorCases: Cases<typeof motorOnPinMessages.zh> = {
   outputWhy: [["OUT1", "D5", UNO]],
   outputFixInput: [["D5", "IN1", "OUT1"]],
   outputFix: [["OUT1", P("SG90 micro servo", L("Signal"))]],
+        shortWhat: [["L298N motor driver's OUT1", "Arduino Uno R3's GND"]],
+        shortWhy: [["OUT1", "L298N motor driver"]],
+        shortFix: [["OUT1"]],
 };
 
 const groundCases: Cases<typeof missingGroundMessages.zh> = {
