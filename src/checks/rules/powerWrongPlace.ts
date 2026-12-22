@@ -9,7 +9,8 @@
 //   4. a board's rail that its regulator makes from VIN or its jack, with a
 //      second supply on it at the same voltage (A27);
 //   5. a supply below a power pin's minInVolts ("may be too low", R16).
-// Separately, once per level shifter: its LV rail above its HV rail (I6).
+// Separately, once per level shifter: its LV rail above its HV rail (I6); and
+// once per board its maker says to power one way at a time: two ways (R217).
 
 import { pick } from "../../i18n/lang";
 import {
@@ -786,6 +787,8 @@ export const powerWrongPlace: Rule = (ctx) => {
     const w = shifterSwapped(ctx, placed.id);
     if (w) out.push(w);
     out.push(...offWithOwnSupply(ctx, placed.id));
+    const ways = twoWays(ctx, placed.id);
+    if (ways) out.push(ways);
   }
   for (const net of ctx.nets) {
     const w = firstNetProblem(ctx, net)?.warning;
@@ -793,6 +796,43 @@ export const powerWrongPlace: Rule = (ctx) => {
   }
   return out;
 };
+
+/**
+ * A board its maker says takes power one way at a time (`onePowerWay`, R217),
+ * with two in use: USB and a supply on its 5V pin, or supplies on 5V and on
+ * 3V3. A pin whose net already has a problem (USB's 5 V against a 6 V pack)
+ * is left to that one.
+ */
+function twoWays(ctx: RuleContext, partId: string): Warning | undefined {
+  const placed = ctx.design.parts.find((p) => p.id === partId);
+  const def = placed && getPart(placed.type);
+  if (!placed || !def?.onePowerWay) return undefined;
+  const values = { ...defaultSettings(def), ...placed.settings };
+  const usb = !!def.poweredBySetting && values[def.poweredBySetting] === true;
+  const fed = def.onePowerWay.pins.flatMap((pin) => {
+    const net = netOf(ctx, partId, pin);
+    const from = net && ctx.power.netVolts.get(net.id)?.sources.find((s) => s.ref.part !== partId);
+    const own = pinsOfPart(ctx, partId).find((p) => p.id === pin);
+    return net && from && own ? [{ net, from, own }] : [];
+  });
+  if (fed.length + Number(usb) < 2 || fed.some((f) => netProblem(ctx, f.net))) return undefined;
+  const m = msgs(ctx);
+  const board = partName(ctx, partId);
+  const last = fed[fed.length - 1];
+  return {
+    id: warningId("power-wrong-place", [`${partId}:one-way`, ...fed.map((f) => pinKey(f.from.ref))]),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: m.waysWhat(board, usb, fed.map((f) => pinName(ctx, f.from))),
+    why: m.waysWhy(!!def.onePowerWay.damage, def.onePowerWay.pins.map((id) => pinLabel(ctx, pinsOfPart(ctx, partId).find((p) => p.id === id)?.label ?? id))),
+    fix: usb
+      ? m.waysFixUsb(textOf(ctx, partId).setting(def.poweredBySetting!).label)
+      : m.waysFix(pinName(ctx, last.from), labelOn(ctx, partId, pinLabel(ctx, last.own.label))),
+    parts: [...new Set([partId, ...fed.map((f) => f.from.ref.part)])],
+    wires: [...new Set(fed.flatMap((f) => f.net.wireIds))],
+    estimate: false,
+  };
+}
 
 /** The per-net branches, in the order they are tried: the first that applies is the net's warning. */
 const NET_BRANCHES = [

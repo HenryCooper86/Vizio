@@ -3,7 +3,8 @@
 // wire ends on it or on a pin tied to it (R7); a tie to a port line doesn't
 // count, and a pin the board holds low (`heldLow`, R175) needs a wire that
 // reaches something able to take it high. Only parts with powersPart pins or required power-in pins need power
-// (R18).
+// (R18). A battery or plug-in supply with something on its + and nothing on
+// its − is unfinished too (R217).
 
 import { pick } from "../../i18n/lang";
 import { partText, portTypeLabel } from "../../i18n/partText";
@@ -23,6 +24,7 @@ import type { PartDef, PinDef, PinKind, PortDef } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
+import { chargerFirst, groundFor, looseMinus } from "./returnPath";
 import {
   batteryNames,
   emptyRequiredPort,
@@ -687,5 +689,25 @@ export const unfinished: Rule = (ctx) => {
     });
   }
   out.push(...undrivenChannels(ctx, netOfPin, out));
+  for (const part of ctx.design.parts) {
+    const loose = looseMinus(ctx, part.id);
+    if (!loose) continue;
+    const name = partName(ctx, part.id);
+    const minus = pinLabel(ctx, loose.minus.label);
+    const fed = chargerFirst(loose.fed);
+    const to = fed.map((f) => ({ f, ground: groundFor(ctx, f) })).find((x) => x.ground);
+    out.push({
+      id: warningId("unfinished", [part.id]),
+      rule: "unfinished",
+      severity: "todo",
+      what: m.needs(name, [minus]),
+      why: m.minusWhy(name),
+      fix: to ? m.minusFix(minus, labelOn(ctx, to.f.ref.part, pinLabel(ctx, to.ground!.label))) : m.minusFixLoad(minus),
+      // What it feeds isn't ready either: nothing runs on one wire.
+      parts: [...new Set([part.id, ...fed.map((f) => f.ref.part)])],
+      wires: ctx.design.wires.filter((w) => w.a.part === part.id || w.b.part === part.id).map((w) => w.id),
+      estimate: false,
+    });
+  }
   return out;
 };

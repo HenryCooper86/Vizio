@@ -1,4 +1,5 @@
-// Rule 5: two parts joined by a signal wire whose grounds aren't joined.
+// Rule 5: two parts joined by a signal wire whose grounds aren't joined, or
+// one that takes power from another it shares no ground with (R217).
 // Battery packs count through their −. A pair is skipped while either part
 // still has its required GND unwired: the "unfinished" todo already asks for
 // it (one mistake, one warning), and while either part's ground sits on a net
@@ -7,11 +8,13 @@
 
 import { pick } from "../../i18n/lang";
 import { missingGroundMessages } from "../../i18n/checks/missingGround";
-import type { PinKind } from "../../parts/types";
+import type { PinDef, PinKind } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
-import { partName, pinsOfPart, tieWired, warningId } from "./shared";
+import { netProblem } from "./powerWrongPlace";
+import { groundFor, looseMinus, returnGroups } from "./returnPath";
+import { labelOn, partName, pinLabel, pinsOfPart, tieWired, warningId } from "./shared";
 
 const SIGNAL = new Set<PinKind>(["io", "input", "output", "shifted"]);
 
@@ -90,6 +93,44 @@ export const missingGround: Rule = (ctx) => {
       wires: [...wires],
       estimate: false,
     });
+  }
+
+  // A part that takes power from another, with no ground between the two: the
+  // current has no way back (R217). Any one of a net's sources will do.
+  const back = returnGroups(ctx);
+  const reach = (g: { nets: Set<string> }) => new Set([...g.nets].map(back));
+  const said = new Set(out.map((w) => w.id));
+  for (const net of ctx.nets) {
+    const sources = (ctx.power.netVolts.get(net.id)?.sources ?? []).filter((s) => !s.def.port);
+    if (!sources.length || netProblem(ctx, net)) continue;
+    const from = sources.map((s) => ({ s, g: groundsOf(ctx, netOfPin, s.ref.part) }));
+    // A supply with no ground pin to wire, or one still waiting for its wire, says nothing yet.
+    if (from.some(({ s, g }) => !g || g.pending || g.live || looseMinus(ctx, s.ref.part))) continue;
+    for (const fed of net.pins) {
+      if (fed.def.port || (fed.def.kind !== "power-in" && fed.def.kind !== "power-rail")) continue;
+      if (sources.some((s) => s.ref.part === fed.ref.part)) continue;
+      const g = groundsOf(ctx, netOfPin, fed.ref.part);
+      if (!g || g.pending || g.live) continue;
+      const mine = reach(g);
+      if (from.some((x) => [...reach(x.g!)].some((n) => mine.has(n)))) continue;
+      const { s } = from[0];
+      const pair = [fed.ref.part, s.ref.part];
+      const id = warningId("missing-ground", pair);
+      if (said.has(id)) continue;
+      said.add(id);
+      const ground = (part: string, pin: PinDef | undefined) => labelOn(ctx, part, pinLabel(ctx, pin?.label ?? "GND"));
+      out.push({
+        id,
+        rule: "missing-ground",
+        severity: "problem",
+        what: m.powerWhat(partName(ctx, fed.ref.part), partName(ctx, s.ref.part)),
+        why: m.powerWhy(partName(ctx, fed.ref.part)),
+        fix: m.powerFix(ground(s.ref.part, groundFor(ctx, s)), ground(fed.ref.part, groundFor(ctx, fed))),
+        parts: pair,
+        wires: [...net.wireIds],
+        estimate: false,
+      });
+    }
   }
   return out;
 };

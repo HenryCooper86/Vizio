@@ -81,6 +81,9 @@ const groundCases: Cases<typeof missingGroundMessages.zh> = {
   what: [[UNO, ESP]],
   why: "text",
   fix: [[UNO, ESP]],
+  powerWhat: [[UNO, "2S LiPo battery"]],
+  powerWhy: [[UNO]],
+  powerFix: [[P("2S LiPo battery", "−"), P(UNO, "GND")]],
 };
 
 const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
@@ -201,6 +204,10 @@ const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {
     { args: [U112, { pin: "DC+", pinName: P(MOD, "DC+") }], absent: [P(MOD, "DC+")] },
     [{ label: OWN, jumper: false }, { own: OWN }],
   ],
+  waysWhat: [[ESP, true, [P("LM2596 buck converter", "OUT+")]], [ESP, false, [P("LM2596 buck converter", "OUT+"), P("2S LiPo battery", "+")]]],
+  waysWhy: [[true, ["5V", "3V3"]], [false, ["5V", "3V3"]]],
+  waysFixUsb: [["由 USB 供电"]],
+  waysFix: [[P("LM2596 buck converter", "OUT+"), P(ESP, "3V3")]],
   ownFix: [
     { args: [U112, { own: OWN }], absent: [] },
     { args: [U112, { pin: "DC+", pinName: P(MOD, "DC+") }], absent: ["DC+"] },

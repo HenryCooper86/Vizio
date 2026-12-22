@@ -78,6 +78,9 @@ const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
   noPowerNeeds: [[HC, ["Trig", "Echo"]]],
   needs: [[HC, ["GND"]], [HC, ["VCC", "GND", "Trig", "Echo"]]],
   pinsWhy: [[HC, true], [HC, false]],
+  minusWhy: [["9 V battery"]],
+  minusFix: [["−", "Arduino Uno R3's GND"]],
+  minusFixLoad: [["−"]],
   powerWhy: [[UNO]],
   channelWhat: [
     [[P("A4988 stepper driver", "STEP")], 1, "Logic level shifter (4-channel)", "LV1", "HV1", false, false],

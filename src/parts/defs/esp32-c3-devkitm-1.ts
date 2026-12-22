@@ -324,4 +324,8 @@ export const esp32C3DevkitM1: PartDef = {
   ],
   pins: c3Pins,
   poweredBySetting: "usb",
+  // "There are three mutually exclusive ways to provide power to the board:
+  // Micro-USB Port, default power supply; 5V and GND pin headers; 3V3 and GND
+  // pin headers" (user guide, Power Supply Options). It says nothing of damage.
+  onePowerWay: { pins: ["5v_1", "3v3_1"], source: GUIDE },
 };

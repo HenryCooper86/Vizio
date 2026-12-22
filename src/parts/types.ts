@@ -243,6 +243,12 @@ export type PartDef = {
   // in src/connect/channels.ts. Rule 4 holds motors sharing a channel to it.
   channelMaxMa?: Figure;
   poweredBySetting?: string; // boolean setting id that powers the part (USB)
+  /**
+   * The maker says the board takes power one way at a time: through its
+   * `poweredBySetting`, or through one of these supply pins (one id for each
+   * tied group). `damage` only where that same page says two can damage it.
+   */
+  onePowerWay?: { pins: string[]; damage?: true; source: string };
 };
 
 /** Every setting of the part at its default value. */

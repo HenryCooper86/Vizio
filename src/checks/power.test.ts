@@ -132,7 +132,8 @@ describe("power-wrong-place", () => {
   it("is quiet for two 5 V rails on one net", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");
-    const esp = b.add("esp32-devkitc");
+    // Off USB: Espressif allows one way in at a time (R217).
+    const esp = b.add("esp32-devkitc", { usb: false });
     b.wire([uno, "5v"], [esp, "5v"]);
     b.wire([uno, "gnd1"], [esp, "gnd1"]);
     expect(problems(b.design)).toEqual([]);
@@ -197,6 +198,7 @@ describe("power-wrong-place: level shifter rails swapped", () => {
     b.wire([ls, "hv"], [uno, "5v"]);
     b.wire([ls, "lv"], [esp, "3v3"]);
     b.wire([ls, "gnd1"], [uno, "gnd1"]);
+    b.wire([ls, "gnd2"], [esp, "gnd1"]);
     expect(problems(b.design)).toEqual([]);
   });
 });

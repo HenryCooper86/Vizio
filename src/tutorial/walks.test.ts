@@ -232,7 +232,7 @@ describe("Power a board from a battery", () => {
     w.d = setSetting(w.d, w.ids.board!, "usb", false);
   };
 
-  it("the warnings stay empty at every step", () => {
+  it("the only warning is the to-do between the battery's two wires", () => {
     const w = new Walk(BATTERY_BOARD);
     const seq: string[][] = [];
     w.add("board", "battery");
@@ -243,7 +243,7 @@ describe("Power a board from a battery", () => {
     seq.push(w.rules());
     usbOff(w);
     seq.push(w.rules());
-    expect(seq).toEqual([[], [], [], []]);
+    expect(seq).toEqual([[], ["unfinished"], [], []]);
   });
 
   it("steps: parts, wires, USB off, then the power panel", () => {
@@ -324,7 +324,7 @@ describe("Move a servo", () => {
       ["unfinished"],
       ["unfinished"],
       ["unfinished"],
-      ["unfinished"],
+      ["unfinished", "unfinished"], // the servo's GND and the battery's −
       ["missing-ground"],
       [],
     ]);

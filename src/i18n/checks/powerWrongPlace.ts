@@ -64,6 +64,11 @@ export interface PowerWrongPlaceMessages {
   ownWhat(part: string, setting: SettingName, from: RunsFrom): string;
   ownWhy(setting: SettingName, from: RunsFrom): string;
   ownFix(setting: SettingName, from: RunsFrom): string;
+  /** A board to be powered one way at a time, with two in use. `sources` are the supplies on its pins. */
+  waysWhat(board: string, usb: boolean, sources: string[]): string;
+  waysWhy(damage: boolean, pins: string[]): string;
+  waysFixUsb(setting: string): string;
+  waysFix(source: string, pin: string): string;
   /** A supply below what power pins need. */
   lowWhat(source: string, level: Amount, victims: string[], need: Amount): string;
   lowWhy(parts: string[]): string;
@@ -191,6 +196,13 @@ const en: PowerWrongPlaceMessages = {
       : `Turn off “${setting.label}” in its settings`;
     return `${take}, or ${runs(from).undo}.`;
   },
+  waysWhat: (board, usb, sources) => `${board} gets power from ${joinList([...(usb ? ["USB"] : []), ...sources])} at the same time.`,
+  waysWhy: (damage, pins) =>
+    damage
+      ? `Its maker says to use only one of USB, ${joinList(pins)}: two at once can damage the board or the supply.`
+      : `Its maker says USB, ${joinList(pins)} are ways to power it that exclude one another: use only one.`,
+  waysFixUsb: (setting) => `Turn off “${setting}” in its settings, and unplug the other supply before you plug in USB to upload code.`,
+  waysFix: (source, pin) => `Keep one of them: take the wire from ${source} off ${pin}.`,
   lowWhat: (source, v, victims, need) =>
     `${source} gives ${about(Boolean(v.estimate))}${volts(v.value)} V, which may be too low for ${joinList(victims)}: ${victims.length > 1 ? "they need" : "it needs"} at least ${about(Boolean(need.estimate))}${volts(need.value)} V.`,
   lowWhy: (parts) =>
@@ -292,6 +304,13 @@ const zh: PowerWrongPlaceMessages = {
     cn`它的厂家说明，使用${zhRuns(from).inUse}时要${zhOffStep(setting)}。`,
   ownFix: (setting, from) =>
     cn`${setting.jumper ? "拔掉跳线帽，并" : ""}在设置中关闭“${setting.label}”，或者${zhRuns(from).undo}。`,
+  waysWhat: (board, usb, sources) => cn`${board}同时由${zhs.list([...(usb ? ["USB"] : []), ...sources])}供电。`,
+  waysWhy: (damage, pins) =>
+    damage
+      ? cn`它的厂家说明，USB、${pins.join("、")}只能选一种供电：同时使用两种可能损坏主板或电源。`
+      : cn`它的厂家说明，USB、${pins.join("、")}这几种供电方式互斥：只能使用其中一种。`,
+  waysFixUsb: (setting) => cn`在设置中关闭“${setting}”，并且在插上 USB 上传代码之前先断开另一个电源。`,
+  waysFix: (source, pin) => cn`只保留一种：把来自${source}的导线从${pin}上拆下。`,
   lowWhat: (source, v, victims, need) =>
     cn`${source}提供${zhs.v(v)}，对${zhs.list(victims)}来说可能太低：${victims.length > 1 ? "它们" : "它"}至少需要${zhs.v(need)}。`,
   lowWhy: (parts) => cn`电压太低时，${zhs.list(parts)}可能无法启动，或随机复位。`,

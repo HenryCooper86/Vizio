@@ -278,15 +278,21 @@ const LED_PIN: Readonly<Record<string, string>> = { "arduino-uno-r3": "d13", "ar
 /**
  * Add one wire and ask the checks. Kept when they say nothing the design did
  * not have before, apart from the part's own to-finish note (it changes as
- * pins are wired) and the short-runtime note (a note, not a fault).
+ * pins are wired) and the short-runtime note (a note, not a fault). A wire to
+ * a supply's + (`halfway`) may also leave the way back to it open for the
+ * moment (R217): `attempt` joins the grounds next, and takes both wires out
+ * again if they can't be.
  */
-function tryWire(s: State, partId: string, lang: Lang, from: PinRef, to: PinRef, bridge = false): { next: State } | { turnedDown: Warning | null } {
+const openReturn = (a: string, b: string) => [warningId("unfinished", [a]), warningId("unfinished", [b]), warningId("missing-ground", [a, b])];
+
+function tryWire(s: State, partId: string, lang: Lang, from: PinRef, to: PinRef, bridge = false, halfway = false): { next: State } | { turnedDown: Warning | null } {
   const r = addWire(s.design, from, to);
   if (!r.wireId) return { turnedDown: null };
   const after = runChecks(r.design, lang);
   const had = new Set(s.warnings.map((w) => w.id));
   const own = warningId("unfinished", [partId]);
-  const fresh = after.filter((w) => !had.has(w.id) && w.id !== own && w.rule !== "short-runtime");
+  const open = halfway ? openReturn(from.part, to.part) : [];
+  const fresh = after.filter((w) => !had.has(w.id) && w.id !== own && !open.includes(w.id) && w.rule !== "short-runtime");
   if (fresh.length) return { turnedDown: fresh[0] };
   const wire: PlannedWire = bridge ? { id: r.wireId, from, to, bridge: true } : { id: r.wireId, from, to };
   return { next: { ...s, design: r.design, warnings: after, ctx: contextOf(r.design, lang), wires: [...s.wires, wire] } };
@@ -304,11 +310,11 @@ const leave = (s: State, pin: string, why: LeftPin["why"], turnedDown: Warning |
  * turns them down is what the board pin itself can do (a Mega's D22 can't
  * receive serial, its D10 can): a voltage or a current is the same on them all.
  */
-function place(s: State, partId: string, lang: Lang, from: PinRef, places: PinRef[], none: LeftPin["why"]): State {
+function place(s: State, partId: string, lang: Lang, from: PinRef, places: PinRef[], none: LeftPin["why"], halfway = false): State {
   let reason: Warning | null = null;
   for (const [i, to] of places.entries()) {
     if (i >= PLACES && reason?.rule !== "pin-capability") break;
-    const r = tryWire(s, partId, lang, from, to);
+    const r = tryWire(s, partId, lang, from, to, false, halfway);
     if ("next" in r) return r.next;
     if (i === 0) reason = r.turnedDown;
   }
@@ -410,11 +416,15 @@ function attempt(start: State, partId: string, lang: Lang, board: string | null,
       s = leave(s, f.id, feedsLoads(s.ctx, partId, f) ? "load-supply" : "no-supply");
       continue;
     }
-    const before = s.wires.length;
-    s = place(s, partId, lang, { part: partId, pin: f.id }, [to], "no-supply");
-    if (s.wires.length > before) {
-      supplies.push(to.part);
+    const before = s;
+    s = place(s, partId, lang, { part: partId, pin: f.id }, [to], "no-supply", true);
+    if (s.wires.length > before.wires.length) {
       s = bridgeGround(s, partId, lang, to.part, board);
+      const had = new Set(before.warnings.map((w) => w.id));
+      // Without a board the part's own ground is wired to the supply's below, so only a board's design is judged here.
+      const open = board ? s.warnings.find((w) => !had.has(w.id) && openReturn(partId, to.part).slice(1).includes(w.id)) : undefined;
+      if (open) s = leave(before, f.id, "check", open);
+      else supplies.push(to.part);
     }
   }
 

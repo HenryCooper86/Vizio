@@ -852,6 +852,70 @@ export const RULE_FIXTURES: RuleFixture[] = [
 
   // Rule 7: unfinished.
   {
+    name: "a battery with only its + wired",
+    rule: "unfinished",
+    says: "Current has to flow back to",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3", { usb: false });
+      const pack = b.add("battery-9v");
+      b.wire([pack, "plus"], [uno, "vin"]);
+    }),
+  },
+  {
+    name: "a battery's + straight on a motor, its − loose",
+    rule: "unfinished",
+    says: "the other side of what it powers",
+    build: make((b) => {
+      const pack = b.add("aa-pack-4");
+      const motor = b.add("tt-gear-motor");
+      b.wire([pack, "plus"], [motor, "m1"]);
+    }),
+  },
+  {
+    name: "a battery whose − goes to another part than its +",
+    rule: "missing-ground",
+    says: "but they share no ground",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3", { usb: false });
+      const drv = b.add("l298n");
+      const pack = b.add("lipo-2s");
+      b.wire([pack, "plus"], [uno, "vin"]);
+      b.wire([pack, "minus"], [drv, "gnd"]);
+    }),
+  },
+  ...(["esp32-devkitc", "esp32-s3-devkitc-1"] as const).map((type): RuleFixture => ({
+    name: `${type} on USB and a regulator at once`,
+    rule: "power-wrong-place",
+    says: type === "esp32-devkitc" ? "can damage the board or the supply" : "exclude one another",
+    build: make((b) => {
+      const esp = b.add(type);
+      const reg = b.add("pololu-s9v11f5");
+      const pack = b.add("lipo-2s");
+      b.wire([pack, "plus"], [reg, "vin"]);
+      b.wire([pack, "minus"], [reg, "gnd"]);
+      b.wire([reg, "vout"], [esp, "5v"]);
+      b.wire([reg, "gnd"], [esp, "gnd1"]);
+    }),
+  })),
+  {
+    name: "an ESP32 off USB with supplies on both its 5V and its 3V3",
+    rule: "power-wrong-place",
+    says: "Keep one of them",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc", { usb: false });
+      const pack = b.add("lipo-2s");
+      const five = b.add("pololu-s9v11f5");
+      const three = b.add("lm2596", { outVolts: 3.3 });
+      b.wire([pack, "plus"], [five, "vin"]);
+      b.wire([pack, "minus"], [five, "gnd"]);
+      b.wire([pack, "plus"], [three, "in_plus"]);
+      b.wire([pack, "minus"], [three, "in_minus"]);
+      b.wire([five, "vout"], [esp, "5v"]);
+      b.wire([three, "out_plus"], [esp, "3v3"]);
+      b.wire([five, "gnd"], [esp, "gnd1"]);
+    }),
+  },
+  {
     name: "a shifter channel to STEP with nothing on the other side",
     rule: "unfinished",
     says: "has nothing wired to it",

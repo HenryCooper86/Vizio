@@ -307,4 +307,9 @@ export const esp32S3DevkitC1: PartDef = {
   ],
   pins: s3Pins,
   poweredBySetting: "usb",
+  // "There are three mutually exclusive ways to provide power to the board:
+  // USB-to-UART Port and ESP32-S3 USB Port (either one or both) …; 5V and G
+  // (GND) pins; 3V3 and G (GND) pins" (user guide v1.1, Power Supply Options).
+  // That page says nothing of damage.
+  onePowerWay: { pins: ["5v", "3v3_1"], source: GUIDE },
 };

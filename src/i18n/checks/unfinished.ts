@@ -39,6 +39,12 @@ export interface UnfinishedMessages {
   needs(part: string, labels: string[]): string;
   pinsWhy(part: string, many: boolean): string;
   powerWhy(part: string): string;
+  /** A supply with its + wired and its − not. */
+  minusWhy(supply: string): string;
+  /** `ground` is the ground it belongs with: "Arduino Uno R3's GND". */
+  minusFix(minus: string, ground: string): string;
+  /** What it feeds has no ground pin (a bare motor). */
+  minusFixLoad(minus: string): string;
 
   // A shifter channel that drives nothing. `targets` are the undriven inputs
   // on it, each "Part's PIN" (a part's pins already joined); `labels` are the
@@ -132,6 +138,9 @@ const en: UnfinishedMessages = {
   pinsWhy: (part, many) =>
     `${part} won't work until ${many ? "these pins are" : "this pin is"} connected.`,
   powerWhy: (part) => `${part} won't run until it gets power.`,
+  minusWhy: (supply) => `Current has to flow back to ${supply}, so nothing it powers will run without this wire.`,
+  minusFix: (minus, ground) => `Wire ${minus} to ${ground}.`,
+  minusFixLoad: (minus) => `Wire ${minus} to the other side of what it powers.`,
 
   step(group, labels) {
     const g = GROUP_EN[group];
@@ -220,6 +229,9 @@ const zh: UnfinishedMessages = {
     cn`把发出信号的主板引脚接到${lv}或${hv}，并让该侧的电源接该主板的电平。`,
   pinsWhy: (part, many) => cn`${part}要等${many ? "这些引脚" : "这个引脚"}连接好后才能工作。`,
   powerWhy: (part) => cn`${part}要通电后才能运行。`,
+  minusWhy: (supply) => cn`电流必须流回${supply}，没有这条导线，它供电的元件都无法工作。`,
+  minusFix: (minus, ground) => cn`把 ${minus} 连接到${ground}。`,
+  minusFixLoad: (minus) => cn`把 ${minus} 连接到用电元件的另一端。`,
 
   step(group, labels) {
     const g = GROUP_ZH[group];

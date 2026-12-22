@@ -330,4 +330,10 @@ export const esp32DevkitC: PartDef = {
   ties: [["gnd1", "gnd2", "gnd3"]],
   pins: esp32Pins,
   poweredBySetting: "usb",
+  // "There are three mutually exclusive ways to provide power to the board: Micro
+  // USB port, default power supply; 5V and GND header pins; 3V3 and GND header
+  // pins. … The power supply must be provided using one and only one of the
+  // options above, otherwise the board and/or the power supply source can be
+  // damaged" (user guide, Power Supply Options).
+  onePowerWay: { pins: ["5v", "3v3"], damage: true, source: GUIDE },
 };
