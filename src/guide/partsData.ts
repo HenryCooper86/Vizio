@@ -7,7 +7,7 @@ import type { Lang } from "../i18n/lang";
 import { PARTS_REF } from "../i18n/partsRef";
 import { pinLabelText } from "../i18n/partText";
 import { UI } from "../i18n/ui";
-import type { Figure, PinDef } from "../parts/types";
+import type { Figure, PartDef, PinDef } from "../parts/types";
 
 /** One number in a pin's figures column. */
 export type FigureItem = {
@@ -111,7 +111,7 @@ export function pinKindWords(pin: PinDef, lang: Lang): string {
 }
 
 /** The pin's numbers, each with the source it was taken from. A pin with none has an empty list. */
-export function pinFigures(pin: PinDef, pins: PinDef[], lang: Lang, channelMaxMa?: Figure): FigureItem[] {
+export function pinFigures(pin: PinDef, pins: PinDef[], lang: Lang, { channelMaxMa, motorMaxVolts }: Pick<PartDef, "channelMaxMa" | "motorMaxVolts"> = {}): FigureItem[] {
   const t = PARTS_REF[lang];
   const m = UI[lang].pin;
   const items: FigureItem[] = [];
@@ -153,6 +153,7 @@ export function pinFigures(pin: PinDef, pins: PinDef[], lang: Lang, channelMaxMa
   const supply = pin.kind === "power-out" || pin.kind === "power-rail";
   one(supply ? t.figure.supplyLimit : t.figure.pinLimit, pin.maxCurrentMa, mA);
   if (pin.kind === "motor-out") one(t.figure.channelLimit, channelMaxMa, mA);
+  if (pin.kind === "motor-in") one(t.figure.motorRated, motorMaxVolts, V);
 
   const { minInVolts: lo, maxInVolts: hi } = pin;
   if (lo || hi) {

@@ -826,6 +826,39 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
 
+  // Rule 3 again, a motor far over its rated volts (R219).
+  ...(
+    [
+      ["a pack that suits it", "tb6612fng", "vm", "gnd1", "lipo-3s", {}, "from its own 4×AA battery pack"],
+      ["the converter turned down", "tb6612fng", "vm", "gnd1", "lm2596", { outVolts: 12 }, "with its trimmer"],
+      ["no driver: the volts to look for", null, "", "", "lipo-3s", {}, "Run the motors from a supply of about 6 V"],
+    ] as const
+  ).map(([name, driver, plus, minus, supply, settings, says]) => ({
+    name: `a 6 V motor on about 12 V: ${name}`,
+    rule: "power-wrong-place" as const,
+    says,
+    build: make((b) => {
+      const source = b.add(supply, settings);
+      const [out, back] = supply === "lm2596" ? ["out_plus", "out_minus"] : ["plus", "minus"];
+      if (supply === "lm2596") {
+        const pack = b.add("power-supply-12v-5a");
+        b.wire([pack, "plus"], [source, "in_plus"]);
+        b.wire([pack, "minus"], [source, "in_minus"]);
+      }
+      const motor = b.add("tt-gear-motor");
+      if (!driver) {
+        b.wire([source, out], [motor, "m1"]);
+        b.wire([source, back], [motor, "m2"]);
+        return;
+      }
+      const d = b.add(driver);
+      b.wire([source, out], [d, plus]);
+      b.wire([source, back], [d, minus]);
+      b.wire([d, "ao1"], [motor, "m1"]);
+      b.wire([d, "ao2"], [motor, "m2"]);
+    }),
+  })),
+
   // Rule 6: outputs-fighting.
   {
     name: "two sensors' outputs on one board pin: move one",

@@ -18,6 +18,9 @@ const STALL: Figure = { value: 1500, source: ADAFRUIT, estimate: true };
 // the printed no-load figure at 6 V is the closest the page gives (rulings R44).
 const NO_LOAD: Figure = { value: 160, source: ADAFRUIT };
 
+// "Rated Voltage: 3~6V"; "You can power these motors with 3VDC up to 6VDC" (Adafruit).
+const RATED: Figure = { value: 6, source: ADAFRUIT };
+
 export const ttGearMotor: PartDef = {
   id: "tt-gear-motor",
   name: "TT gear motor",
@@ -37,6 +40,7 @@ export const ttGearMotor: PartDef = {
   priceCny: estimatedCny(3, "TT马达 减速电机 黄色"),
   buy: searchBuy("TT马达 减速电机 黄色"),
   sources: [ADAFRUIT],
+  motorMaxVolts: RATED,
   pins: [
     {
       id: "m1",

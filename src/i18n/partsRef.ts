@@ -19,6 +19,7 @@ export type FigureKey =
   | "supplyLimit"
   | "pinLimit"
   | "channelLimit"
+  | "motorRated"
   | "draw"
   | "drawPeak"
   | "drawTypical"
@@ -132,6 +133,7 @@ const en: PartsRefMessages = {
     supplyLimit: "Can give up to",
     pinLimit: "Limit per pin",
     channelLimit: "Limit per channel",
+    motorRated: "Rated up to",
     draw: "Draws",
     drawPeak: "Draws at most",
     drawTypical: "Draws, typical",
@@ -213,6 +215,7 @@ const zh: PartsRefMessages = {
     supplyLimit: "最多可提供",
     pinLimit: "每个引脚限流",
     channelLimit: "每个通道限流",
+    motorRated: "额定电压最高",
     draw: "耗电",
     drawPeak: "最大耗电",
     drawTypical: "典型耗电",

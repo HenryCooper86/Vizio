@@ -8,6 +8,9 @@ const ADAFRUIT = "https://www.adafruit.com/product/4638";
 const STALL: Figure = { value: 200, source: ADAFRUIT };
 const RUNNING: Figure = { value: 100, source: ADAFRUIT };
 
+// "Provide 4.5 to 6V DC (nominal) to the white and red wires" (Adafruit).
+const RATED: Figure = { value: 6, source: ADAFRUIT };
+
 // The encoder's supply: "the black wire to 3-5V DC use whichever voltage
 // your microcontroller uses" (Adafruit). No current figure is given for the
 // two hall sensors, so none is claimed.
@@ -53,6 +56,7 @@ export const n20EncoderMotor: PartDef = {
   priceCny: estimatedCny(13, "N20 减速电机 带编码器"),
   buy: searchBuy("N20 减速电机 带编码器"),
   sources: [ADAFRUIT],
+  motorMaxVolts: RATED,
   // "Provide 4.5 to 6V DC (nominal) to the white and red wires" (the motor);
   // "Connect the blue wire to your microcontroller ground pin and the black
   // wire to 3-5V DC" (the encoder). The wire colours "are not standard

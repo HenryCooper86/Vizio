@@ -18,6 +18,7 @@ import { motorOnPinMessages } from "./motorOnPin";
 import { powerWrongPlaceMessages } from "./powerWrongPlace";
 import { sharedMessages } from "./shared";
 import { driverChannelMessages } from "./driverChannels";
+import { motorVoltageMessages } from "./motorVoltage";
 import { tooMuchCurrentMessages } from "./tooMuchCurrent";
 import type { PullAdvice } from "./pull";
 import { voltageMismatchMessages } from "./voltageMismatch";
@@ -283,6 +284,18 @@ const channelCases: Cases<typeof driverChannelMessages.zh> = {
   secondFix: [[TT, DRIVER, false, fig(3000, true)], { args: [["a", "b", "c"], DRIVER, true, fig(6000)], absent: ["a", "b", "c"] }],
 };
 checkModule("too-much-current, a driver's channels", driverChannelMessages.en, driverChannelMessages.zh, channelCases);
+const ratedCases: Cases<typeof motorVoltageMessages.zh> = {
+  what: [
+    [{ motors: TT, driver: DRIVER, volts: fig(12), supply: P("LiPo", "+"), rated: fig(6) }],
+    [{ motors: ["TT gear motor"], volts: fig(11.1, true), supply: P("LiPo", "+"), rated: fig(6, true) }],
+    { args: [{ motors: ["a", "b", "c"], volts: fig(12), supply: P("LiPo", "+"), rated: fig(6) }], absent: ["a", "b", "c"] },
+  ],
+  why: "text",
+  packFix: [[P(DRIVER, "+12V"), "LiPo", 12]],
+  converterFix: [["LM2596", fig(6)]],
+  fix: [[fig(6), 12]],
+};
+checkModule("power-wrong-place, a motor's rating", motorVoltageMessages.en, motorVoltageMessages.zh, ratedCases);
 checkModule("missing-ground", missingGroundMessages.en, missingGroundMessages.zh, groundCases);
 
 describe("Chinese hedges and verdicts (fix round 1)", () => {

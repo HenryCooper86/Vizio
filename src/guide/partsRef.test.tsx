@@ -37,7 +37,7 @@ function page(lang: Lang = "en") {
 const entry = (id: string) => document.querySelector<HTMLElement>(`section[data-part="${id}"]`)!;
 
 /** The Figures a pin carries, by field; a driver's output has its channel's rating too. */
-function figuresOf(pin: PinDef, channelMaxMa?: Figure): Figure[] {
+function figuresOf(pin: PinDef, { channelMaxMa, motorMaxVolts }: PartDef): Figure[] {
   const out: (Figure | undefined)[] = [
     pin.logic && "value" in pin.logic ? pin.logic : undefined,
     pin.maxSignalVolts,
@@ -52,6 +52,7 @@ function figuresOf(pin: PinDef, channelMaxMa?: Figure): Figure[] {
     pin.usableFraction,
     pin.lineMaxMa,
     pin.kind === "motor-out" ? channelMaxMa : undefined,
+    pin.kind === "motor-in" ? motorMaxVolts : undefined,
     pin.minHigh && ("ofLevel" in pin.minHigh ? pin.minHigh.ofLevel : pin.minHigh),
   ];
   return out.filter((f): f is Figure => Boolean(f));
@@ -116,8 +117,8 @@ describe.each(["en", "zh"] as const)("the parts reference in %s", (lang) => {
       const pins = resolvePins(p, defaultSettings(p));
       for (const pin of pins) {
         const row = entry(p.id).querySelector(`tr[data-pin="${pin.id}"]`)!;
-        const items = pinFigures(pin, pins, lang, p.channelMaxMa);
-        const numbers = figuresOf(pin, p.channelMaxMa);
+        const items = pinFigures(pin, pins, lang, p);
+        const numbers = figuresOf(pin, p);
         // Each Figure's source is among the shown refs of that row.
         const shown = new Set([...row.querySelectorAll<HTMLAnchorElement>("a[data-source-ref]")].map((a) => a.getAttribute("href")));
         for (const f of numbers) {
@@ -166,7 +167,7 @@ describe.each(["en", "zh"] as const)("the parts reference in %s", (lang) => {
       const pins = resolvePins(p, defaultSettings(p));
       for (const pin of pins) {
         const row = entry(p.id).querySelector(`tr[data-pin="${pin.id}"]`)!;
-        const expected = figuresOf(pin, p.channelMaxMa).filter((f) => f.estimate).length > 0;
+        const expected = figuresOf(pin, p).filter((f) => f.estimate).length > 0;
         const marked = row.querySelector("[data-figure][data-estimate]");
         expect(Boolean(marked), `${p.id} ${pin.id}`).toBe(expected);
         if (marked) {

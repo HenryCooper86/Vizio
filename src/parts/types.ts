@@ -249,6 +249,10 @@ export type PartDef = {
   // as long as the motor runs (not a peak). Which outputs make one channel is
   // in src/connect/channels.ts. Rule 4 holds motors sharing a channel to it.
   channelMaxMa?: Figure;
+  // A brushed motor: the top of the voltage range its maker rates it for. Rule 3
+  // warns about a supply far over it (src/checks/rules/motorVoltage.ts, R219). A
+  // stepper has none: its driver limits the current whatever the supply.
+  motorMaxVolts?: Figure;
   poweredBySetting?: string; // boolean setting id that powers the part (USB)
   /**
    * The maker says the board takes power one way at a time: through its
