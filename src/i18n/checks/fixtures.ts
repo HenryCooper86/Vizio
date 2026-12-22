@@ -915,6 +915,21 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   })),
 
+  {
+    name: "one chip select: a screen held at GND beside another",
+    rule: "outputs-fighting",
+    says: "on an SPI bus shared with",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      for (const select of ["gnd3", "d10"]) {
+        const lcd = b.add("gc9a01-tft-round");
+        b.wire([lcd, "sck"], [uno, "d13"]);
+        b.wire([lcd, "mosi"], [uno, "d11"]);
+        b.wire([lcd, "cs"], [uno, select]);
+      }
+    }),
+  },
+
   // Rule 6: outputs-fighting.
   {
     name: "two sensors' outputs on one board pin: move one",

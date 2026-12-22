@@ -78,6 +78,8 @@ const selectCases: Cases<typeof outputsFightingMessages.zh.select> = {
   what: [[["OLED CS", "OLED 2 CS"], "D10"]],
   groundWhat: [[["OLED CS", "OLED 2 CS"]], [["OLED CS", "OLED 2 CS", "OLED 3 CS"]]],
   why: "text",
+  heldWhat: [["OLED CS", ["OLED 2"]], ["OLED CS", ["OLED 2", "OLED 3"]]],
+  heldWhy: "text",
   fix: [[["OLED 2 CS"], ["D4"], "Uno"], [["OLED 2 CS", "OLED 3 CS"], ["D4", "D7"], "Uno"], [["OLED 2 CS"], ["D4"], "Uno", "BSS138"], [["OLED 2 CS", "OLED 3 CS"], ["D4", "D7"], "Uno", "BSS138"]],
   fullFix: [[["OLED 2 CS"], "Uno"], [["OLED 2 CS", "OLED 3 CS"], "Uno"]],
 };

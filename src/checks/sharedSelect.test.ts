@@ -8,6 +8,7 @@ import { applyPlan } from "./sameAddress.testing";
 import { deleteWire, addWire } from "../design/commands";
 import { CATALOG, getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
+import { planConnection } from "../connect/plan";
 import type { Design } from "../design/types";
 
 type B = ReturnType<typeof builder>;
@@ -95,6 +96,61 @@ describe("one chip select, two SPI parts", () => {
     expect(rest).toEqual([]);
     expect(w.what).toContain("IO5");
     expect(w.fix).toContain("through a free channel of");
+  });
+});
+
+describe("one part held selected at GND (R222)", () => {
+  it("is a problem on a shared bus, for that part alone, and one pin clears it", () => {
+    const { b, uno } = rig();
+    const held = on(b, uno, "gc9a01-tft-round", { cs: "gnd1" });
+    on(b, uno, "gc9a01-tft-round", { cs: "d10" });
+    on(b, uno, "sharp-memory-lcd-144x168", { cs: "d9" });
+    const [w, ...rest] = found(b.design);
+    expect(rest).toEqual([]);
+    expect(w.parts).toEqual([held]);
+    expect(w.wires).toHaveLength(1);
+    expect(w.what).toMatch(/always selected, on an SPI bus shared with .+ and .+\./);
+    const pin = /to (D\d+) on/.exec(w.fix)![1].toLowerCase();
+    expect(found(addWire(deleteWire(b.design, w.wires[0]), { part: held, pin: "cs" }, { part: uno, pin }).design)).toEqual([]);
+  });
+
+  it("names the others too when they share its answer line", () => {
+    const { b, uno } = rig();
+    const cam = on(b, uno, "arducam-mini-2mp-plus", { cs: "gnd1" });
+    const radio = on(b, uno, "nrf24l01", { csn: "d10" });
+    for (const id of [cam, radio]) b.wire([id, "miso"], [uno, "d12"]);
+    const [w, ...rest] = found(b.design);
+    expect(rest).toEqual([]);
+    expect(w.parts).toEqual([cam, radio]);
+  });
+
+  it("a screen's card socket held on while the screen has its own pin", () => {
+    const { b, uno } = rig();
+    on(b, uno, "st7735r-tft-128x160", { cs: "d10", ccs: "gnd1" });
+    expect(found(b.design)).toHaveLength(1);
+  });
+
+  it("is fine with the bus to itself, and beside a part on another bus", () => {
+    const { b, uno } = rig();
+    on(b, uno, "st7735r-tft-128x160", { cs: "gnd1" });
+    expect(found(b.design)).toEqual([]);
+    on(b, uno, "max7219-matrix", { cs: "d10" }, { sck: "d5", mosi: "d6" });
+    expect(found(b.design)).toEqual([]);
+  });
+
+  it("never says it of a part picked high: ground only keeps it off", () => {
+    const { b, uno } = rig();
+    for (const gnd of ["gnd1", "gnd2"]) on(b, uno, "sharp-memory-lcd-144x168", { cs: gnd });
+    on(b, uno, "gc9a01-tft-round", { cs: "d10" });
+    expect(found(b.design)).toEqual([]);
+  });
+
+  it("Connect it for me doesn't finish a second part onto that bus without saying so", () => {
+    const { b, uno } = rig();
+    on(b, uno, "gc9a01-tft-round", { cs: "gnd1" });
+    const second = b.add("gc9a01-tft-round");
+    expect(found(applyPlan(b.design, second, uno))).toEqual([]);
+    expect(JSON.stringify(planConnection(b.design, second, { board: uno }))).toContain("always selected");
   });
 });
 
