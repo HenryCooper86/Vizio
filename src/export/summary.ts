@@ -25,9 +25,9 @@ import {
   powerShared,
   runtimeLine,
   star,
-  typicalOver,
   typicalOverLine,
 } from "../tables/powerCopy";
+import { typicalOver } from "../tables/powerBudget";
 import { ma } from "../checks/rules/shared";
 import { freePins, pinTable } from "../tables/pinTable";
 import { diagramSvg } from "./diagramSvg";

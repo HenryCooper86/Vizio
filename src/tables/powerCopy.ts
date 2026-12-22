@@ -30,8 +30,6 @@ export const canGiveLine = (b: SupplyBlock, lang: Lang = "en") => t(lang).canGiv
 
 export const typicalOverLine = (b: SupplyBlock, lang: Lang = "en") => t(lang).typicalOver(b.capacityMah !== undefined);
 
-export const typicalOver = (b: SupplyBlock) => b.canGiveMa !== undefined && b.typicalMa > b.canGiveMa;
-
 export const runtimeLine = (b: SupplyBlock, lang: Lang = "en") =>
   t(lang).runtimeLine(t(lang).runtime(b.runtimeMin!), b.capacityMah!, b.usablePct!);
 

@@ -13,8 +13,9 @@
 import { pick } from "../../i18n/lang";
 import { shortRuntimeMessages } from "../../i18n/checks/shortRuntime";
 import { getPart } from "../../parts/catalog";
-import { powerBudget, type SupplyBlock } from "../../tables/powerBudget";
+import type { SupplyBlock } from "../../tables/powerBudget";
 import type { Rule, RuleContext, Warning } from "../types";
+import { budgetOf, overworked } from "./runningDraw";
 import { partName, underFed, warningId } from "./shared";
 import { overloads } from "./tooMuchCurrent";
 
@@ -35,7 +36,7 @@ export function shortRuntimeBlocks(ctx: RuleContext, all: SupplyBlock[]): Supply
       b.runtimeMin < SHORT_RUNTIME_MIN,
   );
   if (!short.length) return [];
-  const flagged = new Set(overloads(ctx).map((o) => o.supply));
+  const flagged = new Set([...overloads(ctx).map((o) => o.supply), ...overworked(ctx, all).map((b) => b.supplies[0])]);
   // A load on too low a voltage is power-wrong-place's mistake; fixing it
   // changes the load, so the pack feeding it gets no runtime note either.
   const wrongRail = new Set(
@@ -51,7 +52,7 @@ export function shortRuntimeBlocks(ctx: RuleContext, all: SupplyBlock[]): Supply
 }
 
 export const shortRuntime: Rule = (ctx) => {
-  const blocks = shortRuntimeBlocks(ctx, powerBudget(ctx.design, ctx.lang));
+  const blocks = shortRuntimeBlocks(ctx, budgetOf(ctx));
   if (!blocks.length) return [];
 
   const m = pick(shortRuntimeMessages, ctx.lang);

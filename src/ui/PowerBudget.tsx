@@ -8,7 +8,7 @@ import { ma } from "../checks/rules/shared";
 import { useWarningsHidden } from "../challenges/hiding";
 import type { Design } from "../design/types";
 import { useLang, useUi } from "../i18n/LangProvider";
-import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
+import { powerBudget, typicalOver, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,
   estimateFoot,
@@ -21,7 +21,6 @@ import {
   runtimeLine,
   shortRuntimeMark,
   star,
-  typicalOver,
   typicalOverLine,
 } from "../tables/powerCopy";
 

@@ -19,6 +19,7 @@ import { powerWrongPlaceMessages } from "./powerWrongPlace";
 import { sharedMessages } from "./shared";
 import { driverChannelMessages } from "./driverChannels";
 import { motorVoltageMessages } from "./motorVoltage";
+import { runningDrawMessages } from "./runningDraw";
 import { tooMuchCurrentMessages } from "./tooMuchCurrent";
 import type { PullAdvice } from "./pull";
 import { voltageMismatchMessages } from "./voltageMismatch";
@@ -284,6 +285,13 @@ const channelCases: Cases<typeof driverChannelMessages.zh> = {
   secondFix: [[TT, DRIVER, false, fig(3000, true)], { args: [["a", "b", "c"], DRIVER, true, fig(6000)], absent: ["a", "b", "c"] }],
 };
 checkModule("too-much-current, a driver's channels", driverChannelMessages.en, driverChannelMessages.zh, channelCases);
+const runningCases: Cases<typeof runningDrawMessages.zh> = {
+  what: [["LiPo", fig(1182, true), fig(1000, true)], ["LiPo", fig(5200), fig(5000)]],
+  why: [[["L298N", "TT gear motor"], true], [["L298N"], false]],
+  packFix: [["LiPo", "2S LiPo"]],
+  fix: [[fig(1182, true), true], [fig(5200), false]],
+};
+checkModule("too-much-current, everything a supply feeds", runningDrawMessages.en, runningDrawMessages.zh, runningCases);
 const ratedCases: Cases<typeof motorVoltageMessages.zh> = {
   what: [
     [{ motors: TT, driver: DRIVER, volts: fig(12), supply: P("LiPo", "+"), rated: fig(6) }],

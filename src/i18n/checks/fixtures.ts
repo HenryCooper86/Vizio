@@ -826,6 +826,35 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
 
+  // Rule 4 again, everything a battery feeds in normal running (R220).
+  ...([false, true] as const).map((stepper) => ({
+    name: `six motors behind three drivers on 6×AA: ${stepper ? "no pack fits" : "a stronger pack"}`,
+    rule: "too-much-current" as const,
+    says: stepper ? "of the same voltage that can give at least" : "Swap ",
+    build: make((b) => {
+      const pack = b.add("aa-pack-6");
+      const uno = b.add("arduino-uno-r3", { usb: false });
+      b.wire([pack, "plus"], [uno, "vin"]);
+      b.wire([pack, "minus"], [uno, "gnd1"]);
+      if (stepper) {
+        // VMOT needs 8 V and the Uno's VIN takes 12 V at most.
+        const step = b.add("a4988");
+        b.wire([pack, "plus"], [step, "vmot"]);
+        b.wire([pack, "minus"], [step, "gnd1"]);
+      }
+      for (let i = 0; i < 3; i++) {
+        const d = b.add("l298n");
+        b.wire([pack, "plus"], [d, "vs"]);
+        b.wire([pack, "minus"], [d, "gnd"]);
+        for (const [x, y] of [["out1", "out2"], ["out3", "out4"]]) {
+          const m = b.add("tt-gear-motor");
+          b.wire([d, x], [m, "m1"]);
+          b.wire([d, y], [m, "m2"]);
+        }
+      }
+    }),
+  })),
+
   // Rule 3 again, a motor far over its rated volts (R219).
   ...(
     [

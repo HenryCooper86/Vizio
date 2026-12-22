@@ -241,6 +241,7 @@ describe("power tab", () => {
     canGiveEstimate: true,
     loads: [{ part: "m", label: "Motor", typicalMa: 100, peakMa: 200, estimate }],
     typicalMa: 100,
+    steadyMa: 100,
     peakMa: 200,
     overPeak: false,
     shared: false,
@@ -269,7 +270,7 @@ describe("power tab", () => {
   });
 
   it("a block whose typical draw is over what it gives says so", () => {
-    vi.mocked(powerBudget).mockReturnValueOnce([fake(false, { typicalMa: 1500, peakMa: 2000, overPeak: true })]);
+    vi.mocked(powerBudget).mockReturnValueOnce([fake(false, { typicalMa: 1500, steadyMa: 1500, peakMa: 2000, overPeak: true })]);
     render(<PowerBudget design={newDesign("x")} />);
     expect(screen.getByText("Even at typical draw this needs more than the supply gives.")).toBeInTheDocument();
   });

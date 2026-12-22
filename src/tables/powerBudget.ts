@@ -9,6 +9,7 @@ import { analyzePower, buildNets, isIdleLine, pinKey } from "../checks/nets";
 import type { Net, NetPin, PowerState } from "../checks/nets";
 import { tieGroup } from "../checks/rules/shared";
 import type { RuleContext } from "../checks/types";
+import { MOTOR_WINDINGS } from "../connect/channels";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
@@ -24,6 +25,8 @@ export type BudgetLoad = {
   typicalMa: number;
   peakMa: number;
   estimate: boolean;
+  /** A stepper: the figure is its coil's current, more than its driver takes from the supply. */
+  coil?: true;
 };
 
 export type SupplyBlock = {
@@ -33,6 +36,7 @@ export type SupplyBlock = {
   canGiveEstimate: boolean; // canGiveMa is an estimate
   loads: BudgetLoad[];
   typicalMa: number;
+  steadyMa: number; // typicalMa without the steppers: what the supply surely has to give (R220)
   peakMa: number;
   runtimeMin?: number; // batteries only; absent when typicalMa is 0
   capacityMah?: number;
@@ -42,6 +46,9 @@ export type SupplyBlock = {
   loopNote: boolean; // a cycle stopped the walk somewhere under this block
   estimate: boolean; // any figure on any path is an estimate
 };
+
+/** More than the supply gives even in normal running: rule 4's warning and the tab's line both ask this. */
+export const typicalOver = (b: SupplyBlock) => b.canGiveMa !== undefined && b.steadyMa > b.canGiveMa;
 
 type Info = {
   id: string;
@@ -297,6 +304,7 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
         ? words.via(name, nameOf(via.part), pinLabelText(lang, via.pin.label))
         : `${name} ${pinLabelText(lang, np.def.label)}`,
       ...f,
+      ...(MOTOR_WINDINGS[np.partType]?.kind === "stepper" ? { coil: true as const } : {}),
     };
   };
 
@@ -477,6 +485,7 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
     }
 
     const typicalMa = loads.reduce((s, l) => s + l.typicalMa, 0);
+    const steadyMa = loads.reduce((s, l) => s + (l.coil ? 0 : l.typicalMa), 0);
     const peakMa = loads.reduce((s, l) => s + l.peakMa, 0);
     const shared = group.length > 1;
     let estimate = loads.some((l) => l.estimate);
@@ -529,6 +538,7 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
       canGiveEstimate,
       loads,
       typicalMa,
+      steadyMa,
       peakMa,
       runtimeMin,
       capacityMah,

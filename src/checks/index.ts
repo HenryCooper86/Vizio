@@ -11,6 +11,7 @@ import { pinCapability } from "./rules/pinCapability";
 import { plugFit } from "./rules/plugFit";
 import { motorVoltage } from "./rules/motorVoltage";
 import { powerWrongPlace } from "./rules/powerWrongPlace";
+import { runningDraw } from "./rules/runningDraw";
 import { shortRuntime } from "./rules/shortRuntime";
 import { switchSameSide, withoutSameSideLegs } from "./rules/switchSameSide";
 import { switchShort } from "./rules/switchShort";
@@ -30,6 +31,7 @@ export const RULES: Rule[] = [
   motorVoltage, // rule 3 too: a motor far over its rated volts
   tooMuchCurrent,
   driverChannels, // rule 4 too: a motor driver's channels
+  runningDraw, // rule 4 too: everything a battery feeds, in normal running
   missingGround,
   outputsFighting,
   unfinished,
