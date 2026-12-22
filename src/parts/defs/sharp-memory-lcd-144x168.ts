@@ -40,6 +40,8 @@ export const sharpMemoryLcd144x168: PartDef = {
   priceCny: estimatedCny(25, "夏普 Memory LCD 1.3寸 屏幕 模块"),
   buy: searchBuy("夏普 Memory LCD 1.3寸 屏幕 模块"),
   sources: [PRODUCT, GUIDE, BOARD, DATASHEET, MCP1824, LIBRARY],
+  // "CS ... ACTIVE HIGH" (the library).
+  spi: { clock: "sck", data: "mosi", selects: { cs: "high" } },
   // Header JP1 as the board file numbers it, left to right: 1 VIN, 2 3V3, 3 GND, 4 CLK (SCLK), 5 DI (MOSI), 6 CS, 7 EMD (EXTMD), 8 DISP, 9 EIN (EXTIN).
   pins: [
     {

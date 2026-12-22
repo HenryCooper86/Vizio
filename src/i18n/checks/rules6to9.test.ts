@@ -55,7 +55,7 @@ const JUMPER = partText("zh", "bus-servo-adapter").setting("jumper").label;
 const JUMPER_A = partText("zh", "bus-servo-adapter").option("jumper", "a");
 const DC_TODO = partText("zh", "bus-servo-adapter").todoFix("dc-plus")!;
 
-const fightingCases: Cases<Omit<typeof outputsFightingMessages.zh, "address">> = {
+const fightingCases: Cases<Omit<typeof outputsFightingMessages.zh, "address" | "select">> = {
   what: [[[P(HC, "Echo"), P(HC2, "Echo")]], [[P(HC, "Echo"), P(HC2, "Echo"), P("HC-SR04 ultrasonic sensor 3", "Echo")]]],
   why: "text",
   moveFix: [[P(HC2, "Echo"), "IO34", ESP]],
@@ -72,6 +72,14 @@ const addressCases: Cases<typeof outputsFightingMessages.zh.address> = {
   holdFix: [["SHDN"]],
   busFix: [["OLED 2", "27", "28", "RDK X5"]],
   fix: [["OLED 2"]],
+};
+/** The chip select branch's words (R221). */
+const selectCases: Cases<typeof outputsFightingMessages.zh.select> = {
+  what: [[["OLED CS", "OLED 2 CS"], "D10"]],
+  groundWhat: [[["OLED CS", "OLED 2 CS"]], [["OLED CS", "OLED 2 CS", "OLED 3 CS"]]],
+  why: "text",
+  fix: [[["OLED 2 CS"], ["D4"], "Uno"], [["OLED 2 CS", "OLED 3 CS"], ["D4", "D7"], "Uno"], [["OLED 2 CS"], ["D4"], "Uno", "BSS138"], [["OLED 2 CS", "OLED 3 CS"], ["D4", "D7"], "Uno", "BSS138"]],
+  fullFix: [[["OLED 2 CS"], "Uno"], [["OLED 2 CS", "OLED 3 CS"], "Uno"]],
 };
 
 const zhU = unfinishedMessages.zh;
@@ -245,10 +253,11 @@ const plugCases: Cases<typeof plugFitMessages.zh> = {
   sameWayFix: [[true, P("Micro OLED HDMI Kit (0.71-inch)", "Micro HDMI 输入")], [true], [false, P("Raspberry Pi 5", "HDMI0")], [false]],
 };
 
-const { address: addressEn, ...fightingEn } = outputsFightingMessages.en;
-const { address: addressZh, ...fightingZh } = outputsFightingMessages.zh;
+const { address: addressEn, select: selectEn, ...fightingEn } = outputsFightingMessages.en;
+const { address: addressZh, select: selectZh, ...fightingZh } = outputsFightingMessages.zh;
 checkModule("outputs-fighting", fightingEn, fightingZh, fightingCases);
 checkModule("outputs-fighting, one I²C address", addressEn, addressZh, addressCases);
+checkModule("outputs-fighting, one chip select", selectEn, selectZh, selectCases);
 checkModule("unfinished", unfinishedMessages.en, unfinishedMessages.zh, unfinishedCases);
 checkModule("pin-capability", pinCapabilityMessages.en, pinCapabilityMessages.zh, pinCases);
 checkModule("plug-fit", plugFitMessages.en, plugFitMessages.zh, plugCases);

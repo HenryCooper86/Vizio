@@ -47,6 +47,8 @@ export const gc9a01TftRound: PartDef = {
   priceCny: estimatedCny(15, "1.28寸 圆形 LCD GC9A01 SPI 模块"),
   buy: searchBuy("1.28寸 圆形 LCD GC9A01 SPI 模块"),
   sources: [WIKI, PRODUCT, SCHEMATIC, DATASHEET],
+  // "Chip select input pin ('Low' enable)" (GC9A01A).
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low" } },
   // Pin numbers as the schematic's J1 gives them (1 BL … 8 VCC); the pins are
   // listed here in the wiki's connection-table order: VCC, GND, DIN, CLK, CS,
   // DC, RST, BL.

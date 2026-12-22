@@ -225,6 +225,13 @@ export type PartDef = {
   sources: string[]; // all URLs used
   /** A part on the I²C bus: the address it answers at and how its maker lets it change (R218). A new I²C part needs it. */
   i2c?: I2cFacts;
+  /**
+   * A part a board picks by a chip select: its clock and data-in pins, and
+   * each select pin with the level that picks it (R221). A screen with a card
+   * socket has two (Arduino's SD library picks a card by driving its select
+   * LOW, Sd2Card.cpp). A new SPI part needs it.
+   */
+  spi?: { clock: string; data: string; selects: Record<string, "low" | "high"> };
   settings?: SettingDef[];
   ties?: string[][]; // pin ids internally connected (e.g. all GND pins)
   // A name for a tie group, keyed by its first pin id. Warnings that name the

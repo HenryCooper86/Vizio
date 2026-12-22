@@ -109,6 +109,8 @@ export const ili9341TftTouch: PartDef = {
   buy: searchBuy("2.8寸 TFT 触摸屏 ILI9341 SPI 模块"),
   sources: [PRODUCT, PINOUTS, SPI_WIRING, RESISTIVE, BOARD, MIC5225, DATASHEET],
   settings: [JUMPERS],
+  // CSX: "Chip select input pin ('Low' enable)" (ILI9341); an SD card is picked low too.
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low", ccs: "low" } },
   // JP2 (the SPI side), as the Eagle board file numbers it: 1 GND, 2 Vin,
   // 3 3Vo, 4 CLK, 5 MISO, 6 MOSI, 7 CS, 8 D/C, 9 RST, 10 Lite, 11 Y+, 12 X+,
   // 13 Y-, 14 X-, 15 IM3, 16 IM2, 17 IM1, 18 IM0, 19 CCS, 20 CD. The second

@@ -32,6 +32,17 @@ export interface OutputsFightingMessages {
     busFix(part: string, sda: string, scl: string, board: string): string;
     fix(part: string): string;
   };
+  /** Two or more SPI parts (or a screen and its own card socket) picked by one chip select wire (R221). */
+  select: {
+    /** `to`: the board pin they share. */
+    what(pins: string[], to: string): string;
+    groundWhat(pins: string[]): string;
+    why: string;
+    /** A board pin for each moved chip select, in order; `shifter` when its signal must go through one. */
+    fix(moved: string[], free: string[], board: string, shifter?: string): string;
+    /** Too few free pins on the board. */
+    fullFix(moved: string[], board: string): string;
+  };
 }
 
 const en: OutputsFightingMessages = {
@@ -51,6 +62,14 @@ const en: OutputsFightingMessages = {
     busFix: (part, sda, scl, board) => `Move ${part} to another I²C bus on ${board}: SDA to ${sda} and SCL to ${scl}.`,
     fix: (part) => `Keep one of them on this bus. Swap ${part} for a part with another address, or give it a board of its own.`,
   },
+  select: {
+    what: (pins, to) => `${joinList(pins)} share one chip select pin, ${to}.`,
+    groundWhat: (pins) => `${joinList(pins)} are ${pins.length > 2 ? "all" : "both"} wired to GND, so they are always selected.`,
+    why: "Parts on one SPI bus take turns: each listens only while its own chip select picks it. Picked together, screens show the same thing and answers collide.",
+    fix: (moved, free, board, shifter) =>
+      `Move ${joinList(moved)} to ${joinList(free)} on ${board}${shifter ? `, through ${moved.length > 1 ? "free channels" : "a free channel"} of ${shifter}` : ""}, and use ${free.length > 1 ? "those pins" : "that pin"} in your code.`,
+    fullFix: (moved, board) => `Give ${joinList(moved)} a board pin of ${moved.length > 1 ? "their" : "its"} own. ${board} has too few pins free, so free one up first.`,
+  },
 };
 
 const zh: OutputsFightingMessages = {
@@ -69,6 +88,14 @@ const zh: OutputsFightingMessages = {
     holdFix: (pin) => cn`把${pin}单独接到一个主板引脚。这样代码就能逐个唤醒这些元件，并给每个分配新地址。`,
     busFix: (part, sda, scl, board) => cn`把${part}移到${board}的另一条 I²C 总线：SDA 接 ${sda}，SCL 接 ${scl}。`,
     fix: (part) => cn`这条总线上只保留其中一个。把${part}换成地址不同的元件，或者让它单独用一块主板。`,
+  },
+  select: {
+    what: (pins, to) => cn`${zhs.list(pins)}共用同一个片选引脚：${to}。`,
+    groundWhat: (pins) => cn`${zhs.list(pins)}都接在 GND 上，所以它们始终处于选中状态。`,
+    why: "同一条 SPI 总线上的元件轮流通信：每个元件只在自己的片选选中它时才接收数据。同时选中时，显示屏会显示一样的内容，应答也会互相冲突。",
+    fix: (moved, free, board, shifter) =>
+      cn`把${zhs.list(moved)}${moved.length > 1 ? "分别" : ""}改接到${board}的${zhs.list(free)}${shifter ? cn`（经过${shifter}的空闲通道）` : ""}，并在代码中使用${free.length > 1 ? "这些引脚" : "这个引脚"}。`,
+    fullFix: (moved, board) => cn`让${zhs.list(moved)}${moved.length > 1 ? "各用" : "单独用"}一个主板引脚。${board}的空闲引脚不够，请先腾出引脚。`,
   },
 };
 

@@ -51,6 +51,8 @@ export const epaper2in13V4: PartDef = {
   priceCny: estimatedCny(15, "微雪 2.13寸 墨水屏 e-Paper V4"),
   buy: searchBuy("微雪 2.13寸 墨水屏 e-Paper V4"),
   sources: [WAVESHARE, SSD1680],
+  // "CS: Slave chip select signal, active at low level".
+  spi: { clock: "clk", data: "din", selects: { cs: "low" } },
   // The wiki's table: VCC, GND, DIN, CLK, CS, DC, RST, BUSY.
   pins: [
     {

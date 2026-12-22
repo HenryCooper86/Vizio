@@ -888,6 +888,33 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   })),
 
+  // Rule 6 again, SPI parts on one chip select (R221).
+  ...(
+    [
+      ["two screens on D10", "d10", "share one chip select pin", false],
+      ["two screens held at GND", "gnd3", "so they are always selected", false],
+      ["two screens on D10, no pin free", "d10", "has too few pins free", true],
+    ] as const
+  ).map(([name, select, says, full]) => ({
+    name: `one chip select: ${name}`,
+    rule: "outputs-fighting" as const,
+    says,
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      for (let i = 0; i < 2; i++) {
+        const lcd = b.add("gc9a01-tft-round");
+        b.wire([lcd, "sck"], [uno, "d13"]);
+        b.wire([lcd, "mosi"], [uno, "d11"]);
+        b.wire([lcd, "cs"], [uno, select]);
+      }
+      if (full)
+        ["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "d12", "a0", "a1", "a2", "a3", "a4", "a5"].forEach((pin, i) => {
+          if (i % 2 === 0) return b.wire([b.add("push-button-6mm"), "p1"], [uno, pin]);
+          b.wire([b.add("limit-switch"), "com"], [uno, pin]);
+        });
+    }),
+  })),
+
   // Rule 6: outputs-fighting.
   {
     name: "two sensors' outputs on one board pin: move one",

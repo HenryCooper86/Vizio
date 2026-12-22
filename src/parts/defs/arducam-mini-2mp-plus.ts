@@ -55,6 +55,8 @@ export const arducamMini2mpPlus: PartDef = {
   sources: [PRODUCT, GUIDE, DRAWING, LIBRARY],
   // The OV2640 sensor's, fixed: 0x60 to write and 0x61 to read, which is 0x30 in 7 bits.
   i2c: { address: 0x30, source: LIBRARY },
+  // The maker's library picks it by driving CS low (`CS_LOW`, ArduCAM.cpp).
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low" } },
   // Header order, "Pin Definition": 1 CS, 2 MOSI, 3 MISO, 4 SCLK, 5 GND, 6 VCC, 7 SDA, 8 SCL.
   pins: [
     // "CS  Input  SPI slave chip select input": any pin that can send signals.

@@ -51,6 +51,8 @@ export const max7219Matrix: PartDef = {
   priceCny: estimatedCny(3, "MAX7219 点阵模块 8x8"),
   buy: searchBuy("MAX7219 点阵模块 8x8"),
   sources: [DATASHEET, HANDSONTEC],
+  // "Serial data is loaded into the shift register while CS is low" (MAX7219 datasheet).
+  spi: { clock: "clk", data: "din", selects: { cs: "low" } },
   // The input header, as Handsontec's connecting table lists it: VCC, GND,
   // DIN, CS, CLK.
   pins: [

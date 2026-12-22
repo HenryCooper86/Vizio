@@ -63,6 +63,8 @@ export const st7789Tft240x240: PartDef = {
   priceCny: estimatedCny(18, "1.54寸 TFT ST7789 240x240 IPS 彩屏模块"),
   buy: searchBuy("1.54寸 TFT ST7789 240x240 IPS 彩屏模块"),
   sources: [PRODUCT, PINOUTS, FAB_PRINT, SCHEMATIC, BOARD_FILES, AP2127, DATASHEET],
+  // CSX: "Low enable" (ST7789VW); an SD card is picked low too.
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low", ccs: "low" } },
   // Header order as the rev G schematic's JP2 and the fab print list it:
   // Vin, 3Vo, GND, SCK, MISO, MOSI, TFTCS, RST, DC, SDCS, Lite, TE.
   pins: [

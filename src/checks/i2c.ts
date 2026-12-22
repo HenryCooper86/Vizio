@@ -35,7 +35,8 @@ export type I2cLook = {
 /** A shifter channel's other side: `hv1` for `lv1`. */
 const farSide = (id: string) => (id.startsWith("lv") ? `hv${id.slice(2)}` : `lv${id.slice(2)}`);
 
-export function i2cLook(design: Design, nets: Net[], power: PowerState): I2cLook {
+/** Which wire a net is electrically part of: a number per group, the nets a level shifter's channels join counted as one. */
+export function wireGroups(nets: Net[]): { busOf(net: Net): number; netAt(ref: PinRef): Net | undefined } {
   const netOf = new Map<string, Net>();
   for (const n of nets) for (const p of n.pins) netOf.set(pinKey(p.ref), n);
   const index = new Map(nets.map((n, i) => [n, i]));
@@ -46,8 +47,11 @@ export function i2cLook(design: Design, nets: Net[], power: PowerState): I2cLook
       const far = p.def.kind === "shifted" ? netOf.get(pinKey({ part: p.ref.part, pin: farSide(p.ref.pin) })) : undefined;
       if (far) up[root(index.get(n)!)] = root(index.get(far)!);
     }
-  const busOf = (n: Net) => root(index.get(n)!);
-  const netAt = (ref: PinRef) => netOf.get(pinKey(ref));
+  return { busOf: (n) => root(index.get(n)!), netAt: (ref) => netOf.get(pinKey(ref)) };
+}
+
+export function i2cLook(design: Design, nets: Net[], power: PowerState): I2cLook {
+  const { busOf, netAt } = wireGroups(nets);
   const held = (part: string, pin: string): Held => {
     const n = netAt({ part, pin });
     if (!n) return null;

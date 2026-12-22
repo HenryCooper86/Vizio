@@ -98,6 +98,8 @@ export const nrf24l01: PartDef = {
   priceCny: estimatedCny(2, "NRF24L01 无线模块 2.4G"),
   buy: searchBuy("NRF24L01 无线模块 2.4G"),
   sources: [NORDIC, MODULE],
+  // CSN "is also an active-low pin" (guide).
+  spi: { clock: "sck", data: "mosi", selects: { csn: "low" } },
   // Header order as the guide gives it: GND (the square pad), VCC, CE, CSN,
   // SCK, MOSI, MISO, IRQ. The first four on the left, the rest on the right.
   pins: [

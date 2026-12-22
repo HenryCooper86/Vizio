@@ -52,6 +52,8 @@ export const max7219Digits: PartDef = {
   priceCny: estimatedCny(3.5, "MAX7219 8位数码管模块"),
   buy: searchBuy("MAX7219 8位数码管模块"),
   sources: [DATASHEET, AZ],
+  // "Serial data is loaded into the shift register while CS is low" (MAX7219 datasheet).
+  spi: { clock: "clk", data: "din", selects: { cs: "low" } },
   pins: [
     {
       id: "vcc",

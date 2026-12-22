@@ -39,6 +39,8 @@ export const ssd1331Oled96x64: PartDef = {
   priceCny: estimatedCny(30, "0.96寸 OLED 彩屏 SSD1331 SPI 模块"),
   buy: searchBuy("0.96寸 OLED 彩屏 SSD1331 SPI 模块"),
   sources: [PRODUCT, WIRING, POWER, BOARD, DATASHEET, PANEL],
+  // CS# "is kept low" while the chip is written (SSD1331); an SD card is picked low too.
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low", ccs: "low" } },
   // Header JP2 as the v2.0 board file numbers it: 1 CD, 2 MISO, 3 MOSI, 4 SCK, 5 D/C, 6 RST, 7 OCS, 8 SDCS, 9 VCC, 10 GND
   // (the guide's chart lists the same ten from the other end).
   pins: [

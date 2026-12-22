@@ -48,6 +48,8 @@ export const st7735rTft128x160: PartDef = {
   priceCny: estimatedCny(20, "1.8寸 TFT 彩屏 ST7735 SPI 模块"),
   buy: searchBuy("1.8寸 TFT 彩屏 ST7735 SPI 模块"),
   sources: [PRODUCT, PINOUTS, SCHEMATIC, DATASHEET],
+  // "The chip-select CSX (active low)" (ST7735R); an SD card is picked low too.
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low", ccs: "low" } },
   // Header order as the pinout page lists it and the Eagle schematic's 1X10
   // header numbers it: 1 Lite, 2 MISO, 3 SCLK, 4 MOSI, 5 TFT_CS, 6 Card CS,
   // 7 D/C, 8 RST, 9 Vcc, 10 GND.

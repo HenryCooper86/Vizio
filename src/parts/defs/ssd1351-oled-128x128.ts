@@ -54,6 +54,8 @@ export const ssd1351Oled128x128: PartDef = {
   priceCny: estimatedCny(40, "1.5寸 OLED 彩屏 SSD1351 SPI 模块"),
   buy: searchBuy("1.5寸 OLED 彩屏 SSD1351 SPI 模块"),
   sources: [PRODUCT, PINOUTS, BOARD, MIC5225, DATASHEET],
+  // "enabled for MCU communication only when CS# is pulled LOW" (SSD1351); an SD card is picked low too.
+  spi: { clock: "sck", data: "mosi", selects: { cs: "low", ccs: "low" } },
   // Header order as the Eagle schematic's JP1 numbers it: 1 MOSI, 2 SCK, 3 DC,
   // 4 RESET, 5 OLEDCS, 6 SDCS, 7 MISO, 8 CD, 9 3Vo, 10 Vin, 11 GND. The
   // learn guide lists the pins in another order and names a "Lite" pin the
