@@ -34,6 +34,7 @@
 // a figure about the part. The count is the knob run back through the note's
 // formula, clamped to 16 bits.
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH, BH1750_COUNTS_PER_LUX, BH1750_MTREG, BH1750_OP, BH1750_SIM_LUX } from "./bh1750Math";
 
@@ -53,6 +54,7 @@ const MEASURE: Record<number, { res: Res; once: boolean }> = {
 };
 
 export const bh1750: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   let lux: number = BH1750_SIM_LUX.start;
   let powered = false; // the chip starts in power down
   let continuous = false;
@@ -109,10 +111,12 @@ export const bh1750: DeviceFactory = (ctx) => {
       lux = clamp(value, BH1750_SIM_LUX.min, BH1750_SIM_LUX.max);
       sampledAt = null; // the next continuous read shows it; a one-time result already taken stays
     },
-    write() {},
+    write: at.write,
     read: () => null,
     i2c: {
-      address: ctx.fixedLevel("addr") === 1 ? BH1750_ADDRESS_HIGH : BH1750_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes) {
         if (bytes.length) command(bytes[0]);
       },

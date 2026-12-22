@@ -13,6 +13,7 @@
 // 0x00, line 2 at 0x40), then characters, the address counting up. Shifts,
 // the cursor and custom characters are taken and not drawn.
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 
 export const LCD1602_ADDRESS = 0x27;
@@ -35,6 +36,7 @@ function glyph(code: number): string {
 }
 
 export const lcd1602: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   const blank = () => new Array<number>(LINE_LENGTH).fill(0x20);
   let ram = [blank(), blank()];
   let address = 0; // DDRAM address
@@ -92,7 +94,9 @@ export const lcd1602: DeviceFactory = (ctx) => {
     write() {},
     read: () => null,
     i2c: {
-      address: LCD1602_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes) {
         for (const b of bytes) {
           const next = b & 0xff;

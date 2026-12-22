@@ -1,5 +1,6 @@
 import type { Figure, PartDef, PinDef } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
+import { addressSetting } from "../i2c";
 
 // DisplayModule's DM-OLED13-637 data sheet: "1.3" 128 x 64 monochrome graphic
 // OLED display module - I2C", controller SH1106, module pins GND, VCC_IN, SCL,
@@ -56,6 +57,19 @@ export const sh1106OledI2c: PartDef = {
   priceCny: estimatedCny(6, "1.3寸 OLED显示屏模块 IIC SH1106 4针"),
   buy: searchBuy("1.3寸 OLED显示屏模块 IIC SH1106 4针"),
   sources: [DS, DRIVER],
+  settings: [
+    addressSetting(
+      0x3c,
+      [
+        { value: "0x3C", label: "0x3C (as shipped)" },
+        { value: "0x3D", label: "0x3D (D/C# tied high)" },
+      ],
+      "The address the display answers at: 0x3C as shipped, 0x3D when the panel's D/C# line is tied high. Two on one bus need different ones.",
+    ),
+  ],
+  // "The I2C slave address is 0111100b. If the customer ties D/C# (pin 15) to VDD, the I2C slave address will be
+  // 0111101b" (DisplayModule)
+  i2c: { address: 0x3c, source: DS, chosen: "unit" },
   // GND, VCC, SCL, SDA: the module's pins 1 to 4 (data sheet section 3.2).
   pins: [
     { id: "gnd", label: "GND", kind: "ground", group: "header", side: "bottom", required: true },

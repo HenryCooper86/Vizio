@@ -21,23 +21,14 @@ import { getPart } from "../parts/catalog";
 import { linuxSerialPortOf, softSerialRxPins, spareSerialPorts } from "../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
-import { ARDUCAM_SENSOR_ADDRESS } from "../sim/devices/arducamMath";
-import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH } from "../sim/devices/bh1750Math";
-import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "../sim/devices/bno085Math";
-import { CLIMATE_ADDRESSES } from "../sim/devices/bme280Math";
-import { DS3231_ADDRESS } from "../sim/devices/ds3231Math";
-import { MAX17048_ADDRESS } from "../sim/devices/max17048Math";
-import { HUSB238_ADDRESS } from "../sim/devices/husb238Math";
 import { H_BRIDGES } from "../sim/devices/hBridge";
-import { PCA9685_ADDRESS } from "../sim/devices/pca9685Math";
-import { VL53L0X_ADDRESS } from "../sim/devices/vl53l0xMath";
 import { ledCount } from "../sim/devices/ws2812b";
 import { SCREEN_SPECS, isScreenType, type ScreenType } from "../sim/devices/screenMath";
 import { linuxChipSelect } from "../sim/devices/screenCode";
 import { behindDrivers } from "../sim/servoDrivers";
 import { throughShifters } from "../sim/shifters";
-import { HT16K33_ADDRESS } from "../sim/devices/ht16k33";
-import { IMU_ADDRESS, LCD_ADDRESS, OLED_ADDRESS, megaSerial } from "../sim/sketchText";
+import { i2cLook } from "../checks/i2c";
+import { megaSerial } from "../sim/sketchText";
 
 /** A board pin a job uses. `through` is the level shifter its signal passes, if one does. */
 export type Pin = { sp: SetupPin; def: PinDef; through?: string };
@@ -74,30 +65,30 @@ export type Job = Base &
     | { kind: "encoder"; clk: Pin; dt: Pin; sw: Pin | null }
     | { kind: "dht"; pin: Pin }
     | { kind: "imu"; address: number }
-    | { kind: "climate" }
-    | { kind: "lux" }
+    | { kind: "climate"; only?: number } // `only`: its own address, where the design has two of the kind (R218)
+    | { kind: "lux"; only?: number }
     | { kind: "fuel" }
     | { kind: "pd" }
-    | { kind: "orientation" }
+    | { kind: "orientation"; only?: number }
     | { kind: "tof" }
     | { kind: "clock" }
     | { kind: "gps"; rx: Pin; port: SerialPort }
     | { kind: "bluetooth"; rx: Pin; tx: Pin; port: SerialPort }
     | { kind: "busServos"; rx: Pin; tx: Pin; port: SerialPort; servos: { part: string; bus: number }[] }
     | { kind: "servo"; pin: Pin }
-    | { kind: "servoDriver"; servos: { part: string | null; channel: number }[] }
+    | { kind: "servoDriver"; address: number; servos: { part: string | null; channel: number }[] }
     | { kind: "motors"; wheels: Wheel[]; standby: Pin | null }
     | { kind: "stepper"; motor: string | null; step: Pin; dir: Pin | null; enable: Pin | null; wake: Pin[] }
     | { kind: "relay"; pin: Pin }
     | { kind: "led"; pin: Pin }
     | { kind: "buzzer"; pin: Pin }
     | { kind: "pixels"; pin: Pin; count: number }
-    | { kind: "oled"; type: string } // `type`: which OLED (R197), for its size and driver
-    | { kind: "lcd" }
+    | { kind: "oled"; type: string; address: number } // `type`: which OLED (R197), for its size and driver
+    | { kind: "lcd"; address: number }
     | { kind: "matrix"; din: Pin; cs: Pin; clk: Pin }
     | { kind: "digits8"; din: Pin; cs: Pin; clk: Pin }
     | { kind: "tm1637"; clk: Pin; dio: Pin }
-    | { kind: "alpha" }
+    | { kind: "alpha"; address: number }
     | { kind: "epaper"; din: Pin; clk: Pin; cs: Pin; dc: Pin; rst: Pin; busy: Pin }
     // A colour screen on the board's SPI port (R198): SCK and MOSI on the port's pins, CS, DC and RST plain outputs, a wired backlight held high.
     | { kind: "screen"; type: ScreenType; sck: Pin; mosi: Pin; cs: Pin; dc: Pin | null; rst: Pin | null; backlight: Pin | null }
@@ -116,6 +107,7 @@ export type Reason =
   | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" | "spiPins" | "cameraSpi" | "sharpRam" | "sharpCs" }
   | { why: "i2cPins" | "secondBus" }
   | { why: "sameAddress"; other: string }
+  | { why: "heldOff"; other: string } // a part whose address moves only in software, held off the bus until it does (R218)
   | { why: "sharedPin"; other: string }
   | { why: "consolePins" | "serialPin" | "serialBusy" | "serialFast" }
   | { why: "switchSide" | "shifterIdle" | "motorIdle" | "usbOnly" | "noBusServo" }
@@ -288,47 +280,30 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
     if (!i2cLine(sda, "sda") || !i2cLine(scl, "scl") || (python && a?.controller !== b?.controller)) return { why: "i2cPins" };
     if (bus && (bus.sda.sp.boardPin !== sda.sp.boardPin || bus.scl.sp.boardPin !== scl.sp.boardPin)) return { why: "secondBus" };
     const twin = addresses.get(address)?.find((id) => id !== part);
-    if (twin) return { why: "sameAddress", other: twin };
+    if (twin) return { why: bused.find((p) => p.id === part)?.facts.heldOffBy ? "heldOff" : "sameAddress", other: twin };
     bus ??= { sda, scl, bus: a?.bus ?? null, controller: a?.controller ?? null };
     for (const p of [sda, scl]) if (p.through) shifters.push(p.through);
     return null;
   };
-  // Addresses first: two parts that share one would both answer, so neither is read.
-  const addressOf = (id: string): number | null => {
-    switch (typeOf(id)) {
-      case "mpu6050-gy521":
-        return fixed(id, "ad0") === "high" ? IMU_ADDRESS + 1 : IMU_ADDRESS;
-      case "bme280":
-        return fixed(id, "sdo") === "low" ? CLIMATE_ADDRESSES[1] : CLIMATE_ADDRESSES[0];
-      case "bno085":
-        return fixed(id, "di") === "high" ? BNO085_ADDRESS_HIGH : BNO085_ADDRESS;
-      case "bh1750":
-        return fixed(id, "addr") === "high" ? BH1750_ADDRESS_HIGH : BH1750_ADDRESS;
-      case "vl53l0x":
-        return VL53L0X_ADDRESS;
-      case "ds3231":
-        return DS3231_ADDRESS;
-      case "max17048-fuel-gauge":
-        return MAX17048_ADDRESS;
-      case "husb238-pd":
-        return HUSB238_ADDRESS;
-      case "pca9685":
-        return PCA9685_ADDRESS;
-      case "ssd1306-oled-i2c":
-      case "ssd1306-oled-128x32-i2c":
-      case "sh1106-oled-i2c":
-      case "waveshare-oled-049-i2c":
-        return OLED_ADDRESS;
-      case "lcd-1602-i2c":
-        return LCD_ADDRESS;
-      case "ht16k33-alphanumeric":
-        return HT16K33_ADDRESS;
-      case "arducam-mini-2mp-plus":
-        return ARDUCAM_SENSOR_ADDRESS;
-      default:
-        return null;
-    }
+  // Addresses first: two parts that share one would both answer, so neither is read. Where a part answers is the
+  // catalog's facts with the wiring (R218); an address pin on a board pin is this program's to hold, so a part with
+  // one takes whichever of its two addresses no other part has.
+  const bused = i2cLook(d, nets, power).parts;
+  const own = new Map<string, number>();
+  for (const p of bused) if (!p.byCode) own.set(p.id, p.address);
+  for (const p of bused) {
+    if (!p.byCode) continue;
+    const taken = bused.some((o) => o.id !== p.id && own.get(o.id) === p.facts.address && o.sda === p.sda);
+    own.set(p.id, taken ? p.facts.pin!.address : p.facts.address);
+  }
+  const addressOf = (id: string): number | null => own.get(id) ?? null;
+  /** The level that keeps a part's address pin at the address chosen for it. */
+  const holdAddress = (id: string): Hold[] => {
+    const pin = bused.find((p) => p.id === id)?.facts.pin;
+    return pin ? hold(id, pin.id, (addressOf(id) === pin.address) === (pin.when === "high"), "address") : [];
   };
+  /** A sensor that is looked for at both its addresses gets its own one where the design has two of its kind. */
+  const onlyAt = (id: string) => (d.parts.filter((p) => p.type === typeOf(id) && lineOf(p.id)).length > 1 ? { only: addressOf(id)! } : {});
   const lineOf = (id: string) => ["sda", "sdi"].map((p) => at(id, p)?.sp.boardPin).find(Boolean);
   for (const p of d.parts) {
     const a = addressOf(p.id);
@@ -575,13 +550,13 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return [clk && dt ? { kind: "encoder", id, clk, dt, sw: pressSwitch(id) } : missing(id, ...(clk ? [] : ["clk"]), ...(dt ? [] : ["dt"]))];
       }
       case "mpu6050-gy521":
-        return [i2c("sda", "scl", () => ({ kind: "imu", id, address: addressOf(id)!, holds: hold(id, "ad0", false, "address") }))];
+        return [i2c("sda", "scl", () => ({ kind: "imu", id, address: addressOf(id)!, holds: holdAddress(id) }))];
       case "bme280":
-        return [i2c("sdi", "sck", () => ({ kind: "climate", id, holds: [...hold(id, "sdo", true, "address"), ...hold(id, "cs", true, "enable")] }))];
+        return [i2c("sdi", "sck", () => ({ kind: "climate", id, ...onlyAt(id), holds: [...holdAddress(id), ...hold(id, "cs", true, "enable")] }))];
       case "bno085":
-        return [i2c("sda", "scl", () => ({ kind: "orientation", id, holds: hold(id, "di", false, "address") }))];
+        return [i2c("sda", "scl", () => ({ kind: "orientation", id, ...onlyAt(id), holds: holdAddress(id) }))];
       case "bh1750":
-        return [i2c("sda", "scl", () => ({ kind: "lux", id, holds: hold(id, "addr", false, "address") }))];
+        return [i2c("sda", "scl", () => ({ kind: "lux", id, ...onlyAt(id), holds: holdAddress(id) }))];
       case "vl53l0x":
         if (language === "hobot") return [{ why: "tofLibrary" }];
         return [i2c("sda", "scl", () => ({ kind: "tof", id, holds: hold(id, "shdn", true, "enable") }))];
@@ -599,14 +574,14 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
       case "ssd1306-oled-128x32-i2c":
       case "sh1106-oled-i2c":
       case "waveshare-oled-049-i2c":
-        return [i2c("sda", "scl", () => ({ kind: "oled", id, type: part.type }))];
+        return [i2c("sda", "scl", () => ({ kind: "oled", id, type: part.type, address: addressOf(id)! }))];
       case "lcd-1602-i2c":
-        return [i2c("sda", "scl", () => ({ kind: "lcd", id }))];
+        return [i2c("sda", "scl", () => ({ kind: "lcd", id, address: addressOf(id)! }))];
       case "pca9685": {
         const servos = behindDrivers(d, [id], boardId, new Set([id]))
           .partners.filter((p) => SERVOS.has(typeOf(p.part)) && p.pin === "signal" && !troubled.has(p.part))
           .map((p) => ({ part: p.part as string | null, channel: p.channel }));
-        return [i2c("sda", "scl", () => ({ kind: "servoDriver", id, servos: servos.length ? servos : [{ part: null, channel: 0 }], holds: hold(id, "oe", false, "enable") }))];
+        return [i2c("sda", "scl", () => ({ kind: "servoDriver", id, address: addressOf(id)!, servos: servos.length ? servos : [{ part: null, channel: 0 }], holds: hold(id, "oe", false, "enable") }))];
       }
       case "sg90":
       case "mg90s":
@@ -656,7 +631,7 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return [clk && dio ? { kind: "tm1637", id, clk, dio } : missing(id, ...(["clk", "dio"] as const).filter((p) => !at(id, p)))];
       }
       case "ht16k33-alphanumeric":
-        return [i2c("sda", "scl", () => ({ kind: "alpha", id }))];
+        return [i2c("sda", "scl", () => ({ kind: "alpha", id, address: addressOf(id)! }))];
       case "epaper-2in13-v4": {
         const [din, clk, cs, dc, rst] = (["din", "clk", "cs", "dc", "rst"] as const).map((pin) => out(id, pin));
         const busy = input(id, "busy");

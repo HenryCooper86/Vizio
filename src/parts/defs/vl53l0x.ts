@@ -55,6 +55,9 @@ export const vl53l0x: PartDef = {
   priceCny: estimatedCny(15, "VL53L0X 激光测距模块"),
   buy: searchBuy("VL53L0X 激光测距模块"),
   sources: [ADAFRUIT, ST],
+  // "the default I2C address is 0x29. You can change it, but only in software. That means you have to wire the SHUTDOWN
+  // pin and hold all but one sensor in reset while you reconfigure one sensor at a time" (Adafruit)
+  i2c: { address: 0x29, source: ADAFRUIT, heldOffBy: "shdn" },
   // Header order as printed: VIN, 2v8, GND, GPIO, SHDN, SCL, SDA.
   pins: [
     {

@@ -48,6 +48,7 @@ export interface StarterMessages {
     i2cPins: string;
     secondBus: string;
     sameAddress(other: string): string;
+    heldOff(other: string): string;
     sharedPin(other: string): string;
     consolePins: string;
     serialPin: string;
@@ -130,8 +131,9 @@ export interface StarterMessages {
   buzzer: string;
   pixels: string;
   pixelsSpi: string;
-  oled: string;
-  lcd: string;
+  oled(address: string): string;
+  /** `other`: the address to try when nothing shows, for a display at the usual one. */
+  lcd(address: string, other: string | null): string;
   lcdPort: string;
   lcdNibble: string;
   lcdStart: string;
@@ -139,7 +141,7 @@ export interface StarterMessages {
   tmBits: string;
   tmFont: string;
   digitsCodeB: string;
-  alpha: string;
+  alpha(address: string): string;
   alphaFont: string;
   alphaRam: string;
   epaperOnce: string;
@@ -239,6 +241,7 @@ const en: StarterMessages = {
     i2cPins: "its SDA and SCL aren't on a pair of I2C pins this program can open",
     secondBus: "it is on a second I2C bus, and this program opens only one",
     sameAddress: (other) => `it has the same I2C address as ${other}, so the board can't tell them apart`,
+    heldOff: (other) => `it starts at the same I2C address as ${other}: a program has to wake them one at a time and give each a new address, which this one doesn't do`,
     sharedPin: (other) => `it shares a pin with ${other}, which this program uses`,
     consolePins: "it is on the pins this program prints through",
     serialPin: "it talks over a serial port, and its pins aren't a serial port this program can open",
@@ -324,8 +327,8 @@ const en: StarterMessages = {
   buzzer: "A passive buzzer needs a tone; it is loudest near 2 kHz",
   pixels: "One dim LED runs along the strip",
   pixelsSpi: "The strip's data goes out of the SPI pin: each bit is sent as three SPI bits (1 is 110, 0 is 100)",
-  oled: "The display is at I2C address 0x3C",
-  lcd: "The display is at I2C address 0x27. If nothing shows, try 0x3F, and turn the trimmer on its back",
+  oled: (address) => `The display is at I2C address ${address}`,
+  lcd: (address, other) => `The display is at I2C address ${address}. If nothing shows, ${other ? `try ${other}, and ` : ""}turn the trimmer on its back`,
   lcdPort: "The board on the display's back is an 8-bit port: RS, E, the backlight and four data lines",
   lcdNibble: "The display takes four bits each time E falls",
   lcdStart: "The display's own start-up sequence",
@@ -333,7 +336,7 @@ const en: StarterMessages = {
   tmBits: "TM1637: not I2C. A frame starts when DIO falls while CLK is high and ends when DIO rises while CLK is high; each byte goes low bit first, then a ninth clock for the chip's ACK",
   tmFont: "Segments of ASCII 32 to 95 (bit 0 is segment a, bit 6 g, bit 7 the point), from Adafruit's LED Backpack library's seven-segment font",
   digitsCodeB: "Code B decoding for all 8 digits: the low four bits pick 0-9, -, E, H, L, P or blank, bit 7 is the point; digit 1 is the rightmost",
-  alpha: "The backpack is at I2C address 0x70; the jumpers A0 to A2 add 1, 2 and 4 to it",
+  alpha: (address) => (address === "0x70" ? "The backpack is at I2C address 0x70; the jumpers A0 to A2 add 1, 2 and 4 to it" : `The backpack is at I2C address ${address}, which its jumpers A0 to A2 set`),
   alphaFont: "Segments of ASCII 32 to 95 as 14-segment words (bit 14 is the point), from Adafruit's LED Backpack library's alphanumeric font",
   alphaRam: "HT16K33: 0x21 oscillator on, 0x81 display on, 0xEF full brightness; RAM address 0 takes four 16-bit words, low byte first",
   epaperOnce: "The picture is drawn once: a refresh takes about 2 seconds, the panel keeps the picture with no power, and refreshing it again and again wears it",
@@ -438,6 +441,7 @@ const zh: StarterMessages = {
     i2cPins: "它的 SDA 和 SCL 没有接在这个程序能打开的一对 I2C 引脚上",
     secondBus: "它在第二条 I2C 总线上，而这个程序只打开一条",
     sameAddress: (other) => cn`它和${other}的 I2C 地址相同，主板分不清它们`,
+    heldOff: (other) => cn`它启动时的 I2C 地址和${other}相同：程序要逐个唤醒它们，并给每个分配新地址，这个程序没有这样做`,
     sharedPin: (other) => cn`它和${other}共用一个引脚，而那个引脚已被这个程序使用`,
     consolePins: "它接在这个程序用来打印的引脚上",
     serialPin: "它用串口通信，而它的引脚不是这个程序能打开的串口",
@@ -523,8 +527,8 @@ const zh: StarterMessages = {
   buzzer: "无源蜂鸣器需要一定频率的信号，2 kHz 附近声音最大",
   pixels: "一颗不太亮的灯珠沿着灯带移动",
   pixelsSpi: "灯带的数据从 SPI 引脚发出：每一位用三个 SPI 位表示（1 是 110，0 是 100）",
-  oled: "显示屏的 I2C 地址是 0x3C",
-  lcd: "显示屏的 I2C 地址是 0x27。如果没有显示，试试 0x3F，并调一调背面的小电位器",
+  oled: (address) => `显示屏的 I2C 地址是 ${address}`,
+  lcd: (address, other) => `显示屏的 I2C 地址是 ${address}。如果没有显示，${other ? `试试 ${other}，并` : ""}调一调背面的小电位器`,
   lcdPort: "显示屏背面的小板是一个 8 位端口：RS、E、背光和四条数据线",
   lcdNibble: "显示屏在 E 的每个下降沿读取四位数据",
   lcdStart: "显示屏自己的上电初始化步骤",
@@ -532,7 +536,7 @@ const zh: StarterMessages = {
   tmBits: "TM1637：不是 I2C。CLK 为高时 DIO 变低表示一帧开始，CLK 为高时 DIO 变高表示一帧结束；每个字节先发低位，之后再来第 9 个时钟，用于芯片的 ACK",
   tmFont: "ASCII 32 到 95 的段码（第 0 位是 a 段，第 6 位是 g 段，第 7 位是小数点），取自 Adafruit LED Backpack 库的七段字库",
   digitsCodeB: "8 位全部用 Code B 译码：低 4 位选 0-9、-、E、H、L、P 或空白，第 7 位是小数点；第 1 位是最右边那位",
-  alpha: "背板的 I2C 地址是 0x70；A0 到 A2 跳线分别给它加 1、2、4",
+  alpha: (address) => (address === "0x70" ? "背板的 I2C 地址是 0x70；A0 到 A2 跳线分别给它加 1、2、4" : `背板的 I2C 地址是 ${address}，由 A0 到 A2 跳线决定`),
   alphaFont: "ASCII 32 到 95 的 14 段字码（第 14 位是小数点），取自 Adafruit LED Backpack 库的字母数字字库",
   alphaRam: "HT16K33：0x21 打开振荡器，0x81 打开显示，0xEF 最大亮度；RAM 地址 0 起写入四个 16 位字，低字节在前",
   epaperOnce: "画面只画一次：刷新一次约需 2 秒，屏幕断电后仍保留画面，而且反复刷新会损耗它",

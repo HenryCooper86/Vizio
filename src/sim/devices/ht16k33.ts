@@ -13,6 +13,7 @@
 // powers up with garbage/random values", the library's own comment), which is
 // taken as clear.
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 import { textCells } from "./digitsMath";
 
@@ -20,6 +21,7 @@ export const HT16K33_ADDRESS = 0x70;
 export const ALPHA_DIGITS = 4;
 
 export const ht16k33: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   const ram = new Array<number>(16).fill(0);
   let oscillator = false;
   let displayOn = false;
@@ -43,7 +45,9 @@ export const ht16k33: DeviceFactory = (ctx) => {
     write() {},
     read: () => null,
     i2c: {
-      address: HT16K33_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes) {
         if (bytes.length === 0) return;
         const first = bytes[0] & 0xff;

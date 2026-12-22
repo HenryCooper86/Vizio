@@ -1,5 +1,6 @@
 import type { Figure, PartDef, PinDef } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
+import { addressSetting, jumperOptions } from "../i2c";
 
 // Handson Technology's user guide "I2C Serial Interface 1602 LCD Module"
 // (SKU DSP-1182): the module, its backpack's reference circuit and wiring.
@@ -53,6 +54,17 @@ export const lcd1602I2c: PartDef = {
   priceCny: estimatedCny(4, "LCD1602 液晶屏 IIC I2C 转接板"),
   buy: searchBuy("LCD1602 液晶屏 IIC I2C 转接板"),
   sources: [HANDSONTEC, PCF8574, GDM1602K],
+  settings: [
+    addressSetting(
+      0x27,
+      [...jumperOptions(0x27, -1), ...jumperOptions(0x3f, -1, "PCF8574AT, ")],
+      "The address of the backpack: 0x27, or 0x3F when its chip says PCF8574AT. Bridging the pads A0, A1 and A2 with solder takes 1, 2 and 4 away. Two on one bus need different ones.",
+    ),
+  ],
+  // "modules are centered around PCF8574T … with a default slave address of 0x27. If your piggy-back board holds a
+  // PCF8574AT chip, then the default slave address will change to 0x3F"; "When the pad A0~A2 is open, the pin is pull up
+  // to VDD. When the pin is solder shorted, it is pull down" (Handsontec), so a bridged pad takes its value away.
+  i2c: { address: 0x27, source: HANDSONTEC, chosen: "jumpers" },
   // The backpack's 4-pin header as Handsontec's photo labels it: GND, VCC,
   // SDA, SCL ("LCD display to Arduino wiring": GND, 5V, ADC4, ADC5).
   pins: [

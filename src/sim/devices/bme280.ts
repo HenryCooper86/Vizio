@@ -29,6 +29,7 @@
 // registers; in normal mode a read takes one sample per moment, as the
 // MPU-6050 does.
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 import { SKIPPED_16, SKIPPED_20, TRIMMING, rawFor, trimmingBytes } from "./bme280Math";
 
@@ -64,6 +65,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 const quantise = (raw: number, bits: number) => raw & ~((1 << (20 - bits)) - 1);
 
 export const bme280: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   let temperature: number = BME280_RANGE.temperature.start;
   let humidity: number = BME280_RANGE.humidity.start;
   let pressure: number = BME280_RANGE.pressure.start;
@@ -160,10 +162,12 @@ export const bme280: DeviceFactory = (ctx) => {
       else if (id === "humidity") humidity = clamp(value, BME280_RANGE.humidity.min, BME280_RANGE.humidity.max);
       else if (id === "pressure") pressure = clamp(value, BME280_RANGE.pressure.min, BME280_RANGE.pressure.max);
     },
-    write() {},
+    write: at.write,
     read: () => null,
     i2c: {
-      address: ctx.fixedLevel("sdo") === 0 ? BME280_ADDRESS_SDO_LOW : BME280_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes) {
         if (!bytes.length) return;
         pointer = bytes[0] & 0xff;

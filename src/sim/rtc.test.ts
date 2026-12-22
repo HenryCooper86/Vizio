@@ -161,7 +161,7 @@ describe("rtc_time() and rtc_set() in the scripted Python REPLs", () => {
 });
 
 describe("DS3231 beside another part at 0x68", () => {
-  it("shares the address as any two fixed-address parts do: one scan entry, and the bus answers with the first part wired", () => {
+  it("neither is simulated while they share the address; with the IMU's AD0 high both answer (R218)", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");
     const rtc = b.add("ds3231");
@@ -174,9 +174,11 @@ describe("DS3231 beside another part at 0x68", () => {
     }
     const d = { ...b.design, name: "Two at 0x68" };
     const m = board(d, uno);
-    expect(m.i2cScan()).toEqual([0x68]);
-    expect(["ds3231", "mpu6050-gy521"]).toContain(m.devices.find((x) => x.device === m.i2cDevice(0x68))?.part.type);
-    // Both are still simulated parts; nothing in the console refuses either.
-    expect(m.devices.map((x) => x.why)).toEqual([null, null]);
+    expect(m.i2cScan()).toEqual([]);
+    for (const x of m.devices) expect(x.why).not.toBeNull();
+    b.wire([imu, "ad0"], [uno, "3v3"]);
+    const free = board({ ...b.design, name: "Two addresses" }, uno);
+    expect(free.i2cScan()).toEqual([0x68, 0x69]);
+    expect(free.devices.map((x) => x.why)).toEqual([null, null]);
   });
 });

@@ -52,27 +52,32 @@ export function luxReading(bus: LuxBus): number | null {
  * The Python lines of `lux()`'s body, the source twin of `luxReading`: `api`
  * "machine" talks with MicroPython's `i2c.writeto` / `readfrom` (an `i2c` in
  * scope), "smbus" with smbus2 on `bus` (inside the caller's `with SMBus(...) as
- * bus:`). `pad` indents them. The result is lux to one decimal.
+ * bus:`). `pad` indents them. The result is lux to one decimal. `only` is the one
+ * address to read, for a design with two of them.
  */
-export function luxPython(api: "machine" | "smbus", pad: string): string[] {
+export function luxPython(api: "machine" | "smbus", pad: string, only?: number): string[] {
   const a0 = "0x" + BH1750_ADDRESS.toString(16).toUpperCase();
   const a1 = "0x" + BH1750_ADDRESS_HIGH.toString(16).toUpperCase();
   const op = "0x" + BH1750_OP.contHigh.toString(16).toUpperCase();
   const lines =
     api === "machine"
       ? [
-          `addr = ${a0} if ${a0} in i2c.scan() else ${a1}  # ADDR low (or open): ${a0}; ADDR at 0.7 x VCC or more: ${a1}`,
+          only ? `addr = 0x${only.toString(16).toUpperCase()}` : `addr = ${a0} if ${a0} in i2c.scan() else ${a1}  # ADDR low (or open): ${a0}; ADDR at 0.7 x VCC or more: ${a1}`,
           `i2c.writeto(addr, b'\\x10')  # continuous H-resolution mode (powers the chip on too)`,
           "time.sleep_ms(180)  # the first result takes up to 180 ms",
           "data = i2c.readfrom(addr, 2)  # high byte, then low byte",
         ]
       : [
-          `addr = ${a0}`,
-          "try:",
-          `    bus.write_byte(addr, ${op})  # continuous H-resolution mode (powers the chip on too)`,
-          "except OSError:",
-          `    addr = ${a1}  # ADDR at 0.7 x VCC or more`,
-          `    bus.write_byte(addr, ${op})`,
+          ...(only
+            ? [`addr = 0x${only.toString(16).toUpperCase()}`, `bus.write_byte(addr, ${op})  # continuous H-resolution mode (powers the chip on too)`]
+            : [
+                `addr = ${a0}`,
+                "try:",
+                `    bus.write_byte(addr, ${op})  # continuous H-resolution mode (powers the chip on too)`,
+                "except OSError:",
+                `    addr = ${a1}  # ADDR at 0.7 x VCC or more`,
+                `    bus.write_byte(addr, ${op})`,
+              ]),
           "time.sleep(0.18)  # the first result takes up to 180 ms",
           `data = bus.read_i2c_block_data(addr, ${op}, 2)  # the opcode again as the register byte, then high and low byte`,
         ];

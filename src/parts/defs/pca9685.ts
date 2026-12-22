@@ -1,11 +1,13 @@
 import type { Figure, PartDef, PinDef } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
+import { addressSetting, jumperOptions } from "../i2c";
 
 // NXP's PCA9685 product data sheet.
 const NXP = "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf";
 // Adafruit's guide to its 16-channel 12-bit PWM/servo driver, the board this
 // part is: the pinout page.
 const ADAFRUIT = "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts";
+const CHAINING = "https://learn.adafruit.com/16-channel-pwm-servo-driver/chaining-drivers";
 
 // VCC is the chip's logic supply: "connect this to the logic level you want
 // to use for the PCA9685 output, should be 3 - 5V max!" (Adafruit). The chip
@@ -80,7 +82,14 @@ export const pca9685: PartDef = {
   priceUsd: 15,
   priceCny: estimatedCny(15, "PCA9685 16路舵机驱动板"),
   buy: searchBuy("PCA9685 16路舵机驱动板"),
-  sources: [NXP, ADAFRUIT],
+  sources: [NXP, ADAFRUIT, CHAINING],
+  settings: [
+    addressSetting(0x40, jumperOptions(0x40, 1), "The address the solder jumpers at the board's edge set: A0, A1 and A2 add 1, 2 and 4 to 0x40. Two boards on one bus need different ones."),
+  ],
+  // "The I2C base address for each board is 0x40 … use a drop of solder to bridge the corresponding address jumper for
+  // each binary '1' in the address" (Adafruit). A3 to A5 are left out: eight boards are 128 servos.
+  i2c: { address: 0x40, source: CHAINING, chosen: "jumpers" },
+
   // The control header, in the board's printed order: GND, OE, SCL, SDA, VCC, V+.
   pins: [
     {

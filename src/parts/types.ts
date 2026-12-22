@@ -1,6 +1,7 @@
 // Part data model. Every later layer (warning rules, pin table, diagram) reads
 // these types. A part is one data file in ./defs with no new code needed.
 
+import type { I2cFacts } from "./i2c";
 import type { PortType } from "./ports";
 
 /** A number taken from a document. `source` must be one of the part's `sources`. */
@@ -119,7 +120,11 @@ export type PinDef = {
   // under this and at or over the pin's `minHigh` (R176). Never set from a
   // guess: without the document's own voltage a supply on a signal pin
   // stays a problem (R82).
-  tieHigh?: { maxVolts: Figure };
+  //
+  // `sameAs` (a power pin of the same part) is for a page that says to tie the
+  // pin to the part's own supply (the GY-302's ADDR "connected to VCC"): only
+  // a source that also feeds that pin will do (R218).
+  tieHigh?: { maxVolts: Figure; sameAs?: string };
 };
 
 /**
@@ -218,6 +223,8 @@ export type PartDef = {
   priceCny?: CnyPrice;
   buy?: BuyLink;
   sources: string[]; // all URLs used
+  /** A part on the I²C bus: the address it answers at and how its maker lets it change (R218). A new I²C part needs it. */
+  i2c?: I2cFacts;
   settings?: SettingDef[];
   ties?: string[][]; // pin ids internally connected (e.g. all GND pins)
   // A name for a tie group, keyed by its first pin id. Warnings that name the

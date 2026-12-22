@@ -70,9 +70,9 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   // The displays' start-up: the LCD on and clear; the matrix's display test off, no decoding, all 8 rows, low brightness, out of shutdown.
   const chipOf = (partId: string | undefined) => board.devices.find((x) => x.part.id === partId)?.device;
   for (const d of devices) {
-    if (d.kind === "lcd") board.i2cDevice(LCD_ADDRESS)?.showText?.([]);
+    if (d.kind === "lcd") board.i2cDevice(d.address)?.showText?.([]);
     if (d.kind === "digits8" || d.kind === "tm1637") chipOf(d.partId)?.showText?.([""]);
-    if (d.kind === "alpha") board.i2cDevice(HT16K33_ADDRESS)?.showText?.([""]);
+    if (d.kind === "alpha") board.i2cDevice(d.address)?.showText?.([""]);
     if (d.kind === "matrix") for (const [reg, value] of [[0x0f, 0], [0x09, 0], [0x0b, 7], [0x0a, MATRIX_INTENSITY], [0x0c, 1]]) chipOf(d.partId)?.setRegister?.(reg, value);
   }
   // The colour screens' start-up, as setup() runs it: CS high, the backlight on, RST pulsed (or the chip's soft reset), the start-up table, then cleared to black.
@@ -90,14 +90,13 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     }
     screen(d, [...startSteps(d.type, !d.rst, chipOf(d.partId)), ...fillSteps(d.type, 0, chipOf(d.partId))]);
   }
-  const wake = board.i2cDevice(IMU_ADDRESS);
-  if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
+  for (const d of devices) if (d.kind === "imu") board.i2cDevice(d.address)?.i2c?.write([0x6b, 0], board.now());
   // The PCA9685's wake-up, as the sketch's setup() writes it: asleep to set 50 Hz, then awake with auto-increment.
-  const pca = () => board.i2cDevice(PCA9685_ADDRESS)?.i2c;
-  if (devices.some((d) => d.kind === "driverServo")) {
-    pca()?.write([REG.MODE1, MODE1_SETUP], board.now());
-    pca()?.write([REG.PRE_SCALE, SERVO_PRESCALE], board.now());
-    pca()?.write([REG.MODE1, MODE1_RUN], board.now());
+  for (const address of new Set(devices.flatMap((d) => (d.kind === "driverServo" ? [d.address] : [])))) {
+    const pca = board.i2cDevice(address)?.i2c;
+    pca?.write([REG.MODE1, MODE1_SETUP], board.now());
+    pca?.write([REG.PRE_SCALE, SERVO_PRESCALE], board.now());
+    pca?.write([REG.MODE1, MODE1_RUN], board.now());
   }
   for (const d of devices) {
     if (d.kind === "motor" && d.standby) board.write(d.standby.boardPin, level(1));
@@ -165,7 +164,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         return board.read(d.digital.boardPin, null) === 1 ? t.lineDark(n, volts) : t.lineLight(n, volts);
       }
       case "imu": {
-        const dev = board.i2cDevice(IMU_ADDRESS);
+        const dev = board.i2cDevice(d.address);
         const b = dev?.i2c?.read(14, 0x3b, board.now()) ?? [];
         if (b.length !== 14) return t.noAnswer(n);
         const w = (i: number) => int16(b[2 * i], b[2 * i + 1]);
@@ -182,19 +181,19 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       }
       case "climate": {
         // The sketch tries 0x77, then 0x76 (SDO wired to GND), and does its sums in the same formulas.
-        const i2c = CLIMATE_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
+        const i2c = (d.only ? [d.only] : CLIMATE_ADDRESSES).map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
         const c = i2c && readClimate({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
         return c ? t.climate(n, c.celsius.toFixed(1), c.humidity.toFixed(1), c.hpa.toFixed(1)) : t.noAnswer(n);
       }
       case "orientation": {
         // The sketch tries 0x4A, then 0x4B (DI high): a Set Feature packet for the rotation vector, then the header and the packet, and its quaternion turned into angles.
-        const i2c = ORIENTATION_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
+        const i2c = (d.only ? [d.only] : ORIENTATION_ADDRESSES).map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
         const o = i2c && orientationReading({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
         return o ? t.orientation(n, o.yaw.toFixed(1), o.pitch.toFixed(1), o.roll.toFixed(1)) : t.noAnswer(n);
       }
       case "lux": {
         // The sketch tries 0x23, then 0x5C (ADDR at 0.7 x VCC or more), sends the continuous H-resolution opcode and reads two bytes.
-        const i2c = LUX_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
+        const i2c = (d.only ? [d.only] : LUX_ADDRESSES).map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
         const lux = i2c && luxReading({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
         return lux === null || lux === undefined ? t.noAnswer(n) : t.lux(n, lux.toFixed(1));
       }
@@ -312,7 +311,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         const deg = toInt(arg);
         // The sketch's pcaServo(): whole microseconds, then the counts rounded half up, written as ON = 0 and OFF.
         const off = countsFor(SERVO_US.min + Math.floor((deg * (SERVO_US.max - SERVO_US.min)) / 180));
-        pca()?.write([ledReg(d.channel), 0, 0, off & 0xff, off >> 8], board.now());
+        board.i2cDevice(d.address)?.i2c?.write([ledReg(d.channel), 0, 0, off & 0xff, off >> 8], board.now());
         return [t.servo(n, String(deg))];
       }
       case "motor": {
@@ -419,13 +418,13 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         if (!arg.length) return bad(t.hintText);
         // The sketch prints the text in rows of the glass's width (16 characters on the 128-wide ones), at most its rows (4 on a 128x64), and says "shown" whatever the display did.
         const screen = oledScreen(d.type);
-        board.i2cDevice(screen.address)?.showText?.((arg.match(new RegExp(`.{1,${screen.columns}}`, "g")) ?? [arg]).slice(0, screen.rows));
+        board.i2cDevice(d.address)?.showText?.((arg.match(new RegExp(`.{1,${screen.columns}}`, "g")) ?? [arg]).slice(0, screen.rows));
         return [t.oledShown(n)];
       }
       case "lcd": {
         if (!arg.length) return bad(t.hintText);
         // As the sketch: the text in rows of 16 characters, at most 2 rows.
-        board.i2cDevice(LCD_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${LCD_COLUMNS}}`, "g")) ?? [arg]).slice(0, LCD_ROWS));
+        board.i2cDevice(d.address)?.showText?.((arg.match(new RegExp(`.{1,${LCD_COLUMNS}}`, "g")) ?? [arg]).slice(0, LCD_ROWS));
         return [t.oledShown(n)];
       }
       case "digits8":
@@ -437,7 +436,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       }
       case "alpha": {
         if (!arg.length) return bad(t.hintAlpha);
-        board.i2cDevice(HT16K33_ADDRESS)?.showText?.([segmentText(arg)]);
+        board.i2cDevice(d.address)?.showText?.([segmentText(arg)]);
         return [t.oledShown(n)];
       }
       case "epaper": {

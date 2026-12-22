@@ -17,6 +17,7 @@
 // The address: 0x4A, or 0x4B with the DI pin tied to a supply (the breakout's
 // SA0).
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 import {
   BNO085_ADDRESS, BNO085_ADDRESS_HIGH, BNO085_SIM, REPORT, SHTP_CHANNEL,
@@ -29,6 +30,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 const QUEUE_MAX = 8;
 
 export const bno085: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   let yaw = 0;
   let pitch = 0;
   let roll = 0;
@@ -88,10 +90,12 @@ export const bno085: DeviceFactory = (ctx) => {
       else if (id === "pitch") pitch = clamp(value, s.pitch.min, s.pitch.max);
       else if (id === "roll") roll = clamp(value, s.roll.min, s.roll.max);
     },
-    write() {},
+    write: at.write,
     read: () => null,
     i2c: {
-      address: ctx.fixedLevel("di") === 1 ? BNO085_ADDRESS_HIGH : BNO085_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes) {
         receive(bytes);
       },

@@ -36,6 +36,15 @@ export const CATEGORIES_ZH: Record<Category, string> = {
 };
 
 // Shared by boards with the same "Powered by USB" setting and the same help.
+/** 地址设置的八种焊法：A0、A1、A2 哪几个焊上了。 */
+const jumperedZh = (base: number, step: 1 | -1, chip = "") =>
+  Object.fromEntries(
+    Array.from({ length: 8 }, (_, n) => {
+      const a = `0x${(base + step * n).toString(16).toUpperCase()}`;
+      const on = ["A0", "A1", "A2"].filter((_, i) => n & (1 << i));
+      return [a, `${a}（${chip}${on.length ? `焊接 ${on.join("、")}` : "跳线都不焊"}）`];
+    }),
+  );
 const usbFromBatteryOrVin = {
   usb: { label: "由 USB 供电", help: "当主板由电池或 VIN 引脚供电时，请关闭此项。" },
 };
@@ -255,6 +264,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   "ssd1306-oled-i2c": {
     description:
       "常见的 0.96 英寸 128x64 SSD1306 OLED 模块，4 个引脚，通过 I²C 通信，地址为 0x3C（个别为 0x3D）。大多数带 3.3 V 稳压器和 I²C 上拉电阻，可用 3.3 V 或 5 V 供电；请查看你手上的这块，因为有些板子只能用 3.3 V。SDA 和 SCL 接主板的 I²C 引脚（Uno 上是 A4 和 A5）。有些板子的 VCC 和 GND 位置相反，请按板上印的标记接线。",
+    settings: {
+      address: { label: "I²C 地址", help: "你的显示屏应答的地址：大多数是 0x3C，个别是 0x3D，扫描 I²C 就能知道。同一条总线上的两块要用不同的地址。", options: { "0x3C": "0x3C（大多数）", "0x3D": "0x3D（个别）" } },
+    },
   },
   "ssd1306-oled-128x32-i2c": {
     description:
@@ -263,6 +275,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   "sh1106-oled-i2c": {
     description:
       "DisplayModule 的 DM-OLED13-637：1.3 英寸 128x64 单色 OLED，SH1106 控制器，四个引脚，通过 I²C 通信，地址为 0x3C（数据手册允许把控制器的 D/C# 引脚接高电平，此时为 0x3D）。供电 2.8 V 到 5.5 V；模块自带稳压器和 I²C 上拉电阻。SH1106 不是 SSD1306：它的显存有 132 列，所以显示的 128 列从第 2 列开始，而且只有页寻址。请使用 SH1106 的驱动（U8g2 的 SH1106、Adafruit 的 SH110X、luma.oled 的 sh1106），否则用 SSD1306 驱动画面会偏两个像素。请按板上印的标记接线。",
+    settings: {
+      address: { label: "I²C 地址", help: "显示屏应答的地址：出厂是 0x3C；把屏的 D/C# 线接高电平后是 0x3D。同一条总线上的两块要用不同的地址。", options: { "0x3C": "0x3C（出厂）", "0x3D": "0x3D（D/C# 接高电平）" } },
+    },
   },
   "waveshare-oled-049-i2c": {
     description:
@@ -271,6 +286,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   "lcd-1602-i2c": {
     description:
       "背面焊好 I²C 转接板的 16x2 字符液晶屏（HD44780 型），只需四根线：GND、VCC、SDA、SCL。工作电压为 5 V。转接板是 PCF8574 端口扩展芯片，地址为 0x27（PCF8574AT 的板子是 0x3F；焊盘 A0–A2 可以改地址）。请转动背面的蓝色电位器，直到字符显示出来。用 5 V 供电时，它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。",
+    settings: {
+      address: { label: "I²C 地址", help: "转接板的地址：0x27；如果芯片上写着 PCF8574AT，则是 0x3F。焊接 A0、A1、A2 焊盘会分别减去 1、2、4。同一条总线上的两块要用不同的地址。", options: { ...jumperedZh(0x27, -1), ...jumperedZh(0x3f, -1, "PCF8574AT，") } },
+    },
   },
   ds3231: {
     description:
@@ -291,6 +309,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   "ht16k33-alphanumeric": {
     description:
       "Adafruit 的 0.54 英寸四位字母数字显示屏及其 I²C 背板（产品 1911）：四个 14 段红色数码管，由 HT16K33 驱动，地址 0x70（A0、A1、A2 跳线分别加 1、2、4，最高 0x77）。VCC 供电 3 V 到 5 V；SCL 和 SDA 做了电平转换，可接 3 到 5 V 的逻辑电平，并带 10 kΩ 上拉电阻。亮度可分 16 级调节。板上的 VHi 引脚（STEMMA QT 版本上专给显示屏供 5 V）没有收录。没有 STEMMA QT 的旧版板子还要把 Vi2c 引脚接到主板的逻辑电平：Adafruit 说 Vi2c 和 VCC 都必须接上。3 V 的最低电压是 Adafruit 给出的板子数值；HT16K33 芯片自己的规格书给的是 4.5 V 到 5.5 V。",
+    settings: {
+      address: { label: "I²C 地址", help: "由背面的焊接跳线决定的地址：A0、A1、A2 分别给 0x70 加 1、2、4。同一条总线上的两块显示屏要用不同的地址。", options: jumperedZh(0x70, 1) },
+    },
   },
   "epaper-2in13-v4": {
     description:
@@ -366,6 +387,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   pca9685: {
     description:
       "Adafruit 的 16 路 12 位 PWM/舵机驱动板，基于 NXP PCA9685。主板通过 I²C（地址 0x40）控制它，它自己产生最多 16 路舵机信号，所有通道使用同一个频率。VCC 是它的逻辑电源，接 3.3 V 或 5 V，与主板的电平一致；V+ 是舵机电源（5–6 V），直通到每一路输出接口，芯片本身不使用它。",
+    settings: {
+      address: { label: "I²C 地址", help: "由板边的焊接跳线决定的地址：A0、A1、A2 分别给 0x40 加 1、2、4。同一条总线上的两块板要用不同的地址。", options: jumperedZh(0x40, 1) },
+    },
   },
   drv8833: {
     description:

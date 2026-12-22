@@ -1,5 +1,6 @@
 import type { Figure, PartDef, PinDef } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
+import { addressSetting, jumperOptions } from "../i2c";
 
 // Adafruit's LED Backpack guide, "0.54" Alphanumeric Backpack: Pinouts": the
 // board's own pins and the address jumpers.
@@ -49,6 +50,12 @@ export const ht16k33Alphanumeric: PartDef = {
   priceCny: estimatedCny(15, "HT16K33 四位字母数字显示屏"),
   buy: searchBuy("HT16K33 四位字母数字显示屏"),
   sources: [ADA, HT, SHOP],
+  settings: [
+    addressSetting(0x70, jumperOptions(0x70, 1), "The address the solder jumpers on the back set: A0, A1 and A2 add 1, 2 and 4 to 0x70. Two displays on one bus need different ones."),
+  ],
+  // "three address jumpers, labeled A0, A1, and A2 … The default I2C address is 0x70 … A0 sets the lowest bit with a
+  // value of 1, A1 … 2 and A2 … 4" (Adafruit)
+  i2c: { address: 0x70, source: ADA, chosen: "jumpers" },
   // The guide's order: VIO/VCC, GND, SCL, SDA (it gives no header layout).
   pins: [
     {

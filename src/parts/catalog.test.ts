@@ -1,3 +1,4 @@
+import { I2C_SETTING } from "./i2c";
 import { serialPortOf, serialPortPin, serialPortPins } from "./serialPorts";
 import { sourceVolts } from "../checks/rules/shared";
 import { CATALOG, getPart, searchParts } from "./catalog";
@@ -2421,7 +2422,9 @@ describe("sensor facts", () => {
     const level = (id: string) => (pinOf("bh1750", id).minHigh as { ofLevel: { value: number; estimate?: boolean } }).ofLevel;
     expect([level("addr").value, level("addr").estimate]).toEqual([0.7, undefined]);
     for (const id of ["scl", "sda"]) expect(pinOf("bh1750", id).minHigh, id).toBeUndefined();
-    for (const id of ["scl", "sda", "addr"]) expect(pinOf("bh1750", id).tieHigh, id).toBeUndefined();
+    for (const id of ["scl", "sda"]) expect(pinOf("bh1750", id).tieHigh, id).toBeUndefined();
+    // ADDR may go to the module's own VCC, which is what picks the second address (R218).
+    expect(pinOf("bh1750", "addr").tieHigh).toMatchObject({ sameAs: "vcc" });
     expect(pinsOf("bh1750").filter((x) => x.required).map((x) => x.id)).toEqual(["vcc", "gnd", "scl", "sda"]);
     expect(part.sources).toHaveLength(2);
   });
@@ -3136,7 +3139,10 @@ describe("pinned figures", () => {
         logic: {},
       };
       for (const s of settingsCombos(part)) {
+        // An I²C address changes no pin (R218; sameAddress.test.ts holds that), so one address stands for all.
+        if (I2C_SETTING in s && s[I2C_SETTING] !== defaultSettings(part)[I2C_SETTING]) continue;
         const tag = Object.entries(s)
+          .filter(([k]) => k !== I2C_SETTING)
           .map(([k, v]) => `${k}=${v}`)
           .join(",");
         for (const pin of resolvePins(part, s)) {
@@ -5284,7 +5290,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max17048-fuel-gauge", "max7219-digits", "max7219-matrix", "neopixel-ring-16", "nrf24l01", "pololu-s9v11f3s5", "tb6612fng", "tm1637-display", "ws2812b-strip"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max17048-fuel-gauge", "max7219-digits", "max7219-matrix", "mpu6050-gy521", "neopixel-ring-16", "nrf24l01", "pololu-s9v11f3s5", "tb6612fng", "tm1637-display", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 
@@ -5583,7 +5589,8 @@ describe("MG90S, DRV8825, the 3S LiPo, the 9 V battery and three sensors", () =>
     eachResolved((part, pins) => {
       for (const pin of pins) if (pin.tieHigh && !tied.includes(`${part.id}/${pin.id}`)) tied.push(`${part.id}/${pin.id}`);
     });
-    expect(tied).toEqual(["drv8825/rst", "drv8825/slp", "ili9341-tft-touch/im3", "ili9341-tft-touch/im2", "ili9341-tft-touch/im1"]);
+    // and the address pins a maker says to tie high for the second address (R218).
+    expect(tied.filter((x) => !["mpu6050-gy521/ad0", "bh1750/addr", "bno085/di"].includes(x))).toEqual(["drv8825/rst", "drv8825/slp", "ili9341-tft-touch/im3", "ili9341-tft-touch/im2", "ili9341-tft-touch/im1"]);
     expect(get("rst").tieHigh).toEqual({ maxVolts: { value: 5.25, source: "https://www.pololu.com/product/2133" } });
     for (const id of ["outa1", "outa2", "outb1", "outb2"]) {
       expect(get(id).kind, id).toBe("motor-out");

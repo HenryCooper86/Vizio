@@ -23,6 +23,7 @@ import { analyzePower, buildNets, type Net } from "../checks/nets";
 import { blocks } from "../checks/ready";
 import { fits, pinsOfPart, rankedFreePins, warningId } from "../checks/rules/shared";
 import { serialLine } from "../checks/rules/pinCapability";
+import { addressClashId, addressClashes, type AddressFix } from "../checks/rules/sameAddress";
 import { missingPins } from "../checks/rules/unfinished";
 import { switchPairs } from "../checks/switches";
 import type { RuleContext } from "../checks/types";
@@ -321,6 +322,56 @@ function place(s: State, partId: string, lang: Lang, from: PinRef, places: PinRe
   return reason ? leave(s, from.pin, "check", reason) : leave(s, from.pin, none);
 }
 
+/**
+ * A part's two I²C lines. When another part on the bus answers at the same
+ * address (R218), the part's address pin is wired to free it, or it goes to
+ * the board's other bus; when neither can be, both lines are left with the
+ * check's own words, rather than one of them wired.
+ */
+function placeBus(s: State, partId: string, lang: Lang, board: string, a: PinDef, b: PinDef): State {
+  const wireBoth = (from: State): State => {
+    let st = from;
+    for (const p of [a, b]) {
+      st = place(st, partId, lang, { part: partId, pin: p.id }, signalPlaces(st.ctx, partId, board, p), "no-pin");
+    }
+    return st;
+  };
+  // What the two lines would say on the bus the part would share.
+  const one = signalPlaces(s.ctx, partId, board, a)[0];
+  const first = one && addWire(s.design, { part: partId, pin: a.id }, one);
+  const firstCtx = first?.wireId ? contextOf(first.design, lang) : null;
+  const two = firstCtx && signalPlaces(firstCtx, partId, board, b)[0];
+  const both = first?.wireId && two ? addWire(first.design, { part: partId, pin: b.id }, two) : null;
+  const clash = both?.wireId ? addressClashes(contextOf(both.design, lang)).find((c) => c.parts.includes(partId)) : undefined;
+  if (!clash || !both) return wireBoth(s);
+  const turned = runChecks(both.design, lang).find((w) => w.id === addressClashId(clash.parts)) ?? null;
+
+  const x: AddressFix = clash.fix;
+  if (x.part === partId && x.how === "pin") {
+    const r = tryWire(s, partId, lang, { part: partId, pin: x.pin }, x.to);
+    if ("next" in r) {
+      const done = wireBoth(r.next);
+      if (done.left.length === s.left.length) return done;
+    }
+  }
+  if (x.part === partId && x.how === "hold") {
+    for (const to of signalPlaces(s.ctx, partId, board, pinsOfPart(s.ctx, partId).find((p) => p.id === x.pin)!).slice(0, PLACES)) {
+      const r = tryWire(s, partId, lang, { part: partId, pin: x.pin }, to);
+      if (!("next" in r)) continue;
+      const done = wireBoth(r.next);
+      if (done.left.length === s.left.length) return done;
+      break;
+    }
+  }
+  if (x.part === partId && x.how === "bus") {
+    const [sda, scl] = [a, b].map((p) => ({ part: board, pin: p.needs!.includes("i2c-sda") ? x.sda : x.scl }));
+    const r = tryWire(s, partId, lang, { part: partId, pin: a.id }, sda);
+    const t = "next" in r ? tryWire(r.next, partId, lang, { part: partId, pin: b.id }, scl) : r;
+    if ("next" in t) return t.next;
+  }
+  return leave(leave(s, a.id, "check", turned), b.id, "check", turned);
+}
+
 /** After a supply is wired in: join its ground to the board's when they are not joined yet. */
 function bridgeGround(s: State, partId: string, lang: Lang, supply: string, board: string | null): State {
   if (!board || supply === board) return s;
@@ -437,9 +488,19 @@ function attempt(start: State, partId: string, lang: Lang, board: string | null,
   // Signals: the bus lines first, which only a few pins can carry, then the rest, each in the definition's order.
   const onBus = (p: PinDef) => Number(!p.needs?.some((c) => SHARED.includes(c)));
   for (const p of missing().filter(isSignal).sort((a, b) => onBus(a) - onBus(b))) {
+    if (done.has(p.id)) continue; // a bus line placed with its mate
     done.add(p.id);
     if (!wantedPins(s.ctx, partId).some((q) => q.id === p.id)) continue;
     const places = !board ? [] : GROUND_WHEN_UNUSED[typeOf(s.design, partId)]?.includes(p.id) ? groundPlaces(s.ctx, board, []) : [...ownHigh(s.ctx, partId, p), ...signalPlaces(s.ctx, partId, board, p)];
+    // The part's two bus lines are placed together, so that a clash of addresses never leaves half a bus (R218).
+    if (board && p.needs?.some((c) => I2C.includes(c))) {
+      const mate = missing().find((q) => q.needs?.some((c) => I2C.includes(c)));
+      if (mate) {
+        done.add(mate.id);
+        s = placeBus(s, partId, lang, board, p, mate);
+        continue;
+      }
+    }
     s = place(s, partId, lang, { part: partId, pin: p.id }, places, "no-pin");
   }
 

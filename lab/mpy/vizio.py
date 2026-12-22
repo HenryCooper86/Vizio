@@ -25,21 +25,21 @@ def distance_cm(trig, echo):
     return round(us / 58, 1)
 
 
-def _imu_read(i2c, reg, scale, digits):
-    # MPU-6050 at 0x68: wake it (PWR_MGMT_1 = 0), then read three big-endian 16-bit values
-    i2c.writeto_mem(0x68, 0x6B, b"\x00")
-    x, y, z = struct.unpack(">hhh", i2c.readfrom_mem(0x68, reg, 6))
+def _imu_read(i2c, reg, scale, digits, addr):
+    # MPU-6050 at 0x68 (0x69 with AD0 high): wake it (PWR_MGMT_1 = 0), then read three big-endian 16-bit values
+    i2c.writeto_mem(addr, 0x6B, b"\x00")
+    x, y, z = struct.unpack(">hhh", i2c.readfrom_mem(addr, reg, 6))
     return [round(x / scale, digits), round(y / scale, digits), round(z / scale, digits)]
 
 
-def imu_accel(i2c):
+def imu_accel(i2c, addr=0x68):
     # ACCEL_XOUT_H.. (0x3B); at +/-2 g, 16384 counts is 1 g
-    return _imu_read(i2c, 0x3B, 16384, 3)
+    return _imu_read(i2c, 0x3B, 16384, 3, addr)
 
 
-def imu_gyro(i2c):
+def imu_gyro(i2c, addr=0x68):
     # GYRO_XOUT_H.. (0x43); at +/-250 deg/s, 131 counts is 1 deg/s
-    return _imu_read(i2c, 0x43, 131, 2)
+    return _imu_read(i2c, 0x43, 131, 2, addr)
 
 
 def climate(i2c):
@@ -85,18 +85,18 @@ def climate(i2c):
     return (round(celsius, 1), round(h, 1), round(pa / 100, 1))
 
 
-def servo_driver(i2c, channel, angle):
-    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts
+def servo_driver(i2c, channel, angle, addr=0x40):
+    # a servo on output `channel` of the PCA9685 at `addr` to `angle` degrees: 50 Hz, then the channel's ON/OFF counts
     if channel < 0 or channel > 15 or angle < 0 or angle > 180:
         raise ValueError('channel is 0 to 15 and angle 0 to 180')
-    if i2c.readfrom_mem(0x40, 0xFE, 1)[0] != 121 or i2c.readfrom_mem(0x40, 0x00, 1)[0] & 0x10:
-        i2c.writeto_mem(0x40, 0x00, bytes([0x30]))  # MODE1: sleep (PRE_SCALE is writable only asleep), auto-increment
-        i2c.writeto_mem(0x40, 0xFE, bytes([121]))  # PRE_SCALE: round(25 MHz / (4096 x 50 Hz)) - 1
-        i2c.writeto_mem(0x40, 0x00, bytes([0x20]))  # wake, auto-increment on
+    if i2c.readfrom_mem(addr, 0xFE, 1)[0] != 121 or i2c.readfrom_mem(addr, 0x00, 1)[0] & 0x10:
+        i2c.writeto_mem(addr, 0x00, bytes([0x30]))  # MODE1: sleep (PRE_SCALE is writable only asleep), auto-increment
+        i2c.writeto_mem(addr, 0xFE, bytes([121]))  # PRE_SCALE: round(25 MHz / (4096 x 50 Hz)) - 1
+        i2c.writeto_mem(addr, 0x00, bytes([0x20]))  # wake, auto-increment on
         time.sleep_ms(1)  # the oscillator takes up to 500 us to start
     us = 1000 + angle * 1000 / 180  # 1000 to 2000 us is 0 to 180 degrees
     off = int(us * 25 / 122 + 0.5)  # one count is 122 / 25 MHz = 4.88 us
-    i2c.writeto_mem(0x40, 0x06 + 4 * channel, bytes([0, 0, off & 0xFF, off >> 8]))  # LEDn_ON = 0, LEDn_OFF = off
+    i2c.writeto_mem(addr, 0x06 + 4 * channel, bytes([0, 0, off & 0xFF, off >> 8]))  # LEDn_ON = 0, LEDn_OFF = off
 
 
 def range_mm(i2c):
@@ -178,11 +178,11 @@ def lidar_points(uart_rx_gp, n=12):
     return points[:n]
 
 
-def oled_text(i2c, *lines):
-    # SSD1306 at 0x3C: up to 4 lines of 16 characters
+def oled_text(i2c, *lines, addr=0x3C):
+    # SSD1306 at 0x3C (0x3D on some): up to 4 lines of 16 characters
     lines = [str(t) for t in lines[:4]]
     import ssd1306  # from the MicroPython drivers: copy ssd1306.py to the board
-    oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+    oled = ssd1306.SSD1306_I2C(128, 64, i2c, addr=addr)
     oled.fill(0)
     for row, text in enumerate(lines):
         oled.text(text, 0, row * 16)

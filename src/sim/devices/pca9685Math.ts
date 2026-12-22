@@ -93,11 +93,10 @@ const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
  * `writeServoChannel`: `api` "machine" writes with MicroPython's
  * `i2c.writeto_mem` / `readfrom_mem` (an `i2c` in scope), "smbus" with
  * smbus2 on `bus` (inside the caller's `with SMBus(...) as bus:`). `pad`
- * indents them; `check` false leaves out the range check, for a program whose
+ * indents them; `a` is the chip's address, or the name that holds it; `check` false leaves out the range check, for a program whose
  * own constants are in range.
  */
-export function servoDriverPython(api: "machine" | "smbus", pad: string, check = true): string[] {
-  const a = hex(PCA9685_ADDRESS);
+export function servoDriverPython(api: "machine" | "smbus", pad: string, check = true, a = hex(PCA9685_ADDRESS)): string[] {
   const rd = (reg: number) => (api === "machine" ? `i2c.readfrom_mem(${a}, ${hex(reg)}, 1)[0]` : `bus.read_byte_data(${a}, ${hex(reg)})`);
   const wr = (reg: number, v: string) => (api === "machine" ? `i2c.writeto_mem(${a}, ${hex(reg)}, bytes([${v}]))` : `bus.write_byte_data(${a}, ${hex(reg)}, ${v})`);
   const block =

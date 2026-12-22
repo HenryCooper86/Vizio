@@ -176,7 +176,7 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("the starter programs in the Vizio La
   });
 
   it("compile for the Uno, Nano and Mega, in English and Chinese", () => {
-    const boards: Record<string, string> = { unoSensors: "uno", unoMotors: "uno", unoBus: "uno", nano: "nano", mega: "mega" };
+    const boards: Record<string, string> = { unoSensors: "uno", unoMotors: "uno", unoBus: "uno", nano: "nano", mega: "mega", megaPairs: "mega" };
     const sketches = Object.entries(boards).flatMap(([n, f]) => (["en", "zh"] as const).map((l): [string, string, string] => [`${n}_${l}`, `arduino:avr:${f}`, code(without(BENCHES[n](), NO_LIBRARY), l)]));
     const out = compile(IMAGE.avr, sketches);
     expect(out.match(/^ok /gm)?.length, out).toBe(sketches.length);

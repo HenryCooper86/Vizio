@@ -77,6 +77,8 @@ export const husb238Pd: PartDef = {
   priceCny: estimatedCny(5.95, "HUSB238 USB-C PD 诱骗 快充 触发 模块"),
   buy: searchBuy("HUSB238 USB-C PD 诱骗 快充 触发 模块"),
   sources: [GUIDE, SHOP, DS, LIB, BOARD],
+  // Fixed ("HUSB238_I2CADDR_DEFAULT 0x08", Adafruit's library).
+  i2c: { address: 0x08, source: LIB },
   settings: [
     {
       id: "volts",

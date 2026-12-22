@@ -19,6 +19,7 @@
 // The readings: gravity split by the scene's pitch and roll, plus ±0.02 g of
 // noise; the gyro at rest, ±1 °/s of noise; 25 °C. Made up, not measured.
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 
 /** The most bytes one read returns, whatever the code asks for. */
@@ -48,6 +49,7 @@ function resetRegs(): Uint8Array {
 }
 
 export const mpu6050: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   let pitch = 0;
   let roll = 0;
   let regs = resetRegs();
@@ -100,10 +102,12 @@ export const mpu6050: DeviceFactory = (ctx) => {
       if (id === "pitch") pitch = v;
       else if (id === "roll") roll = v;
     },
-    write() {},
+    write: at.write,
     read: () => null,
     i2c: {
-      address: ctx.fixedLevel("ad0") === 1 ? MPU6050_ADDRESS + 1 : MPU6050_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes) {
         if (!bytes.length) return;
         pointer = bytes[0] & 0x7f;

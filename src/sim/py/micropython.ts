@@ -5,9 +5,9 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BH1750, BME280, BNO085, DS3231, HCSR04, HT16K33, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
+  BH1750, BME280, BNO085, DS3231, HCSR04, HT16K33, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, addressText, servoDriverParams, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled,
 } from "./common";
-import { oledScreen } from "../oledScreens";
+import { oledCtor, oledScreen } from "../oledScreens";
 import { dhtDecode } from "../devices/dht22Math";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative, segmentTextNative } from "./displayHelpers";
@@ -329,7 +329,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
   if (imu && sda && scl && sda.bus === "i2c-sda" && scl.bus === "i2c-scl") {
     imports.add("import struct");
     const read = (reg: number, scale: number, digits: number): PyValue => {
-      const d = board.i2cDevice(MPU_ADDR);
+      const d = board.i2cDevice(imu.device?.i2c?.address ?? MPU_ADDR);
       if (!d?.i2c) throw enodev();
       d.i2c.write([0x6b, 0], board.now()); // wake the chip
       const raw = int16s(d.i2c.read(6, reg, board.now()).map((x) => x & 0xff));
@@ -337,17 +337,18 @@ export function micropythonBindings(board: SimBoard): Bindings {
     };
     natives.imu_accel = fn("imu_accel", () => read(0x3b, 16384, 3));
     natives.imu_gyro = fn("imu_gyro", () => read(0x43, 131, 2));
+    const at = addressText(imu, MPU_ADDR);
     src.push(
       "def imu_accel():",
-      "    # MPU-6050 at 0x68: wake it, read ACCEL_XOUT_H.. (6 bytes); at +/-2 g, 16384 counts is 1 g",
-      "    i2c.writeto_mem(0x68, 0x6B, b'\\x00')",
-      "    ax, ay, az = struct.unpack('>hhh', i2c.readfrom_mem(0x68, 0x3B, 6))",
+      `    # MPU-6050 at ${at}: wake it, read ACCEL_XOUT_H.. (6 bytes); at +/-2 g, 16384 counts is 1 g`,
+      `    i2c.writeto_mem(${at}, 0x6B, b'\\x00')`,
+      `    ax, ay, az = struct.unpack('>hhh', i2c.readfrom_mem(${at}, 0x3B, 6))`,
       "    return [round(ax / 16384, 3), round(ay / 16384, 3), round(az / 16384, 3)]",
       "",
       "def imu_gyro():",
       "    # GYRO_XOUT_H.. (6 bytes); at +/-250 deg/s, 131 counts is 1 deg/s",
-      "    i2c.writeto_mem(0x68, 0x6B, b'\\x00')",
-      "    gx, gy, gz = struct.unpack('>hhh', i2c.readfrom_mem(0x68, 0x43, 6))",
+      `    i2c.writeto_mem(${at}, 0x6B, b'\\x00')`,
+      `    gx, gy, gz = struct.unpack('>hhh', i2c.readfrom_mem(${at}, 0x43, 6))`,
       "    return [round(gx / 131, 2), round(gy / 131, 2), round(gz / 131, 2)]",
       "",
     );
@@ -455,11 +456,12 @@ export function micropythonBindings(board: SimBoard): Bindings {
   const pcaScl = pca && setupPinOf(pca, "scl");
   if (pca && pcaSda && pcaScl && pcaSda.bus === "i2c-sda" && pcaScl.bus === "i2c-scl") {
     imports.add("import time");
-    natives.servo_driver = servoDriverNative(board, (a) => board.i2cDevice(a)?.i2c, enodev);
+    const servoArgs = servoDriverParams(wiredOfType(board, PCA9685));
+    natives.servo_driver = servoDriverNative(board, (a) => board.i2cDevice(a)?.i2c, enodev, servoArgs.first);
     src.push(
-      "def servo_driver(channel, angle):",
-      "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
-      ...servoDriverPython("machine", "    "),
+      `def servo_driver(${servoArgs.params}):`,
+      "    # a servo on output `channel` of the PCA9685 at " + (servoArgs.address === "address" ? "`address`" : "0x40") + " to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+      ...servoDriverPython("machine", "    ", true, servoArgs.address),
       "",
     );
   }
@@ -475,7 +477,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
         ? "    # needs sh1106.py (mpremote mip install github:robert-hh/SH1106): the SH1106 is not an SSD1306"
         : "    # needs ssd1306.py from the MicroPython drivers (copy it to the board)",
       `    import ${screen.module}`,
-      `    oled = ${screen.ctor}`,
+      `    oled = ${oledCtor(oled.part.type, oled.device?.i2c?.address ?? size.address)}`,
       "    oled.fill(0)",
       `    for row, text in enumerate((line1, line2, line3, line4)${size.rows < 4 ? `[:${size.rows}]` : ""}):`,
       "        oled.text(text, 0, row * 16)",
@@ -492,7 +494,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "def lcd_text(line1, line2=''):",
       "    # 16x2 character LCD on its I2C backpack: no library needed",
       "    lines = [line1, line2]",
-      ...lcdPython("machine", "    "),
+      ...lcdPython("machine", "    ", addressText(lcd, 0x27)),
       "",
     );
   }
@@ -519,8 +521,8 @@ export function micropythonBindings(board: SimBoard): Bindings {
     natives.alpha_text = segmentTextNative("alpha_text", alpha);
     src.push(
       "def alpha_text(text):",
-      "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70): up to 4 characters, a . lights the point of the one before it; no library needed",
-      ...alphaPython("machine", "    "),
+      "    # Adafruit's quad alphanumeric backpack (HT16K33 at " + addressText(alpha, 0x70) + "): up to 4 characters, a . lights the point of the one before it; no library needed",
+      ...alphaPython("machine", "    ", addressText(alpha, 0x70)),
       "",
     );
   }

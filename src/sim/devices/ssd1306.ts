@@ -6,12 +6,14 @@
 // 128x32 and the Waveshare 0.49 inch (SSD1315) module (R197): all answer at
 // 0x3C and differ only in how much text their glass holds (`oledScreens.ts`).
 
+import { busAddress } from "./busAddress";
 import type { DeviceFactory, SceneKnob } from "../types";
 import { oledScreen } from "../oledScreens";
 
 export const SSD1306_ADDRESS = 0x3c;
 
 export const ssd1306: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   const screen = oledScreen(ctx.part.type);
   const MAX_LINES = screen.rows;
   const MAX_CHARS = screen.columns;
@@ -26,7 +28,9 @@ export const ssd1306: DeviceFactory = (ctx) => {
     write() {},
     read: () => null,
     i2c: {
-      address: screen.address,
+      get address() {
+        return at.now();
+      },
       write() {},
       read: (count) => new Array<number>(Math.min(4096, Math.max(0, count | 0))).fill(0),
     },

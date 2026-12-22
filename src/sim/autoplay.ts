@@ -13,6 +13,7 @@
 //
 // Pure and deterministic: the hook (useConsole) does the timing.
 
+import { hexAddress } from "../parts/i2c";
 import type { Design } from "../design/types";
 import type { CodeLanguage } from "../export/pinSetupModel";
 import { AUTOPLAY } from "../i18n/autoplay";
@@ -458,8 +459,10 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
       if (!h) return gap(j);
       for (const s of j.servos) {
         if (!s.part) continue;
-        p.once.push(...SERVO_PATH.map((deg) => line(`${h}(${s.channel}, ${deg})`, SERVO_MS)));
-        p.movers.push(SERVO_SWAY.map((deg) => line(`${h}(${s.channel}, ${deg})`, SERVO_MS)));
+        // A helper that takes an address has more than one board to choose from (R218).
+        const at = code.includes(`def ${h}(channel, angle, address=`) ? `, ${hexAddress(j.address)}` : "";
+        p.once.push(...SERVO_PATH.map((deg) => line(`${h}(${s.channel}, ${deg}${at})`, SERVO_MS)));
+        p.movers.push(SERVO_SWAY.map((deg) => line(`${h}(${s.channel}, ${deg}${at})`, SERVO_MS)));
       }
     },
     motors(j) {
@@ -628,12 +631,20 @@ function pythonParts(plan: ProgramPlan, language: Exclude<CodeLanguage, "arduino
   /** The lines that stop a wheel, the last one after a pause. */
   const stopping = (stop: string[], pause: number): PlayStep[] => stop.map((l, i) => line(l, i === stop.length - 1 ? pause : 0, stop.slice(i + 1)));
 
+  // The console's helpers for these speak to the first such part, so a second one (at its own address, R218) has no line here.
+  const single = new Set<Job["kind"]>(["imu", "climate", "lux", "orientation", "oled", "lcd", "alpha"]);
+  const spoken = new Set<Job["kind"]>();
   for (const j of plan.jobs) {
     for (const h of j.holds ?? []) {
       if (!h.high) continue;
       if (language === "hobot") gpioOut(h.pin, true);
       else output(h.pin, "hold", true);
     }
+    if (single.has(j.kind) && spoken.has(j.kind)) {
+      gap(j);
+      continue;
+    }
+    spoken.add(j.kind);
     (write[j.kind] as (job: Job) => void)(j);
   }
   // gpiozero's classes come from its module; the console's MicroPython has Pin and PWM from machine.

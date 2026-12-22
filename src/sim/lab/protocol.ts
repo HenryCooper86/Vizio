@@ -36,7 +36,7 @@ export const LAB_IMAGE_BY_FAMILY: Readonly<Record<LabFamily, string>> = Object.f
  * schema and the simulator, so an older image refuses a design with a newer part
  * (ruling R208).
  */
-export const LAB_VERSION = "1.0.10";
+export const LAB_VERSION = "1.0.11";
 /** A family's image at this site's version. */
 export const labImage = (family: LabFamily): string => `${LAB_IMAGE_BY_FAMILY[family]}:${LAB_VERSION}`;
 /**

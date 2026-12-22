@@ -1,10 +1,12 @@
 // Rule 6: two part outputs wired together. Board io pins don't count, since
-// their direction is unknown.
+// their direction is unknown. Two I²C parts at one address are the same
+// mistake on a shared wire, both answering at once: sameAddress.ts (R218).
 
 import { pick } from "../../i18n/lang";
 import { outputsFightingMessages } from "../../i18n/checks/outputsFighting";
 import { pinKey, type NetPin } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
+import { sameAddress } from "./sameAddress";
 import { freePins, partName, partsOf, pinName, warningId } from "./shared";
 
 /**
@@ -55,5 +57,5 @@ export const outputsFighting: Rule = (ctx) => {
       estimate: false,
     });
   }
-  return out;
+  return [...out, ...sameAddress(ctx)];
 };

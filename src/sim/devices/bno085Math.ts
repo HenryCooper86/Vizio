@@ -146,16 +146,17 @@ export function orientationReading(bus: OrientationBus): Orientation | null {
  * `orientationReading`: MicroPython's `i2c.writeto` / `readfrom` (an `i2c` in
  * scope; `api` "machine"), or smbus2's `i2c_rdwr` on `bus` (inside the caller's
  * `with SMBus(...) as bus:`; `api` "smbus"). `pad` indents them. The result is
- * (yaw, pitch, roll) in degrees, one decimal.
+ * (yaw, pitch, roll) in degrees, one decimal. `only` is the one address to read,
+ * for a design with two of them.
  */
-export function orientationPython(api: "machine" | "smbus", pad: string): string[] {
+export function orientationPython(api: "machine" | "smbus", pad: string, only?: number): string[] {
   const a0 = "0x" + BNO085_ADDRESS.toString(16).toUpperCase();
   const a1 = "0x" + BNO085_ADDRESS_HIGH.toString(16).toUpperCase();
   const packet = `[21, 0, 2, 0, 0xFD, 0x05, 0, 0, 0, 0x10, 0x27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]`;
   const lines =
     api === "machine"
       ? [
-          `addr = ${a0} if ${a0} in i2c.scan() else ${a1}  # DI low (or open): ${a0}; DI high: ${a1}`,
+          only ? `addr = 0x${only.toString(16).toUpperCase()}` : `addr = ${a0} if ${a0} in i2c.scan() else ${a1}  # DI low (or open): ${a0}; DI high: ${a1}`,
           `i2c.writeto(addr, bytes(${packet}))  # SHTP channel 2, Set Feature: rotation vector (0x05) every 10000 us`,
           "pkt = None",
           "for _ in range(8):",
@@ -171,13 +172,11 @@ export function orientationPython(api: "machine" | "smbus", pad: string): string
           "        break",
         ]
       : [
-          `addr = ${a0}`,
+          `addr = ${only ? `0x${only.toString(16).toUpperCase()}` : a0}`,
           `write = i2c_msg.write(addr, ${packet})  # SHTP channel 2, Set Feature: rotation vector (0x05) every 10000 us`,
-          "try:",
-          "    bus.i2c_rdwr(write)",
-          "except OSError:",
-          `    addr = ${a1}  # DI high`,
-          `    bus.i2c_rdwr(i2c_msg.write(addr, ${packet}))`,
+          ...(only
+            ? ["bus.i2c_rdwr(write)"]
+            : ["try:", "    bus.i2c_rdwr(write)", "except OSError:", `    addr = ${a1}  # DI high`, `    bus.i2c_rdwr(i2c_msg.write(addr, ${packet}))`]),
           "pkt = None",
           "for _ in range(8):",
           "    time.sleep(0.02)",

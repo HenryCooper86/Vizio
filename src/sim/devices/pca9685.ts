@@ -29,6 +29,7 @@
 // (a servo reads the pulse's width from a pwm drive): `simModel` builds the
 // devices there because this chip is on the board's bus (servoDrivers.ts).
 
+import { busAddress } from "./busAddress";
 import type { Device, DeviceFactory, Drive, SceneKnob } from "../types";
 import {
   FULL, MODE1, MODE1_POWER_ON, MODE2, MODE2_POWER_ON, PCA9685_ADDRESS, PRESCALE_MIN, PRESCALE_POWER_ON, REG, STEPS, freqOf, ledReg,
@@ -44,6 +45,7 @@ const isAllLed = (reg: number) => reg >= REG.ALL_LED && reg < REG.PRE_SCALE;
 const isHigh = (offset: number) => offset % 2 === 1;
 
 export const pca9685: DeviceFactory = (ctx) => {
+  const at = busAddress(ctx);
   const regs = new Uint8Array(256);
   let restart = false;
   let pointer = 0;
@@ -151,7 +153,9 @@ export const pca9685: DeviceFactory = (ctx) => {
     },
     read: () => null,
     i2c: {
-      address: PCA9685_ADDRESS,
+      get address() {
+        return at.now();
+      },
       write(bytes, t) {
         if (!bytes.length) return;
         pointer = bytes[0] & 0xff;

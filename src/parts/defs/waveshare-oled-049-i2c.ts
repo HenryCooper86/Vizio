@@ -50,6 +50,8 @@ export const waveshareOled049I2c: PartDef = {
   priceCny: estimatedCny(5, "0.49寸 OLED显示屏模块 IIC 64x32"),
   buy: searchBuy("0.49寸 OLED显示屏模块 IIC 64x32"),
   sources: [PAGE, WIKI, SCHEMATIC, SSD1315_DS],
+  // Fixed on this module: its four pins leave SA0 out, and Waveshare gives no jumper for it.
+  i2c: { address: 0x3c, source: SSD1315_DS },
   pins: [
     {
       id: "vcc",

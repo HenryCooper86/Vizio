@@ -4,6 +4,7 @@
 // console's helpers use (src/sim/devices/*Math.ts), with their comments left
 // out: this program's own comments follow the interface's language.
 
+import { hexAddress } from "../parts/i2c";
 import { pyString } from "../export/codeText";
 import type { CodeLanguage } from "../export/pinSetupModel";
 import { luxPython } from "../sim/devices/bh1750Math";
@@ -20,8 +21,8 @@ import { STEPS_PER_DETENT, quadratureTableText } from "../sim/devices/quadrature
 import { STS_BAUD } from "../sim/devices/sts3215";
 import { VL53L0X_NO_TARGET } from "../sim/devices/vl53l0xMath";
 import { climateMaths } from "../sim/py/common";
-import { oledScreen } from "../sim/oledScreens";
-import { BT_BAUD, ECHO_TIMEOUT_US, OLED_ADDRESS, SERVO_MAX_US, SERVO_MIN_US } from "../sim/sketchText";
+import { oledCtor, oledScreen } from "../sim/oledScreens";
+import { BT_BAUD, ECHO_TIMEOUT_US, LCD_ADDRESS, SERVO_MAX_US, SERVO_MIN_US } from "../sim/sketchText";
 import { SCREEN_BACKGROUND, SCREEN_INK, SCREEN_SPECS, TEXT_SIZE } from "../sim/devices/screenMath";
 import { ARDUCAM_SPI_HZ, arducamPython } from "../sim/devices/arducamCode";
 import { linuxChipSelect, screenPython, screenSpiHz } from "../sim/devices/screenCode";
@@ -354,7 +355,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       );
       loop.push(`${f}()`);
     },
-    climate(_j, label) {
+    climate(j, label) {
       imports.add("import struct");
       const f = named("read_weather");
       const m = named("measure_weather");
@@ -362,12 +363,16 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
         `def ${m}():`,
         ...indent([
           note(t.climate),
-          "try:",
-          `    addr = ${hex(CLIMATE_ADDRESSES[0])}`,
-          `    lo = ${readMem("addr", hex(CALIB_LOW), CALIB_LOW_LENGTH)}`,
-          "except OSError:",
-          `    addr = ${hex(CLIMATE_ADDRESSES[1])}`,
-          `    lo = ${readMem("addr", hex(CALIB_LOW), CALIB_LOW_LENGTH)}`,
+          ...(j.only
+            ? [`addr = ${hex(j.only)}`, `lo = ${readMem("addr", hex(CALIB_LOW), CALIB_LOW_LENGTH)}`]
+            : [
+                "try:",
+                `    addr = ${hex(CLIMATE_ADDRESSES[0])}`,
+                `    lo = ${readMem("addr", hex(CALIB_LOW), CALIB_LOW_LENGTH)}`,
+                "except OSError:",
+                `    addr = ${hex(CLIMATE_ADDRESSES[1])}`,
+                `    lo = ${readMem("addr", hex(CALIB_LOW), CALIB_LOW_LENGTH)}`,
+              ]),
           `hi = ${readMem("addr", hex(CALIB_HIGH), CALIB_HIGH_LENGTH)}`,
           writeMem("addr", "0xF2", hex(FORCED_CTRL_HUM)),
           writeMem("addr", "0xF4", hex(FORCED_CTRL_MEAS)),
@@ -380,10 +385,10 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       fn(`${f}()`, [], orSilent([`celsius, humidity, pressure = ${m}()`, say(label, t.climateReading, "celsius", "humidity", "pressure")], label));
       loop.push(`${f}()`);
     },
-    lux(_j, label) {
+    lux(j, label) {
       const f = named("read_lux");
       const m = named("measure_lux");
-      functions.push([`def ${m}():`, ...indent([note(t.lux), ...bare(luxPython(api, ""))])]);
+      functions.push([`def ${m}():`, ...indent([note(t.lux), ...bare(luxPython(api, "", j.only))])]);
       fn(`${f}()`, [], orSilent([say(label, t.luxReading, `${m}()`)], label));
       loop.push(`${f}()`);
     },
@@ -401,12 +406,12 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       fn(`${f}()`, [], orSilent([`volts, amps = ${m}()`, "if volts is None:", ...indent([say(label, t.pdNone)]), "else:", ...indent([say(label, t.pdReading, "volts", "amps")])], label));
       loop.push(`${f}()`);
     },
-    orientation(_j, label) {
+    orientation(j, label) {
       const f = named("read_orientation");
       const m = named("measure_orientation");
       imports.add("import math");
       if (!micro) imports.add("from smbus2 import i2c_msg");
-      functions.push([`def ${m}():`, ...indent([note(t.orientation), ...bare(orientationPython(api, ""))])]);
+      functions.push([`def ${m}():`, ...indent([note(t.orientation), ...bare(orientationPython(api, "", j.only))])]);
       fn(`${f}()`, [], orSilent([`yaw, pitch, roll = ${m}()`, say(label, t.orientationReading, "yaw", "pitch", "roll")], label));
       loop.push(`${f}()`);
     },
@@ -552,7 +557,7 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
     servoDriver(j, label) {
       const g = named("servo_driver");
       const f = named("try_servo_driver");
-      functions.push([`def ${g}(channel, angle):`, ...indent([note(t.servoDriver), note(t.servoPulse), ...bare(servoDriverPython(api, "", false))])]);
+      functions.push([`def ${g}(channel, angle):`, ...indent([note(t.servoDriver), note(t.servoPulse), ...bare(servoDriverPython(api, "", false, hex(j.address)))])]);
       fn(
         `${f}()`,
         [t.servo, ...(j.servos.some((s) => s.part) ? [] : [t.servoChannel])],
@@ -722,21 +727,21 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
         const mp = screen.micropython;
         library(mp.module, t.mip(mp.mip));
         imports.add(`import ${mp.module}`);
-        starts.push("try:", `    ${n} = ${mp.ctor}`, "except OSError:", "    pass");
-        fn(`${f}()`, [t.oled], [`if ${n} is None:`, `    ${say(label, t.noAnswer)}`, "    return", `${n}.fill(0)`, `${n}.text("Hello!", 0, 0)`, `${n}.text(str(turn), 0, 16)`, `${n}.show()`]);
+        starts.push("try:", `    ${n} = ${oledCtor(j.type, j.address)}`, "except OSError:", "    pass");
+        fn(`${f}()`, [t.oled(hexAddress(j.address))], [`if ${n} is None:`, `    ${say(label, t.noAnswer)}`, "    return", `${n}.fill(0)`, `${n}.text("Hello!", 0, 0)`, `${n}.text(str(turn), 0, 16)`, `${n}.show()`]);
       } else {
         imports.add("from luma.core.interface.serial import i2c").add("from luma.core.render import canvas").add(`from luma.oled.device import ${screen.luma.cls}`);
         needPip("luma.oled");
-        starts.push("try:", `    ${n} = ${screen.luma.cls}(i2c(port=I2C_BUS, address=${hex(OLED_ADDRESS)})${screen.luma.size})`, "except Exception:", "    pass");
-        fn(`${f}()`, [t.oled], [`if ${n} is None:`, `    ${say(label, t.noAnswer)}`, "    return", `with canvas(${n}) as draw:`, '    draw.text((0, 0), "Hello!", fill="white")', '    draw.text((0, 16), str(turn), fill="white")']);
+        starts.push("try:", `    ${n} = ${screen.luma.cls}(i2c(port=I2C_BUS, address=${hex(j.address)})${screen.luma.size})`, "except Exception:", "    pass");
+        fn(`${f}()`, [t.oled(hexAddress(j.address))], [`if ${n} is None:`, `    ${say(label, t.noAnswer)}`, "    return", `with canvas(${n}) as draw:`, '    draw.text((0, 0), "Hello!", fill="white")', '    draw.text((0, 16), str(turn), fill="white")']);
       }
       loop.push(`${f}()`);
     },
-    lcd(_j, label) {
+    lcd(j, label) {
       const g = named("lcd_text");
       const f = named("show_lcd");
-      functions.push([`def ${g}(lines):`, ...indent([note(t.lcdPort), ...bare(lcdPython(api, ""))])]);
-      fn(`${f}()`, [t.lcd], orSilent([`${g}(["Hello!", str(turn)])`], label));
+      functions.push([`def ${g}(lines):`, ...indent([note(t.lcdPort), ...bare(lcdPython(api, "", hex(j.address)))])]);
+      fn(`${f}()`, [t.lcd(hexAddress(j.address), j.address === LCD_ADDRESS ? "0x3F" : null)], orSilent([`${g}(["Hello!", str(turn)])`], label));
       loop.push(`${f}()`);
     },
     matrix(j) {
@@ -768,10 +773,10 @@ export function writePython(plan: ProgramPlan, w: Words, language: Exclude<CodeL
       fn(`${f}()`, [], [`${g}(str(turn % 10000))`]);
       loop.push(`${f}()`);
     },
-    alpha(_j, label) {
+    alpha(j, label) {
       const g = named("alpha_text");
       const f = named("show_alpha");
-      functions.push([`def ${g}(text):`, ...indent([note(t.alpha), ...bare(alphaPython(api, ""))])]);
+      functions.push([`def ${g}(text):`, ...indent([note(t.alpha(hexAddress(j.address))), ...bare(alphaPython(api, "", hex(j.address)))])]);
       fn(`${f}()`, [], orSilent([`${g}("VIZ" + str(turn % 10))`], label));
       loop.push(`${f}()`);
     },

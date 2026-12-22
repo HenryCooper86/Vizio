@@ -21,7 +21,7 @@ import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative, segmentTextNative } from "./displayHelpers";
 import { alphaPython } from "../devices/displayPython";
 import { addPinDisplays } from "./pinDisplays";
-import { BH1750, BNO085, BME280, DHT22, DS3231, HCSR04, HT16K33, LCD1602, MAX7219, MPU6050, MPU_ADDR, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled } from "./common";
+import { BH1750, BNO085, BME280, DHT22, DS3231, HCSR04, HT16K33, LCD1602, MAX7219, MPU6050, MPU_ADDR, addressText, servoDriverParams, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, orientationAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType, wiredOled } from "./common";
 import { oledScreen } from "../oledScreens";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
@@ -286,26 +286,27 @@ export function hobotBindings(board: SimBoard): Bindings {
   if (imu && onI2c(imu)) {
     imports.add("import struct").add("from smbus2 import SMBus");
     const read = (reg: number, scale: number, digits: number): PyValue => {
-      const i2c = device(int(MPU_ADDR));
+      const i2c = device(int(imu.device?.i2c?.address ?? MPU_ADDR));
       i2c.write([0x6b, 0], board.now()); // wake the chip
       const raw = int16s(i2c.read(6, reg, board.now()).map((x) => x & 0xff));
       return list(raw.map((x) => float(roundTo(x / scale, digits))));
     };
     natives.imu_accel = fn("imu_accel", () => read(0x3b, 16384, 3));
     natives.imu_gyro = fn("imu_gyro", () => read(0x43, 131, 2));
+    const at = addressText(imu, MPU_ADDR);
     src.push(
       "def imu_accel():",
-      "    # MPU-6050 at 0x68: wake it, read ACCEL_XOUT_H.. (6 bytes); at +/-2 g, 16384 counts is 1 g",
+      `    # MPU-6050 at ${at}: wake it, read ACCEL_XOUT_H.. (6 bytes); at +/-2 g, 16384 counts is 1 g`,
       "    with SMBus(I2C_BUS) as bus:",
-      "        bus.write_byte_data(0x68, 0x6B, 0)",
-      "        ax, ay, az = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(0x68, 0x3B, 6)))",
+      `        bus.write_byte_data(${at}, 0x6B, 0)`,
+      `        ax, ay, az = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(${at}, 0x3B, 6)))`,
       "    return [round(ax / 16384, 3), round(ay / 16384, 3), round(az / 16384, 3)]",
       "",
       "def imu_gyro():",
       "    # GYRO_XOUT_H.. (6 bytes); at +/-250 deg/s, 131 counts is 1 deg/s",
       "    with SMBus(I2C_BUS) as bus:",
-      "        bus.write_byte_data(0x68, 0x6B, 0)",
-      "        gx, gy, gz = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(0x68, 0x43, 6)))",
+      `        bus.write_byte_data(${at}, 0x6B, 0)`,
+      `        gx, gy, gz = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(${at}, 0x43, 6)))`,
       "    return [round(gx / 131, 2), round(gy / 131, 2), round(gz / 131, 2)]",
       "",
     );
@@ -458,7 +459,7 @@ export function hobotBindings(board: SimBoard): Bindings {
       "    from luma.core.interface.serial import i2c",
       "    from luma.core.render import canvas",
       `    from luma.oled.device import ${screen.luma.cls}`,
-      `    oled = ${screen.luma.cls}(i2c(port=I2C_BUS, address=0x3C)${screen.luma.size})`,
+      `    oled = ${screen.luma.cls}(i2c(port=I2C_BUS, address=${addressText(oled, 0x3c)})${screen.luma.size})`,
       "    with canvas(oled) as draw:",
       `        for row, text in enumerate([line1, line2, line3, line4]${screen.rows < 4 ? `[:${screen.rows}]` : ""}):`,
       "            draw.text((0, row * 16), text, fill='white')",
@@ -475,7 +476,7 @@ export function hobotBindings(board: SimBoard): Bindings {
       "    # 16x2 character LCD on its I2C backpack: no library beyond smbus2",
       "    lines = [line1, line2]",
       "    with SMBus(I2C_BUS) as bus:",
-      ...lcdPython("smbus", "        "),
+      ...lcdPython("smbus", "        ", addressText(lcd, 0x27)),
       "",
     );
   }
@@ -506,9 +507,9 @@ export function hobotBindings(board: SimBoard): Bindings {
     natives.alpha_text = segmentTextNative("alpha_text", alpha);
     src.push(
       "def alpha_text(text):",
-      "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70): up to 4 characters, a . lights the point of the one before it; no library beyond smbus2",
+      "    # Adafruit's quad alphanumeric backpack (HT16K33 at " + addressText(alpha, 0x70) + "): up to 4 characters, a . lights the point of the one before it; no library beyond smbus2",
       "    with SMBus(I2C_BUS) as bus:",
-      ...alphaPython("smbus", "        "),
+      ...alphaPython("smbus", "        ", addressText(alpha, 0x70)),
       "",
     );
   }
@@ -530,12 +531,13 @@ export function hobotBindings(board: SimBoard): Bindings {
   const pca = wiredOfType(board, PCA9685)[0];
   if (pca && onI2c(pca)) {
     imports.add("import time").add("from smbus2 import SMBus");
-    natives.servo_driver = servoDriverNative(board, (a) => board.i2cDevice(a)?.i2c, () => new PyError("OSError", "[Errno 121] Remote I/O error"));
+    const servoArgs = servoDriverParams(wiredOfType(board, PCA9685));
+    natives.servo_driver = servoDriverNative(board, (a) => board.i2cDevice(a)?.i2c, () => new PyError("OSError", "[Errno 121] Remote I/O error"), servoArgs.first);
     src.push(
-      "def servo_driver(channel, angle):",
-      "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+      `def servo_driver(${servoArgs.params}):`,
+      "    # a servo on output `channel` of the PCA9685 at " + (servoArgs.address === "address" ? "`address`" : "0x40") + " to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
       "    with SMBus(I2C_BUS) as bus:",
-      ...servoDriverPython("smbus", "        "),
+      ...servoDriverPython("smbus", "        ", true, servoArgs.address),
       "",
     );
   }

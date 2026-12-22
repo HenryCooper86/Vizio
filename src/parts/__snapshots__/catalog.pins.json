@@ -7487,7 +7487,14 @@
               "value": 0.7
             }
           },
-          "side": "left"
+          "side": "left",
+          "tieHigh": {
+            "maxVolts": {
+              "source": "https://cdn.shopify.com/s/files/1/1509/1638/files/GY-302_Licht_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
+              "value": 5
+            },
+            "sameAs": "vcc"
+          }
         }
       ]
     },
@@ -7708,6 +7715,12 @@
             "followsPin": "vin"
           },
           "side": "right",
+          "tieHigh": {
+            "maxVolts": {
+              "source": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts",
+              "value": 5
+            }
+          },
           "tolerant5V": true
         },
         {
@@ -14327,7 +14340,469 @@
   },
   "ht16k33-alphanumeric": {
     "pins": {
-      "(no settings)": [
+      "address=0x70": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x71": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x72": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x73": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x74": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x75": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x76": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 80
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-led-backpack/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/datasheets/ht16K33v110.pdf",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x77": [
         {
           "drawMa": {
             "estimate": true,
@@ -16742,7 +17217,1177 @@
   },
   "lcd-1602-i2c": {
     "pins": {
-      "(no settings)": [
+      "address=0x20": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x21": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x22": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x23": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x24": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x25": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x26": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x27": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x38": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x39": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x3A": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x3B": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x3C": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x3D": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x3E": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 164
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf",
+            "value": 121.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        }
+      ],
+      "address=0x3F": [
         {
           "group": "header",
           "id": "gnd",
@@ -18213,7 +19858,19 @@
             "source": "https://cdn.sparkfun.com/datasheets/Components/General%20IC/PS-MPU-6000A.pdf",
             "value": 3.3
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Components/General%20IC/PS-MPU-6000A.pdf",
+              "value": 0.7
+            }
+          },
           "side": "bottom",
+          "tieHigh": {
+            "maxVolts": {
+              "source": "https://cdn.sparkfun.com/datasheets/Components/General%20IC/PS-MPU-6000A.pdf",
+              "value": 3.8
+            }
+          },
           "tolerant5V": false
         },
         {
@@ -18762,7 +20419,1743 @@
   },
   "pca9685": {
     "pins": {
-      "(no settings)": [
+      "address=0x40": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x41": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x42": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x43": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x44": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x45": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x46": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ],
+      "address=0x47": [
         {
           "group": "control",
           "id": "gnd",
@@ -45608,7 +49001,79 @@
   },
   "sh1106-oled-i2c": {
     "pins": {
-      "(no settings)": [
+      "address=0x3C": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 50
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 2.8
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 45
+          }
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "estimate": true,
+            "source": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED13-637_Datasheet.pdf",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        }
+      ],
+      "address=0x3D": [
         {
           "group": "header",
           "id": "gnd",
@@ -45954,7 +49419,80 @@
   },
   "ssd1306-oled-i2c": {
     "pins": {
-      "(no settings)": [
+      "address=0x3C": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 20
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 20
+          }
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "estimate": true,
+            "source": "https://docs.circuit.rocks/displays/oled-ssd1306/",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "estimate": true,
+            "source": "https://docs.circuit.rocks/displays/oled-ssd1306/",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        }
+      ],
+      "address=0x3D": [
         {
           "group": "header",
           "id": "gnd",

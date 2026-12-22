@@ -32,9 +32,10 @@ const ADDR_HIGH: Figure = { value: 0.7, source: ROHM };
 // ties DVI to. So SDA and SCL carry no `minHigh`, as on the other I²C modules:
 // a threshold guessed from VCC could warn a maker about a bus that is fine.
 
-// ADDR is an ordinary signal pin, as the MPU-6050's AD0 is: a supply wired
-// straight on it is rule 3's, and a board pin set HIGH in code is the fix.
-// (`tieHigh` stays on the DRV8825's two pins only, R176.)
+// AZ-Delivery's page has ADDR "connected to VCC" for the second address, so
+// the supply VCC is on may sit on it (`tieHigh`, R218); another supply is
+// still rule 3's.
+const ADDR_TIE = { maxVolts: VCC_MAX, sameAs: "vcc" };
 //
 // No document says what pull-ups the module has, or what it does to a 5 V
 // bus, so none are claimed (`pullUp` and `tolerant5V` stay unset): the levels
@@ -62,6 +63,9 @@ export const bh1750: PartDef = {
   priceCny: estimatedCny(2, "GY-302 BH1750 光照传感器模块"),
   buy: searchBuy("GY-302 BH1750 光照传感器模块"),
   sources: [AZ, ROHM],
+  // "By default (if ADDR voltage less than 0.7 * VCC) the sensor address will be 0x23. If it has voltage greater or
+  // equal to 0.7V voltage (connected to VCC) the sensor address will be 0x5C." (AZ-Delivery)
+  i2c: { address: 0x23, source: AZ, pin: { id: "addr", when: "high", address: 0x5c } },
   // Header order as AZ-Delivery lists it: VCC, GND, SCL, SDA, ADDR.
   pins: [
     {
@@ -91,6 +95,6 @@ export const bh1750: PartDef = {
     // "ADDR - Device address pin … By default (if ADDR voltage less than 0.7 *
     // VCC) the sensor address will be 0x23. If it has voltage greater or equal
     // to 0.7 … (connected to VCC) the sensor address will be 0x5C." Optional.
-    signal("addr", "ADDR", { minHigh: { ofLevel: ADDR_HIGH } }),
+    signal("addr", "ADDR", { minHigh: { ofLevel: ADDR_HIGH }, tieHigh: ADDR_TIE }),
   ],
 };

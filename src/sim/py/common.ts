@@ -1,6 +1,7 @@
 // Board lookups the two Python bindings share: which board pin a language
 // number reaches, and which simulated devices are wired.
 
+import { PCA9685_ADDRESS } from "../devices/pca9685Math";
 import { isOledType } from "../oledScreens";
 import type { SetupPin } from "../../export/pinSetupModel";
 import type { Device, SimBoard, SimDevice } from "../types";
@@ -51,6 +52,21 @@ export function wiredOled(board: SimBoard): SimDevice[] {
 
 export function wiredOfType(board: SimBoard, type: string): SimDevice[] {
   return board.devices.filter((d) => d.part.type === type && d.pins.length > 0);
+}
+
+/** Where a wired part answers on the bus, as Python writes it: its model's address, else the usual one (R218). */
+export const addressText = (d: SimDevice, usual: number): string => `0x${(d.device?.i2c?.address ?? usual).toString(16).toUpperCase()}`;
+
+/**
+ * The servo helper's parameters for the boards wired: the plain two, or an
+ * `address` as well when there is more than one PCA9685, or one with bridged
+ * jumpers, whose first is what it means without it.
+ */
+export function servoDriverParams(boards: SimDevice[]): { params: string; address: string; first: number } {
+  const first = boards[0]?.device?.i2c?.address ?? PCA9685_ADDRESS;
+  const plain = boards.length < 2 && first === PCA9685_ADDRESS;
+  const text = `0x${first.toString(16).toUpperCase()}`;
+  return { params: plain ? "channel, angle" : `channel, angle, address=${text}`, address: plain ? text.toLowerCase() : "address", first };
 }
 
 export function setupPinOf(d: SimDevice, devicePin: string): SetupPin | undefined {

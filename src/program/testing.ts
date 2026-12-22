@@ -45,6 +45,27 @@ const i2c = (sda: string, scl: string, types = I2C): Hook[] => [...types.map((t)
 const clock = (sda: string, scl: string): Hook => ["ds3231", { sda, scl }];
 
 export const BENCHES: Record<string, () => Bench> = {
+  // Two of each I²C part whose address can move, each at its own (R218).
+  megaPairs: () => {
+    const bus = { sda: "d20", scl: "d21" };
+    const fed = { vcc: "5v-x1", gnd: "gnd1" };
+    return bench("arduino-mega-2560-r3", [
+      ["pca9685", { ...bus, ...fed }],
+      ["pca9685", { ...bus, ...fed }, { address: "0x41" }],
+      ["lcd-1602-i2c", bus],
+      ["lcd-1602-i2c", bus, { address: "0x3F" }],
+      ["ht16k33-alphanumeric", bus],
+      ["ht16k33-alphanumeric", bus, { address: "0x71" }],
+      ["mpu6050-gy521", { ...bus, ad0: "gnd1" }],
+      ["mpu6050-gy521", { ...bus, ad0: "3v3" }],
+      ["bh1750", { ...bus, addr: "gnd1" }],
+      ["bh1750", { ...bus, ...fed, addr: "5v-x1" }],
+      ["bme280", { sdi: "d20", sck: "d21" }],
+      ["bme280", { sdi: "d20", sck: "d21", sdo: "gnd1" }],
+      ["ssd1306-oled-i2c", bus],
+      ["ssd1306-oled-i2c", bus, { address: "0x3D" }],
+    ]);
+  },
   unoSensors: () =>
     bench("arduino-uno-r3", [
       ["hc-sr04", { trig: "d2", echo: "d3" }],

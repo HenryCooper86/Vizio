@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { NAME_MAX } from "../design/types";
 import { PART_ACCENTS, type PartAccent } from "./accents";
+import { I2C_SETTING } from "./i2c";
 import type { Capability, Category, Figure, PartDef, PinDef, SettingValues } from "./types";
 import { resolvePins } from "./types";
 
@@ -347,13 +348,13 @@ const KEYS: Partial<Record<PinDef["kind"], string[]>> = {
 /**
  * A catalog part as an own part the maker can edit: the same labels, kinds,
  * sides and figures, under a new id and name. Null when the part has
- * anything an own part cannot say (a board, settings, sockets, pins joined
+ * anything an own part cannot say (a board, a setting other than the I²C address, sockets, pins joined
  * inside, a switch, or a pin fact the form has no field for), so a copy is
  * exact or not offered. The copy's figures are the maker's from then on.
  */
 export function specFromCatalog(def: PartDef, settings: SettingValues, id: string, name: string): CustomPartSpec | null {
   if (!isCustomCategory(def.category)) return null;
-  if (def.settings?.length || def.ports?.length || def.ties?.length || def.switches?.length || def.camera || def.poweredBySetting) return null;
+  if (def.settings?.some((s) => s.id !== I2C_SETTING) || def.ports?.length || def.ties?.length || def.switches?.length || def.camera || def.poweredBySetting) return null;
   const src = resolvePins(def, settings);
   if (src.length === 0 || src.length > CUSTOM_PINS_MAX) return null;
   const idOf = new Map(src.map((p, i) => [p.id, `p${i + 1}`]));

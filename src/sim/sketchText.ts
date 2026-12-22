@@ -98,18 +98,20 @@ export const climateMathsCpp = (note: string): string[] => [
 ];
 
 /** The PCA9685 set to 50 Hz servo frames: its setup lines. */
-export const SERVO_DRIVER_SETUP_CPP: readonly string[] = [
-  `pcaWrite(${hex(REG.MODE1)}, ${hex(MODE1_SETUP)});`,
-  `pcaWrite(${hex(REG.PRE_SCALE)}, ${SERVO_PRESCALE});`,
-  `pcaWrite(${hex(REG.MODE1)}, ${hex(MODE1_RUN)});`,
+export const servoDriverSetupCpp = (address = PCA9685_ADDRESS): string[] => [
+  `${pcaName(address)}Write(${hex(REG.MODE1)}, ${hex(MODE1_SETUP)});`,
+  `${pcaName(address)}Write(${hex(REG.PRE_SCALE)}, ${SERVO_PRESCALE});`,
+  `${pcaName(address)}Write(${hex(REG.MODE1)}, ${hex(MODE1_RUN)});`,
   `delay(1);`,
 ];
+/** What a servo driver's functions are called: `pca`, or `pca41` for a board whose jumpers say 0x41 (R218). */
+export const pcaName = (address: number): string => (address === PCA9685_ADDRESS ? "pca" : `pca${address.toString(16)}`);
 
 /** `pcaWrite(reg, value)` and `pcaServo(channel, deg)`; `note` says what the pulse maths is. */
-export const servoDriverCpp = (note: string): string[] => {
-  const addr = hex(PCA9685_ADDRESS);
+export const servoDriverCpp = (note: string, address = PCA9685_ADDRESS): string[] => {
+  const addr = hex(address);
   return [
-    "void pcaWrite(uint8_t reg, uint8_t value) {",
+    `void ${pcaName(address)}Write(uint8_t reg, uint8_t value) {`,
     `  Wire.beginTransmission(${addr});`,
     `  Wire.write(reg);`,
     `  Wire.write(value);`,
@@ -117,7 +119,7 @@ export const servoDriverCpp = (note: string): string[] => {
     `}`,
     "",
     `// ${note}`,
-    `void pcaServo(uint8_t channel, int deg) {`,
+    `void ${pcaName(address)}Servo(uint8_t channel, int deg) {`,
     `  unsigned long us = ${SERVO_US.min}UL + (unsigned long)deg * ${SERVO_US.max - SERVO_US.min}UL / 180;`,
     `  uint16_t off = (uint16_t)((us * 25UL + ${(SERVO_PRESCALE + 1) / 2}) / ${SERVO_PRESCALE + 1});`,
     `  Wire.beginTransmission(${addr});`,
@@ -132,10 +134,10 @@ export const servoDriverCpp = (note: string): string[] => {
 };
 
 /** The character LCD through its backpack's port expander: `<n>_port`, `<n>_nibble` and `<n>_byte`. */
-export const lcdCpp = (n: string, portNote: string, nibbleNote: string): string[] => [
+export const lcdCpp = (n: string, portNote: string, nibbleNote: string, address = LCD_ADDRESS): string[] => [
   `// ${portNote}`,
   `void ${n}_port(uint8_t bits) {`,
-  `  Wire.beginTransmission(0x${LCD_ADDRESS.toString(16)});`,
+  `  Wire.beginTransmission(0x${address.toString(16)});`,
   `  Wire.write(bits | 0x08);`,
   `  Wire.endTransmission();`,
   `}`,
@@ -282,14 +284,14 @@ export const digits8SetupCpp = (n: string): string[] => [
 ];
 
 /** The HT16K33 quad alphanumeric backpack over Wire: `<n>_cmd(byte)` and `<n>_show(text)` (four 14-segment digits, 16 bits each, low byte first). */
-export const alphaCpp = (n: string, notes: { font: string; ram: string }): string[] => [
+export const alphaCpp = (n: string, notes: { font: string; ram: string }, address = HT16K33_ADDRESS): string[] => [
   `// ${notes.font}`,
   `static const uint16_t ${n}_font[] PROGMEM = {`,
   ...hexes(FOURTEEN_SEG.slice(32, 96), 4, 8),
   `};`,
   `// ${notes.ram}`,
   `void ${n}_cmd(uint8_t command) {`,
-  `  Wire.beginTransmission(0x${HT16K33_ADDRESS.toString(16)});`,
+  `  Wire.beginTransmission(0x${address.toString(16)});`,
   `  Wire.write(command);`,
   `  Wire.endTransmission();`,
   `}`,
@@ -303,7 +305,7 @@ export const alphaCpp = (n: string, notes: { font: string; ram: string }): strin
   `    if (ch < 32 || ch > 95) ch = ' ';`,
   `    cells[count++] = pgm_read_word(&${n}_font[ch - 32]);`,
   `  }`,
-  `  Wire.beginTransmission(0x${HT16K33_ADDRESS.toString(16)});`,
+  `  Wire.beginTransmission(0x${address.toString(16)});`,
   `  Wire.write((uint8_t)0x00);`,
   `  for (uint8_t i = 0; i < 4; i++) { Wire.write(cells[i] & 0xFF); Wire.write(cells[i] >> 8); }`,
   `  Wire.endTransmission();`,

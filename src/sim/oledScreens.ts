@@ -62,3 +62,9 @@ export const OLED_TYPES = Object.keys(OLED_SCREENS);
 export const isOledType = (type: string | undefined): boolean => type !== undefined && type in OLED_SCREENS;
 /** The screen of an OLED part type; the 128x64 SSD1306's for anything else. */
 export const oledScreen = (type: string | undefined): OledScreen => OLED_SCREENS[type ?? ""] ?? OLED_SCREENS["ssd1306-oled-i2c"];
+
+/** MicroPython's line that builds an OLED's driver, with its address where that isn't the driver's own 0x3C (R218). */
+export const oledCtor = (type: string | undefined, address: number): string => {
+  const { address: usual, micropython } = oledScreen(type);
+  return address === usual ? micropython.ctor : `${micropython.ctor.slice(0, -1)}, addr=0x${address.toString(16).toUpperCase()})`;
+};

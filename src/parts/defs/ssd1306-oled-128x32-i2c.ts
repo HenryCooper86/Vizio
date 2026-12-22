@@ -48,6 +48,8 @@ export const ssd1306Oled128x32I2c: PartDef = {
   priceCny: estimatedCny(4, "0.91寸 OLED显示屏模块 IIC 128x32 4针"),
   buy: searchBuy("0.91寸 OLED显示屏模块 IIC 128x32 4针"),
   sources: [PAGE, WIKI, SCHEMATIC, SSD1306_DS],
+  // Fixed on this module: its four pins leave SA0 out, and Waveshare gives no jumper for it.
+  i2c: { address: 0x3c, source: SSD1306_DS },
   // VCC, GND, SDA, SCL: the wiki's pin table (the schematic's two header symbols number the pins in opposite directions).
   pins: [
     {

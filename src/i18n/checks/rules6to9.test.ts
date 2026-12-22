@@ -55,11 +55,23 @@ const JUMPER = partText("zh", "bus-servo-adapter").setting("jumper").label;
 const JUMPER_A = partText("zh", "bus-servo-adapter").option("jumper", "a");
 const DC_TODO = partText("zh", "bus-servo-adapter").todoFix("dc-plus")!;
 
-const fightingCases: Cases<typeof outputsFightingMessages.zh> = {
+const fightingCases: Cases<Omit<typeof outputsFightingMessages.zh, "address">> = {
   what: [[[P(HC, "Echo"), P(HC2, "Echo")]], [[P(HC, "Echo"), P(HC2, "Echo"), P("HC-SR04 ultrasonic sensor 3", "Echo")]]],
   why: "text",
   moveFix: [[P(HC2, "Echo"), "IO34", ESP]],
   fix: "text",
+};
+/** The I²C address branch's words (R218), a table of its own inside the rule's. */
+const addressCases: Cases<typeof outputsFightingMessages.zh.address> = {
+  what: [[["BME280", "BME280 2"], "0x77"], [["BME280", "BME280 2", "BME280 3"], "0x77"]],
+  why: "text",
+  pinFix: [["AD0", "3V3", "0x69"]],
+  unpinFix: [["AD0", "0x68"]],
+  jumperFix: [["PCA9685 2", "0x41"]],
+  unitFix: [["OLED 2", "0x3D"]],
+  holdFix: [["SHDN"]],
+  busFix: [["OLED 2", "27", "28", "RDK X5"]],
+  fix: [["OLED 2"]],
 };
 
 const zhU = unfinishedMessages.zh;
@@ -233,7 +245,10 @@ const plugCases: Cases<typeof plugFitMessages.zh> = {
   sameWayFix: [[true, P("Micro OLED HDMI Kit (0.71-inch)", "Micro HDMI 输入")], [true], [false, P("Raspberry Pi 5", "HDMI0")], [false]],
 };
 
-checkModule("outputs-fighting", outputsFightingMessages.en, outputsFightingMessages.zh, fightingCases);
+const { address: addressEn, ...fightingEn } = outputsFightingMessages.en;
+const { address: addressZh, ...fightingZh } = outputsFightingMessages.zh;
+checkModule("outputs-fighting", fightingEn, fightingZh, fightingCases);
+checkModule("outputs-fighting, one I²C address", addressEn, addressZh, addressCases);
 checkModule("unfinished", unfinishedMessages.en, unfinishedMessages.zh, unfinishedCases);
 checkModule("pin-capability", pinCapabilityMessages.en, pinCapabilityMessages.zh, pinCases);
 checkModule("plug-fit", plugFitMessages.en, plugFitMessages.zh, plugCases);

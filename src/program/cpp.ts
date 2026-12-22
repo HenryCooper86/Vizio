@@ -5,7 +5,7 @@
 // start-up, the bus servos, and a servo on an ESP32): those are named at the
 // top. Text it prints sits in program memory (F()), as the Uno has 2 KB of RAM.
 
-import { HT16K33_ADDRESS } from "../sim/devices/ht16k33";
+import { hexAddress } from "../parts/i2c";
 import { cString } from "../export/codeText";
 import { oledScreen } from "../sim/oledScreens";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH, BH1750_COUNTS_PER_LUX, BH1750_OP } from "../sim/devices/bh1750Math";
@@ -15,12 +15,11 @@ import { DS3231_ADDRESS, DS3231_STATUS } from "../sim/devices/ds3231Math";
 import { MAX17048_ADDRESS, MAX17048_REG, MAX17048_VCELL_LSB } from "../sim/devices/max17048Math";
 import { HUSB238_ADDRESS, HUSB238_REG } from "../sim/devices/husb238Math";
 import { GPS_BAUD } from "../sim/devices/nmeaMath";
-import { PCA9685_ADDRESS } from "../sim/devices/pca9685Math";
 import { STEPS_PER_DETENT, quadratureTableText } from "../sim/devices/quadratureMath";
 import { STS_BAUD } from "../sim/devices/sts3215";
 import { VL53L0X_NO_TARGET } from "../sim/devices/vl53l0xMath";
 import {
-  BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, LCD_ADDRESS, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
+  BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, LCD_ADDRESS, OLED_ADDRESS, pcaName, servoDriverSetupCpp, SERVO_MAX_US, SERVO_MIN_US,
   alphaCpp, alphaSetupCpp, climateMathsCpp, digits8Cpp, digits8SetupCpp, epaperCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, readRegistersCpp, servoDriverCpp, tm1637Cpp,
 } from "../sim/sketchText";
 import { SCREEN_BACKGROUND, SCREEN_INK, SCREEN_SPECS, TEXT_SIZE } from "../sim/devices/screenMath";
@@ -259,13 +258,13 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       ]);
       loop.push(`${f}();`);
     },
-    climate(_j, label) {
+    climate(j, label) {
       needRead();
       needAnswers();
       help(CLIMATE_WORDS_CPP[0], () => [...CLIMATE_WORDS_CPP]);
       const f = named("readWeather");
       fn(`${f}()`, [t.climate], [
-        `uint8_t addr = answers(${hex(CLIMATE_ADDRESSES[0])}) ? ${hex(CLIMATE_ADDRESSES[0])} : ${hex(CLIMATE_ADDRESSES[1])};`,
+        `uint8_t addr = ${j.only ? hex(j.only) : `answers(${hex(CLIMATE_ADDRESSES[0])}) ? ${hex(CLIMATE_ADDRESSES[0])} : ${hex(CLIMATE_ADDRESSES[1])}`};`,
         "uint8_t lo[26], hi[7], raw[8];",
         "bool ok = readRegisters(addr, 0x88, lo, 26) && readRegisters(addr, 0xE1, hi, 7);",
         "if (ok) {",
@@ -289,11 +288,11 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       ]);
       loop.push(`${f}();`);
     },
-    lux(_j, label) {
+    lux(j, label) {
       needAnswers();
       const f = named("readLux");
       fn(`${f}()`, [t.lux], [
-        `uint8_t addr = answers(${hex(BH1750_ADDRESS)}) ? ${hex(BH1750_ADDRESS)} : ${hex(BH1750_ADDRESS_HIGH)};`,
+        `uint8_t addr = ${j.only ? hex(j.only) : `answers(${hex(BH1750_ADDRESS)}) ? ${hex(BH1750_ADDRESS)} : ${hex(BH1750_ADDRESS_HIGH)}`};`,
         "Wire.beginTransmission(addr);",
         `Wire.write(${hex(BH1750_OP.contHigh)});`,
         "Wire.endTransmission();",
@@ -340,12 +339,12 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       ]);
       loop.push(`${f}();`);
     },
-    orientation(_j, label) {
+    orientation(j, label) {
       needAnswers();
       const f = named("readOrientation");
       fn(`${f}()`, [t.orientation], [
         "const uint8_t setFeature[21] = {21, 0, 2, 0, 0xFD, 0x05, 0, 0, 0, 0x10, 0x27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};",
-        `uint8_t addr = answers(${hex(BNO085_ADDRESS)}) ? ${hex(BNO085_ADDRESS)} : ${hex(BNO085_ADDRESS_HIGH)};`,
+        `uint8_t addr = ${j.only ? hex(j.only) : `answers(${hex(BNO085_ADDRESS)}) ? ${hex(BNO085_ADDRESS)} : ${hex(BNO085_ADDRESS_HIGH)}`};`,
         "Wire.beginTransmission(addr);",
         "Wire.write(setFeature, 21);",
         "Wire.endTransmission();",
@@ -482,18 +481,18 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       tries.push(`${f}();`);
     },
     servoDriver(j, label) {
-      const [writeFn, setFn] = [servoDriverCpp(plain(t.servoPulse))].map((l) => [l.slice(0, l.indexOf("")), l.slice(l.indexOf("") + 1)])[0];
+      const [writeFn, setFn] = [servoDriverCpp(plain(t.servoPulse), j.address)].map((l) => [l.slice(0, l.indexOf("")), l.slice(l.indexOf("") + 1)])[0];
       help(writeFn[0], () => writeFn);
-      help(setFn[0], () => setFn);
+      help(`${pcaName(j.address)}Servo`, () => setFn);
       needAnswers();
-      starts.push(note(t.servoDriver), ...SERVO_DRIVER_SETUP_CPP);
+      starts.push(note(t.servoDriver), ...servoDriverSetupCpp(j.address));
       const f = named("tryServoDriver");
       fn(`${f}()`, [t.servo, ...(j.servos.some((s) => s.part) ? [] : [t.servoChannel])], [
-        `if (!answers(${hex(PCA9685_ADDRESS)})) {`,
+        `if (!answers(${hex(j.address)})) {`,
         ...indent(say(label, t.noAnswer)),
         "  return;",
         "}",
-        ...j.servos.flatMap((s) => [...say(s.part ? w.name(s.part) : label, t.channelMoves(s.channel)), ...servoPath((deg) => `pcaServo(${s.channel}, ${deg});`)]),
+        ...j.servos.flatMap((s) => [...say(s.part ? w.name(s.part) : label, t.channelMoves(s.channel)), ...servoPath((deg) => `${pcaName(j.address)}Servo(${s.channel}, ${deg});`)]),
       ]);
       tries.push(`${f}();`);
     },
@@ -619,8 +618,9 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
         // that knows their offsets: U8g2 does (R197). Its default address is 0x3C written 8-bit.
         library("U8g2", "<U8g2lib.h>");
         globals.push(`${screen.arduino.ctor} ${n}(U8G2_R0, U8X8_PIN_NONE);`, `bool ${n}Ready = false;`);
-        starts.push(`${n}Ready = answers(${hex(OLED_ADDRESS)}) && ${n}.begin();`);
-        fn(`${f}()`, [t.oled], [
+        if (j.address !== OLED_ADDRESS) starts.push(`${n}.setI2CAddress(${hex(j.address)} * 2);`);
+        starts.push(`${n}Ready = answers(${hex(j.address)}) && ${n}.begin();`);
+        fn(`${f}()`, [t.oled(hexAddress(j.address))], [
           `if (!${n}Ready) {`,
           ...indent(say(label, t.noAnswer)),
           "  return;",
@@ -638,8 +638,8 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       library("Adafruit SSD1306", "<Adafruit_SSD1306.h>");
       library("Adafruit GFX Library", "<Adafruit_GFX.h>");
       globals.push(`Adafruit_SSD1306 ${n}(${screen.width}, ${screen.height}, &Wire, -1);`, `bool ${n}Ready = false;`);
-      starts.push(`${n}Ready = answers(${hex(OLED_ADDRESS)}) && ${n}.begin(SSD1306_SWITCHCAPVCC, ${hex(OLED_ADDRESS)}, true, false);`);
-      fn(`${f}()`, [t.oled], [
+      starts.push(`${n}Ready = answers(${hex(j.address)}) && ${n}.begin(SSD1306_SWITCHCAPVCC, ${hex(j.address)}, true, false);`);
+      fn(`${f}()`, [t.oled(hexAddress(j.address))], [
         `if (!${n}Ready) {`,
         ...indent(say(label, t.noAnswer)),
         "  return;",
@@ -654,11 +654,11 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       ]);
       loop.push(`${f}();`);
     },
-    lcd(_j, label) {
+    lcd(j, label) {
       needAnswers();
       const n = named("lcd");
       const f = named("showLcd");
-      const lines = lcdCpp(n, plain(t.lcdPort), plain(t.lcdNibble));
+      const lines = lcdCpp(n, plain(t.lcdPort), plain(t.lcdNibble), j.address);
       const blocks: string[][] = [[]];
       for (const l of lines) if (l === "") blocks.push([]);
       else blocks[blocks.length - 1].push(l);
@@ -669,8 +669,8 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
         "}",
       ]);
       starts.push(note(t.lcdStart), ...lcdSetupCpp(n));
-      fn(`${f}()`, [t.lcd], [
-        `if (!answers(${hex(LCD_ADDRESS)})) {`,
+      fn(`${f}()`, [t.lcd(hexAddress(j.address), j.address === LCD_ADDRESS ? "0x3F" : null)], [
+        `if (!answers(${hex(j.address)})) {`,
         ...indent(say(label, t.noAnswer)),
         "  return;",
         "}",
@@ -713,14 +713,14 @@ export function writeCpp(plan: ProgramPlan, w: Words): Written {
       fn(`${f}()`, [], [`${n}_show(String(turn % 10000));`]);
       loop.push(`${f}();`);
     },
-    alpha(_j, label) {
+    alpha(j, label) {
       needAnswers();
       const n = named("alpha");
       const f = named("showAlpha");
-      helpers.push(alphaCpp(n, { font: plain(t.alphaFont), ram: plain(t.alphaRam) }));
+      helpers.push(alphaCpp(n, { font: plain(t.alphaFont), ram: plain(t.alphaRam) }, j.address));
       starts.push(...alphaSetupCpp(n));
-      fn(`${f}()`, [t.alpha], [
-        `if (!answers(${hex(HT16K33_ADDRESS)})) {`,
+      fn(`${f}()`, [t.alpha(hexAddress(j.address))], [
+        `if (!answers(${hex(j.address)})) {`,
         ...indent(say(label, t.noAnswer)),
         "  return;",
         "}",

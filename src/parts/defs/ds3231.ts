@@ -68,6 +68,8 @@ export const ds3231: PartDef = {
   priceCny: estimatedCny(17.5, "DS3231 时钟模块 RTC"),
   buy: searchBuy("DS3231 时钟模块 RTC"),
   sources: [ADA, DS, SHOP],
+  // Fixed: the DS3231 has no address pin, and its data sheet gives the one slave address, 1101000.
+  i2c: { address: 0x68, source: DS },
   // The guide's order: Vin, GND, SCL, SDA, BAT, 32K, SQW, RST (it gives no
   // header layout, so the order here is the page's).
   pins: [

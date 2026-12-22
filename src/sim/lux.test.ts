@@ -76,11 +76,12 @@ describe("BH1750 in the Serial Monitor", () => {
     expect(shell.run("help").join("\n")).toContain("lux");
   });
 
-  it("ADDR to ground (or open) is 0x23; a supply on ADDR is rule 3's problem, so the part is not simulated until it is fixed", () => {
+  it("ADDR to ground (or open) is 0x23, and on the module's own VCC it is 0x5C (R218)", () => {
     const { d, uno } = onUno(true);
     const b = board(d, uno);
-    expect(b.devices.find((x) => x.part.type === "bh1750")?.why).not.toBeNull();
-    expect(b.i2cDevice(0x5c)).toBeNull();
+    expect(b.devices.find((x) => x.part.type === "bh1750")?.why).toBeNull();
+    expect(b.i2cDevice(0x5c)).toBeTruthy();
+    expect(b.i2cDevice(0x23)).toBeNull();
     const low = onUno();
     const lowB = board(low.d, low.uno);
     expect(lowB.i2cDevice(0x23)).toBeTruthy();

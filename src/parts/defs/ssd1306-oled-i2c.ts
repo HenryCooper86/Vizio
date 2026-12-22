@@ -1,5 +1,6 @@
 import type { Figure, PartDef, PinDef } from "../types";
 import { estimatedCny, searchBuy } from "../shops";
+import { addressSetting } from "../i2c";
 
 // Circuit.rocks' SSD1306 module page.
 const CIRCUIT_ROCKS = "https://docs.circuit.rocks/displays/oled-ssd1306/";
@@ -54,6 +55,18 @@ export const ssd1306OledI2c: PartDef = {
   priceCny: estimatedCny(4, "0.96寸 OLED显示屏模块 IIC 4针"),
   buy: searchBuy("0.96寸 OLED显示屏模块 IIC 4针"),
   sources: [CIRCUIT_ROCKS, SHILLEHTEK],
+  settings: [
+    addressSetting(
+      0x3c,
+      [
+        { value: "0x3C", label: "0x3C (most units)" },
+        { value: "0x3D", label: "0x3D (some units)" },
+      ],
+      "The address your display answers at: 0x3C on most, 0x3D on some. An I²C scan tells. Two on one bus need different ones.",
+    ),
+  ],
+  // "The default address is 0x3C. A small number of units are configured for 0x3D instead." (ShillehTek)
+  i2c: { address: 0x3c, source: SHILLEHTEK, chosen: "unit" },
   // GND, VCC, SCL, SDA: a common print order (ShillehTek lists VCC first).
   pins: [
     {

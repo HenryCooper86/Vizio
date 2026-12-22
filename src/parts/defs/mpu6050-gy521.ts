@@ -57,6 +57,8 @@ function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
 
 // The other inputs are push-pull chip pins: "VIH … VLOGIC + 0.5V" at most
 // (MPU-6050; VLOGIC is VDD on the GY-521), so 5 V on them is over the limit.
+const AD0_MAX: Figure = { value: 3.8, source: MPU6050 };
+const AD0_HIGH: Figure = { value: 0.7, source: MPU6050 };
 function chipInput(id: string, label: string): PinDef {
   return {
     id,
@@ -90,6 +92,9 @@ export const mpu6050Gy521: PartDef = {
   priceCny: estimatedCny(4, "GY-521 MPU6050 模块"),
   buy: searchBuy("GY-521 MPU6050 模块"),
   sources: [MPU6050, PLAYGROUND],
+  // "The pin "AD0" selects between I2C address 0x68 and 0x69. That makes it possible to have two of these sensors in a
+  // project. … Connect AD0 to GND or 3.3V for the other I2C address." (Playground)
+  i2c: { address: 0x68, source: PLAYGROUND, pin: { id: "ad0", when: "high", address: 0x69 } },
   // Header order: VCC, GND, SCL, SDA, XDA, XCL, AD0, INT. The Playground lists
   // this order for a no-name breakout; the GY-521 uses the same order.
   pins: [
@@ -118,8 +123,11 @@ export const mpu6050Gy521: PartDef = {
     // XDA/XCL: the chip's auxiliary I²C bus for an extra sensor (optional).
     chipInput("xda", "XDA"),
     chipInput("xcl", "XCL"),
-    // AD0 picks the I²C address, 0x68 or 0x69 (Playground). Optional.
-    chipInput("ad0", "AD0"),
+    // AD0 picks the I²C address, 0x68 or 0x69: "Connect AD0 to GND or 3.3V"
+    // (Playground), so a 3.3 V supply may sit on it (R218). The most it takes
+    // is VLOGIC + 0.5 V = 3.8 V and it reads high from 0.7 x VLOGIC
+    // (MPU-6050), so 5 V is still rule 3's. Optional.
+    { ...chipInput("ad0", "AD0"), minHigh: { ofLevel: AD0_HIGH }, tieHigh: { maxVolts: AD0_MAX } },
     // INT: the chip's interrupt output (optional).
     {
       id: "int",

@@ -15,11 +15,11 @@ import { FOURTEEN_SEG, SEVEN_SEG } from "./segmentFonts";
 const ADDR = `0x${LCD1602_ADDRESS.toString(16)}`;
 
 /** Text onto the 16x2 LCD through its PCF8574 backpack: the HD44780's start-up, then each line at its address. */
-export function lcdPython(io: "machine" | "smbus", indent: string): string[] {
+export function lcdPython(io: "machine" | "smbus", indent: string, addr = ADDR): string[] {
   const port =
     io === "machine"
-      ? [`    i2c.writeto(${ADDR}, bytes(bits))`]
-      : ["    for b in bits:", `        bus.write_byte(${ADDR}, b)`];
+      ? [`    i2c.writeto(${addr}, bytes(bits))`]
+      : ["    for b in bits:", `        bus.write_byte(${addr}, b)`];
   return [
     "def port(*bits):",
     "    # the backpack's PCF8574: bit 0 is RS, bit 2 is E, bit 3 the backlight, bits 4-7 the display's D4-D7",
@@ -176,8 +176,7 @@ export function digits8Python(indent: string, write: PinWrite = pinValue): strin
  * then four 16-bit segment words from RAM address 0, low byte first. `machine`
  * has a MicroPython `i2c`, `smbus` an open smbus2 `bus`.
  */
-export function alphaPython(io: "machine" | "smbus", indent: string): string[] {
-  const addr = `0x${HT16K33_ADDRESS.toString(16)}`;
+export function alphaPython(io: "machine" | "smbus", indent: string, addr = `0x${HT16K33_ADDRESS.toString(16)}`): string[] {
   const command = io === "machine" ? `i2c.writeto(${addr}, bytes([value]))` : `bus.write_byte(${addr}, value)`;
   const ram = io === "machine" ? `i2c.writeto(${addr}, bytes([0] + data))` : `bus.write_i2c_block_data(${addr}, 0, data)`;
   return [

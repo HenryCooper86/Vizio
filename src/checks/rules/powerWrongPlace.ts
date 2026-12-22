@@ -300,6 +300,10 @@ function tiedHigh(ctx: RuleContext, p: NetPin, sources: NetPin[]): boolean {
   const allow = p.def.kind === "input" ? p.def.tieHigh : undefined;
   if (!allow) return false;
   const low = resolveMinHigh(p.def, ctx.power.levels.get(pinKey(p.ref)));
+  // A page that ties the pin to the part's own supply (`sameAs`) allows only that supply (R218).
+  const same = allow.sameAs;
+  const own = same ? ctx.nets.find((n) => n.pins.some((q) => q.ref.part === p.ref.part && q.ref.pin === same)) : undefined;
+  if (same && !sources.every((s) => own?.pins.some((q) => pinKey(q.ref) === pinKey(s.ref)))) return false;
   return sources.every((s) => {
     const { nominal, top } = sourceVolts(s.def);
     if (!nominal || !top || top.value > allow.maxVolts.value) return false;

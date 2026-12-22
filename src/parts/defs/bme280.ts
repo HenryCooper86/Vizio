@@ -66,6 +66,8 @@ export const bme280: PartDef = {
   priceCny: estimatedCny(15, "BME280 温湿度气压传感器模块"),
   buy: searchBuy("BME280 温湿度气压传感器模块"),
   sources: [BOSCH, ADAFRUIT],
+  // "By default, the I2C address is 0x77. If you add a jumper from SDO to GND … the address will change to 0x76" (Adafruit)
+  i2c: { address: 0x77, source: ADAFRUIT, pin: { id: "sdo", when: "low", address: 0x76 } },
   // Header order, as printed on the board: VIN, 3Vo, GND, SCK, SDO, SDI, CS.
   pins: [
     {

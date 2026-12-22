@@ -27,17 +27,17 @@ import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 
 /** `servo_driver(i2c, channel, angle)` in vizio.py: the scripted helpers' body (one copy, pca9685Math.ts), taking the I2C as the other I2C helpers do. */
 export const SERVO_DRIVER_PY = [
-  "def servo_driver(i2c, channel, angle):",
-  "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
-  ...servoDriverPython("machine", "    "),
+  "def servo_driver(i2c, channel, angle, addr=0x40):",
+  "    # a servo on output `channel` of the PCA9685 at `addr` to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+  ...servoDriverPython("machine", "    ", true, "addr"),
 ].join("\n");
 
 /** `lcd_text(i2c, *lines)` in vizio.py: real bytes to the backpack, so it runs on a Pico 2 as it is (one copy, displayPython.ts). */
 export const LCD_TEXT_PY = [
-  "def lcd_text(i2c, *lines):",
-  "    # 16x2 character LCD on an I2C backpack (PCF8574 at 0x27): up to 2 lines of 16 characters",
+  "def lcd_text(i2c, *lines, addr=0x27):",
+  "    # 16x2 character LCD on an I2C backpack (PCF8574, at 0x27 as shipped): up to 2 lines of 16 characters",
   "    lines = [str(t) for t in lines[:2]]",
-  ...lcdPython("machine", "    "),
+  ...lcdPython("machine", "    ", "addr"),
 ].join("\n");
 
 /** `matrix_rows(din, cs, clk, rows)` in vizio.py: the MAX7219's packets shifted out of three pins. */
@@ -69,9 +69,9 @@ export const DIGITS_TEXT_PY = [
 
 /** `alpha_text(i2c, text)` in vizio.py: Adafruit's quad alphanumeric backpack (HT16K33 at 0x70) over the I2C. */
 export const ALPHA_TEXT_PY = [
-  "def alpha_text(i2c, text):",
-  "    # Adafruit's quad alphanumeric backpack (HT16K33 at 0x70): up to 4 characters, a . lights the point of the one before it",
-  ...alphaPython("machine", "    "),
+  "def alpha_text(i2c, text, addr=0x70):",
+  "    # Adafruit's quad alphanumeric backpack (HT16K33, at 0x70 as shipped): up to 4 characters, a . lights the point of the one before it",
+  ...alphaPython("machine", "    ", "addr"),
 ].join("\n");
 
 /** `epaper_show(din, clk, cs, dc, rst, busy, pattern)` in vizio.py: the 2.13 inch e-paper's whole update clocked out of six Pins, waiting on BUSY. */
@@ -720,21 +720,21 @@ def distance_cm(trig, echo):
     return round(us / 58, 1)
 
 
-def _imu_read(i2c, reg, scale, digits):
-    # MPU-6050 at 0x68: wake it (PWR_MGMT_1 = 0), then read three big-endian 16-bit values
-    i2c.writeto_mem(0x68, 0x6B, b"\\x00")
-    x, y, z = struct.unpack(">hhh", i2c.readfrom_mem(0x68, reg, 6))
+def _imu_read(i2c, reg, scale, digits, addr):
+    # MPU-6050 at 0x68 (0x69 with AD0 high): wake it (PWR_MGMT_1 = 0), then read three big-endian 16-bit values
+    i2c.writeto_mem(addr, 0x6B, b"\\x00")
+    x, y, z = struct.unpack(">hhh", i2c.readfrom_mem(addr, reg, 6))
     return [round(x / scale, digits), round(y / scale, digits), round(z / scale, digits)]
 
 
-def imu_accel(i2c):
+def imu_accel(i2c, addr=0x68):
     # ACCEL_XOUT_H.. (0x3B); at +/-2 g, 16384 counts is 1 g
-    return _imu_read(i2c, 0x3B, 16384, 3)
+    return _imu_read(i2c, 0x3B, 16384, 3, addr)
 
 
-def imu_gyro(i2c):
+def imu_gyro(i2c, addr=0x68):
     # GYRO_XOUT_H.. (0x43); at +/-250 deg/s, 131 counts is 1 deg/s
-    return _imu_read(i2c, 0x43, 131, 2)
+    return _imu_read(i2c, 0x43, 131, 2, addr)
 
 
 def climate(i2c):
@@ -831,15 +831,15 @@ def lidar_points(uart_rx_gp, n=12):
     return points[:n]
 
 
-def oled_text(i2c, *lines):
-    # SSD1306 at 0x3C: up to 4 lines of 16 characters
+def oled_text(i2c, *lines, addr=0x3C):
+    # SSD1306 at 0x3C (0x3D on some): up to 4 lines of 16 characters
     lines = [str(t) for t in lines[:4]]
     if _sim is not None:
-        i2c.writeto(0x3C, b"\\x00\\xaf")  # display on; a missing display raises OSError
-        _sim.oled_text(0x3C, lines)
+        i2c.writeto(addr, b"\\x00\\xaf")  # display on; a missing display raises OSError
+        _sim.oled_text(addr, lines)
         return
     import ssd1306  # from the MicroPython drivers: copy ssd1306.py to the board
-    oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+    oled = ssd1306.SSD1306_I2C(128, 64, i2c, addr=addr)
     oled.fill(0)
     for row, text in enumerate(lines):
         oled.text(text, 0, row * 16)

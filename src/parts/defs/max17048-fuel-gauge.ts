@@ -67,6 +67,8 @@ export const max17048FuelGauge: PartDef = {
   priceCny: estimatedCny(5.95, "MAX17048 锂电池 电量计 模块"),
   buy: searchBuy("MAX17048 锂电池 电量计 模块"),
   sources: [ADA, SHOP, BOARD, DS, LIB],
+  // Fixed ("The default I2C address is 0x36", Adafruit; the chip has no address pin).
+  i2c: { address: 0x36, source: ADA },
   // The board's silk order on JP1: VIN, GND, SCL, SDA, INT, QStart; then the Bat pad (with GND) on JP2.
   pins: [
     {

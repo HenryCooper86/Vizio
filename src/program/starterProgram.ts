@@ -31,6 +31,8 @@ export function reasonText(reason: Reason, w: Words, pixelPin: string): string {
       return r.pins(reason.pins);
     case "sameAddress":
       return r.sameAddress(w.name(reason.other));
+    case "heldOff":
+      return r.heldOff(w.name(reason.other));
     case "sharedPin":
       return r.sharedPin(w.name(reason.other));
     case "pixelsPin":

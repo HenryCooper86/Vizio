@@ -64,6 +64,8 @@ export const bno085: PartDef = {
   priceCny: estimatedCny(29.5, "BNO085 九轴姿态传感器 模块"),
   buy: searchBuy("BNO085 九轴姿态传感器 模块"),
   sources: [BOARD, ADA, DS, SH2, SHOP],
+  // "DI - I2C Address pin. Pulling this pin high will change the I2C address from 0x4A to 0x4B" (Adafruit)
+  i2c: { address: 0x4a, source: ADA, pin: { id: "di", when: "high", address: 0x4b } },
   // The guide's order: VIN, 3Vo, GND, SCL, SDA, DI, then INT and RST (the guide
   // gives no header layout, so the order here is the page's).
   pins: [
@@ -102,7 +104,8 @@ export const bno085: PartDef = {
     i2c("sda", "SDA", "i2c-sda"),
     // "DI: pulling it high changes the I2C address from 0x4A to 0x4B"
     // (Adafruit); the chip's SA0 pin (datasheet, 1.2.2.1). Optional, and also
-    // SPI's MOSI, which this part does not model.
+    // SPI's MOSI, which this part does not model. It takes the same 3-5 V
+    // logic as VIN gives, so a supply up to VIN's top may hold it (R218).
     {
       id: "di",
       label: "DI",
@@ -111,6 +114,7 @@ export const bno085: PartDef = {
       side: "right",
       logic: { followsPin: "vin" },
       tolerant5V: true,
+      tieHigh: { maxVolts: VIN_MAX },
     },
     // "INT: interrupt/data-ready, active low" (Adafruit). The board file runs
     // it straight from the chip's H_INTN, whose I/O supply is the 3.3 V

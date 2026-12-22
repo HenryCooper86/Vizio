@@ -849,6 +849,26 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([one, "echo"], [two, "echo"]);
     }),
   },
+  ...(
+    [
+      ["mpu6050-gy521", "that moves it to address 0x69"],
+      ["pca9685", "Solder the address jumpers"],
+      ["ssd1306-oled-i2c", "Use a display that answers at"],
+      ["vl53l0x", "wakes these parts one at a time"],
+      ["ds3231", "Keep one of them on this bus"],
+    ] as const
+  ).map(([type, says]) => ({
+    name: `two of ${type} at one I²C address`,
+    rule: "outputs-fighting" as const,
+    says,
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      for (const part of [b.add(type), b.add(type)]) {
+        b.wire([part, "sda"], [uno, "a4"]);
+        b.wire([part, "scl"], [uno, "a5"]);
+      }
+    }),
+  })),
 
   // Rule 7: unfinished.
   {

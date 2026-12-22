@@ -17,7 +17,9 @@ import { GPS_BAUD } from "./devices/nmeaMath";
 import { quadratureTableText } from "./devices/quadratureMath";
 import { H_BRIDGES } from "./devices/hBridge";
 import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, VL53L0X_REG } from "./devices/vl53l0xMath";
-import { buildNets } from "../checks/nets";
+import { analyzePower, buildNets } from "../checks/nets";
+import { i2cLook } from "../checks/i2c";
+import { hexAddress } from "../parts/i2c";
 import { pinSetup } from "../export/pinSetup";
 import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
 import { readyParts } from "../checks/ready";
@@ -25,7 +27,7 @@ import { runChecks } from "../checks";
 import { throughShifters, withThroughPartners } from "./shifters";
 import { behindDrivers, driversOnBus } from "./servoDrivers";
 import {
-  BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, IMU_ADDRESS, LCD_ADDRESS, MATRIX_INTENSITY, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
+  BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, IMU_ADDRESS, LCD_ADDRESS, MATRIX_INTENSITY, OLED_ADDRESS, pcaName, servoDriverSetupCpp, SERVO_MAX_US, SERVO_MIN_US,
   climateMathsCpp, alphaCpp, alphaSetupCpp, digits8Cpp, digits8SetupCpp, epaperCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, megaSerial, tm1637Cpp, readRegistersCpp, servoDriverCpp,
 } from "./sketchText";
 import { cString, oneLine } from "../export/codeText";
@@ -48,13 +50,14 @@ export type ConsoleDevice = (
   | { kind: "distance"; name: string; trig: ConsolePin; echo: ConsolePin }
   | { kind: "button"; name: string; pin: ConsolePin; pressed: 0 | 1; pull: "up" | "down" }
   | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
-  | { kind: "imu"; name: string }
-  | { kind: "orientation"; name: string } // a BNO085 on I²C: the console reads one rotation vector with plain Wire code
-  | { kind: "climate"; name: string }
-  | { kind: "lux"; name: string } // a BH1750 on I²C: the console reads one measurement with plain Wire code
+  | { kind: "imu"; name: string; address: number } // `address`: where the part answers on the I²C bus (R218)
+  | { kind: "orientation"; name: string; only?: number } // a BNO085 on I²C: the console reads one rotation vector with plain Wire code
+  | { kind: "climate"; name: string; only?: number }
+  | { kind: "lux"; name: string; only?: number } // a BH1750 on I²C: the console reads one measurement with plain Wire code
   | { kind: "clock"; name: string } // a DS3231 on I²C: the console reads the date and time with plain Wire code
   | { kind: "clockSet"; name: string } // the same DS3231: `setclock` writes them
   | { kind: "tof"; name: string } // a VL53L0X on I²C: the console reads one range with plain Wire code
+  // An orientation, climate or lux sensor is looked for at both its addresses; `only` is its own one where the design has two of them (R218).
   | { kind: "motion"; name: string; pin: ConsolePin }
   | { kind: "dht"; name: string; pin: ConsolePin }
   | { kind: "gps"; name: string; rx: ConsolePin; baud: number }
@@ -63,19 +66,19 @@ export type ConsoleDevice = (
   | { kind: "encoder"; name: string; clk: ConsolePin; dt: ConsolePin; sw: ConsolePin | null }
   | { kind: "lidar"; name: string; rx: ConsolePin; baud: number }
   | { kind: "servo"; name: string; pin: ConsolePin }
-  | { kind: "driverServo"; name: string; channel: number } // a servo on a PCA9685's output: the board writes the chip over I²C
+  | { kind: "driverServo"; name: string; channel: number; address: number } // a servo on a PCA9685's output: the board writes the chip over I²C
   // `twoInput`: the DRV8833's scheme (no speed pin: analogWrite on the input that is high, the other held LOW; `standby` is its SLP).
   | { kind: "motor"; name: string; in1: ConsolePin; in2: ConsolePin; speed: ConsolePin | null; standby: ConsolePin | null; twoInput?: boolean }
   // The encoder of a motor on a driver channel (an N20's A and B), read with the same quadrature decoder as the KY-040.
   | { kind: "motorEncoder"; name: string; clk: ConsolePin; dt: ConsolePin }
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
-  | { kind: "oled"; name: string; type: string } // `type`: which OLED, for its size and library (R197)
-  | { kind: "lcd"; name: string }
+  | { kind: "oled"; name: string; type: string; address: number } // `type`: which OLED, for its size and library (R197)
+  | { kind: "lcd"; name: string; address: number }
   | { kind: "matrix"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
   | { kind: "digits8"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
   | { kind: "tm1637"; name: string; clk: ConsolePin; dio: ConsolePin }
-  | { kind: "alpha"; name: string }
+  | { kind: "alpha"; name: string; address: number }
   | { kind: "epaper"; name: string; din: ConsolePin; clk: ConsolePin; cs: ConsolePin; dc: ConsolePin; rst: ConsolePin; busy: ConsolePin }
   // A colour screen on the board's SPI port (R198): CS, DC and RST, and the backlight pin where it has one, are plain outputs.
   | { kind: "screen"; name: string; type: ScreenType; sck: ConsolePin; mosi: ConsolePin; cs: ConsolePin; dc: ConsolePin | null; rst: ConsolePin | null; backlight: ConsolePin | null }
@@ -143,10 +146,14 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
   const through = throughShifters(design, model, boardId, ready).partners;
   const reached = withThroughPartners(model, through);
   for (const { sp, part, pin } of reached) if (!byPartPin.has(`${part}/${pin}`)) byPartPin.set(`${part}/${pin}`, sp);
+  const nets = buildNets(design);
+  // An address pin on a board pin is an output of the setup code's, which starts low.
+  const addresses = new Map(i2cLook(design, nets, analyzePower(design, nets)).parts.map((p) => [p.id, p.byCode && p.facts.pin!.when === "low" ? p.facts.pin!.address : p.address]));
+  const addressOf = (id: string) => addresses.get(id)!;
   // Servos on the outputs of a PCA9685 on the board's I²C, ready or not: the sketch writes the chip either way.
   const behind = behindDrivers(design, driversOnBus(design, reached), boardId, ready);
-  const channelOf = new Map<string, number>();
-  for (const r of [...behind.partners, ...behind.blocked]) if (!channelOf.has(`${r.part}/${r.pin}`)) channelOf.set(`${r.part}/${r.pin}`, r.channel);
+  const channelOf = new Map<string, { channel: number; address: number }>();
+  for (const r of [...behind.partners, ...behind.blocked]) if (!channelOf.has(`${r.part}/${r.pin}`)) channelOf.set(`${r.part}/${r.pin}`, { channel: r.channel, address: addressOf(r.driver) });
   const pinOf = (sp: SetupPin): ConsolePin => ({ boardPin: sp.boardPin, constName: sp.name, mode: sp.mode });
   const used = new Set<string>();
   const take = (partId: string, pin: string): ConsolePin | null => {
@@ -163,7 +170,6 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
   };
   let channel = 0;
   const devices: ConsoleDevice[] = [];
-  const nets = buildNets(design);
   /** The encoder motor whose M+ or M− sits on a driver's outputs, if any. */
   const motorWithEncoder = (driver: string, out1: string, out2: string): string | null => {
     for (const net of nets) {
@@ -189,7 +195,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         const pin = take(id, "signal");
         const channel = channelOf.get(`${id}/signal`);
         if (pin) devices.push({ kind: "servo", name: next("servo", false), pin });
-        else if (channel !== undefined) devices.push({ kind: "driverServo", name: next("servo", false), channel });
+        else if (channel !== undefined) devices.push({ kind: "driverServo", name: next("servo", false), ...channel });
         break;
       }
       case "l298n":
@@ -252,14 +258,14 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         take(id, "sda");
         take(id, "scl");
         const oled = isOledType(part.type);
-        devices.push(oled ? { kind: "oled", name: next("oled", true), type: part.type } : { kind: "imu", name: next("imu", true) });
+        devices.push(oled ? { kind: "oled", name: next("oled", true), type: part.type, address: addressOf(id) } : { kind: "imu", name: next("imu", true), address: addressOf(id) });
         break;
       }
       case "lcd-1602-i2c": {
         if (!has(id, "sda") || !has(id, "scl")) break;
         take(id, "sda");
         take(id, "scl");
-        devices.push({ kind: "lcd", name: next("lcd", true) });
+        devices.push({ kind: "lcd", name: next("lcd", true), address: addressOf(id) });
         break;
       }
       case "max7219-matrix": {
@@ -281,7 +287,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         if (!has(id, "sda") || !has(id, "scl")) break;
         take(id, "sda");
         take(id, "scl");
-        devices.push({ kind: "alpha", name: next("alpha", true) });
+        devices.push({ kind: "alpha", name: next("alpha", true), address: addressOf(id) });
         break;
       }
       case "epaper-2in13-v4": {
@@ -457,6 +463,10 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
     }
     for (let i = before; i < devices.length; i++) devices[i].partId = id;
   }
+  for (const kind of ["orientation", "climate", "lux"] as const) {
+    const same = devices.filter((d) => d.kind === kind) as Extract<ConsoleDevice, { kind: typeof kind }>[];
+    if (same.length > 1) for (const d of same) d.only = addressOf(d.partId!);
+  }
   for (const p of model.pins) {
     if (used.has(p.boardPin) || p.bus !== null || p.mode === null) continue;
     devices.push({
@@ -567,7 +577,7 @@ const BCD_FUNC = "int fromBcd(int v) {";
 const TO_BCD_FUNC = "int toBcd(int v) {";
 
 /** The PCA9685 helper's first line: also how the sketch knows it wrote the helpers once. */
-const PCA_WRITE = "void pcaWrite(uint8_t reg, uint8_t value) {";
+const pcaWriteHead = (address: number) => `void ${pcaName(address)}Write(uint8_t reg, uint8_t value) {`;
 
 function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   includes: string[];
@@ -677,7 +687,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         break;
       }
       case "imu": {
-        const addr = "0x" + IMU_ADDRESS.toString(16);
+        const addr = "0x" + d.address.toString(16);
         setup.push(`Wire.begin();`, `// ${oneLine(c.imuWake)}`, `Wire.beginTransmission(${addr});`, `Wire.write(0x6B);`, `Wire.write(0);`, `Wire.endTransmission();`);
         if (!funcs.includes("int16_t readInt16() {"))
           funcs.push("int16_t readInt16() {", "  int hi = Wire.read();", "  int lo = Wire.read();", "  return (int16_t)((hi << 8) | lo);", "}", "");
@@ -720,9 +730,9 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         funcs.push(
           `void read_${n}() {`,
           `  // ${oneLine(c.climate)}`,
-          `  uint8_t addr = ${a0};`,
-          `  Wire.beginTransmission(addr);`,
-          `  if (Wire.endTransmission() != 0) addr = ${a1};`,
+          ...(d.only
+            ? [`  uint8_t addr = 0x${d.only.toString(16)};`]
+            : [`  uint8_t addr = ${a0};`, `  Wire.beginTransmission(addr);`, `  if (Wire.endTransmission() != 0) addr = ${a1};`]),
           `  uint8_t lo[26], hi[7], raw[8];`,
           `  if (!bmeRead(addr, 0x88, lo, 26) || !bmeRead(addr, 0xE1, hi, 7)) {`,
           `    ${say(() => t.noAnswer(n))}`,
@@ -755,17 +765,21 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `void read_${n}() {`,
           `  // ${oneLine(c.orientation)}`,
           `  const uint8_t setFeature[21] = {21, 0, 2, 0, 0xFD, 0x05, 0, 0, 0, 0x10, 0x27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};`,
-          `  uint8_t addr = ${a0};`,
+          `  uint8_t addr = ${d.only ? "0x" + d.only.toString(16) : a0};`,
           `  Wire.beginTransmission(addr);`,
           `  Wire.write(setFeature, 21);`,
           `  if (Wire.endTransmission() != 0) {`,
-          `    addr = ${a1};`,
-          `    Wire.beginTransmission(addr);`,
-          `    Wire.write(setFeature, 21);`,
-          `    if (Wire.endTransmission() != 0) {`,
-          `      ${say(() => t.noAnswer(n))}`,
-          `      return;`,
-          `    }`,
+          ...(d.only
+            ? [`    ${say(() => t.noAnswer(n))}`, `    return;`]
+            : [
+                `    addr = ${a1};`,
+                `    Wire.beginTransmission(addr);`,
+                `    Wire.write(setFeature, 21);`,
+                `    if (Wire.endTransmission() != 0) {`,
+                `      ${say(() => t.noAnswer(n))}`,
+                `      return;`,
+                `    }`,
+              ]),
           `  }`,
           `  for (int round = 0; round < 8; round++) {`,
           `    delay(20);`,
@@ -799,17 +813,21 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         funcs.push(
           `void read_${n}() {`,
           `  // ${oneLine(c.lux)}`,
-          `  uint8_t addr = ${a0};`,
+          `  uint8_t addr = ${d.only ? "0x" + d.only.toString(16) : a0};`,
           `  Wire.beginTransmission(addr);`,
           `  Wire.write(0x${BH1750_OP.contHigh.toString(16)});`,
           `  if (Wire.endTransmission() != 0) {`,
-          `    addr = ${a1};`,
-          `    Wire.beginTransmission(addr);`,
-          `    Wire.write(0x${BH1750_OP.contHigh.toString(16)});`,
-          `    if (Wire.endTransmission() != 0) {`,
-          `      ${say(() => t.noAnswer(n))}`,
-          `      return;`,
-          `    }`,
+          ...(d.only
+            ? [`    ${say(() => t.noAnswer(n))}`, `    return;`]
+            : [
+                `    addr = ${a1};`,
+                `    Wire.beginTransmission(addr);`,
+                `    Wire.write(0x${BH1750_OP.contHigh.toString(16)});`,
+                `    if (Wire.endTransmission() != 0) {`,
+                `      ${say(() => t.noAnswer(n))}`,
+                `      return;`,
+                `    }`,
+              ]),
           `  }`,
           `  delay(180);`,
           `  if (Wire.requestFrom(addr, (uint8_t)2, (uint8_t)true) != 2) {`,
@@ -1252,18 +1270,18 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         break;
       }
       case "driverServo": {
-        if (!funcs.includes(PCA_WRITE)) {
+        if (!funcs.includes(pcaWriteHead(d.address))) {
           setup.push(
-            `// ${oneLine(c.servoDriver)}`,
+            `// ${oneLine(c.servoDriver).replace("0x40", hexAddress(d.address))}`,
             ...(setup.includes("Wire.begin();") ? [] : ["Wire.begin();"]),
-            ...SERVO_DRIVER_SETUP_CPP,
+            ...servoDriverSetupCpp(d.address),
           );
-          funcs.push(...servoDriverCpp(oneLine(c.servoDriverPulse)), "");
+          funcs.push(...servoDriverCpp(oneLine(c.servoDriverPulse), d.address), "");
         }
         setCases.push(
           `if (name == ${q}) {`,
           `  if (!isNumber(arg) || arg.toInt() < 0 || arg.toInt() > 180) { ${say(() => t.badValue(n, t.hintServo))} return 1; }`,
-          `  pcaServo(${d.channel}, arg.toInt());`,
+          `  ${pcaName(d.address)}Servo(${d.channel}, arg.toInt());`,
           `  ${say((v) => t.servo(n, v), "arg.toInt()")}`,
           `  return 1;`,
           `}`,
@@ -1452,7 +1470,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       }
       case "lcd": {
         // The backpack's port expander over Wire, with no library: P0 RS, P2 E, P3 the backlight, P4-P7 the data lines.
-        funcs.push(...lcdCpp(n, oneLine(c.lcdPort), oneLine(c.lcdNibble)), "");
+        funcs.push(...lcdCpp(n, oneLine(c.lcdPort), oneLine(c.lcdNibble), d.address), "");
         setup.push(`// ${oneLine(c.lcdBegin)}`, ...lcdSetupCpp(n));
         setCases.push(
           `if (name == ${q}) {`,
@@ -1634,7 +1652,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         break;
       }
       case "alpha": {
-        funcs.push(...alphaCpp(n, { font: oneLine(c.alphaFont), ram: oneLine(c.alphaRam) }), "");
+        funcs.push(...alphaCpp(n, { font: oneLine(c.alphaFont), ram: oneLine(c.alphaRam).replace("0x70", hexAddress(d.address)) }, d.address), "");
         if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
         setup.push(...alphaSetupCpp(n));
         setCases.push(
@@ -1687,7 +1705,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           // The SH1106 and the 0.49 inch module need a driver that knows their column offset: U8g2's.
           addInclude("<U8g2lib.h>");
           globals.push(`${screen.arduino.ctor} ${g}(U8G2_R0, U8X8_PIN_NONE);`);
-          setup.push(`${g}.begin();`, `${g}.setFont(u8g2_font_8x13_tf);`);
+          setup.push(...(d.address === OLED_ADDRESS ? [] : [`${g}.setI2CAddress(0x${d.address.toString(16)} * 2);`]), `${g}.begin();`, `${g}.setFont(u8g2_font_8x13_tf);`);
           setCases.push(
             `if (name == ${q}) {`,
             `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
@@ -1707,7 +1725,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         addInclude("<Adafruit_GFX.h>");
         addInclude("<Adafruit_SSD1306.h>");
         globals.push(`Adafruit_SSD1306 ${g}(${screen.width}, ${screen.height}, &Wire, -1);`);
-        setup.push(`${g}.begin(SSD1306_SWITCHCAPVCC, 0x${OLED_ADDRESS.toString(16)});`, `${g}.setTextSize(1);`, `${g}.setTextColor(SSD1306_WHITE);`);
+        setup.push(`${g}.begin(SSD1306_SWITCHCAPVCC, 0x${d.address.toString(16)});`, `${g}.setTextSize(1);`, `${g}.setTextColor(SSD1306_WHITE);`);
         setCases.push(
           `if (name == ${q}) {`,
           `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
