@@ -57,9 +57,11 @@ type Props = {
   readOnly?: boolean;
   /** Told the console's hands whenever they change (the Picture view's controls press with them, R214); null on unmount. */
   onControls?: (c: ConsoleControls | null) => void;
+  /** Told whether the real board's serial monitor has the shell's place: it wants a taller panel. */
+  onRealBoard?: (open: boolean) => void;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null, readOnly = false, onControls }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null, readOnly = false, onControls, onRealBoard }: Props) {
   const m = CONSOLE[lang];
   const ap = AUTOPLAY[lang];
   // A running challenge keeps the starter program off: its notes would name the parts left out, and why.
@@ -97,6 +99,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
   const [showProgram, setShowProgram] = useState(false);
   // The real board's serial monitor takes the shell's place while this is true; the simulation carries on under it.
   const [usb, setUsb] = useState(false);
+  useEffect(() => onRealBoard?.(usb), [usb, onRealBoard]);
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);

@@ -93,6 +93,8 @@ type Props = {
   consoleRequest?: number;
   /** Told whenever the console shows: its tab is selected and the panel expanded, or it is `beside` the 3D view. */
   onConsoleActive?(active: boolean, beside: boolean): void;
+  /** The console shows the real board's monitor: with no height of the maker's own, its tab opens as tall as the 3D one. */
+  consoleTall?: boolean;
   /** True when a board is placed: the 3D tab is listed, after Console. */
   hasSim3d?: boolean;
   /** The 3D view, rendered inside its tab panel and kept mounted (hidden) while another tab shows. */
@@ -183,6 +185,8 @@ export function BottomPanel(p: Props) {
   // The 3D view needs enough height to show an arm (R160), however its tab came to show.
   // With no height the maker set (nothing stored), it opens taller and gives the height back when the tab is left;
   // the raise is not stored, so only a drag, a key or Larger view makes the height theirs.
+  // The real board's monitor is raised the same way (R223): its buttons, messages and log need the room.
+  const tall = sim3dActive || (!!p.consoleTall && tab === "console" && !collapsed);
   const autoRaised = useRef(false);
   useEffect(() => {
     const own = (() => {
@@ -192,16 +196,16 @@ export function BottomPanel(p: Props) {
         return true;
       }
     })();
-    if (sim3dActive && !own && window.innerWidth > 640) {
+    if (tall && !own && window.innerWidth > 640) {
       autoRaised.current = true;
       setHeight(clamp(Math.max(SIM3D_MIN, window.innerHeight * SIM3D_SHARE), section.current));
     } else if (sim3dActive && clamp(wanted, section.current) < SIM3D_MIN) resize(SIM3D_MIN);
-    else if (!sim3dActive && autoRaised.current) {
+    else if (!tall && autoRaised.current) {
       autoRaised.current = false;
       if (!own) setHeight(clamp(DEFAULT, section.current));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sim3dActive]);
+  }, [sim3dActive, tall]);
   const lastRequest = useRef(p.consoleRequest ?? 0);
   useEffect(() => {
     const n = p.consoleRequest ?? 0;

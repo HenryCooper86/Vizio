@@ -246,6 +246,26 @@ describe("the bottom panel", () => {
     expect(section).toHaveStyle({ height: `${own}px` });
   });
 
+  it("the real board's monitor raises the panel the same way, and gives the height back (R223)", async () => {
+    localStorage.removeItem(HEIGHT);
+    const { rerender } = render(withConsole({ consoleTall: false }));
+    const section = screen.getByRole("region", { name: /Pin table/ });
+    await userEvent.click(tab("Console"));
+    expect(section).toHaveStyle({ height: "220px" });
+    rerender(withConsole({ consoleTall: true }));
+    expect(section).toHaveStyle({ height: `${Math.round(window.innerHeight * 0.55)}px` });
+    expect(localStorage.getItem(HEIGHT)).toBeNull();
+    await userEvent.click(tab("Power"));
+    expect(section).toHaveStyle({ height: "220px" });
+    await userEvent.click(tab("Console"));
+    rerender(withConsole({ consoleTall: false }));
+    expect(section).toHaveStyle({ height: "220px" });
+    // A height the maker chose is never overruled.
+    localStorage.setItem(HEIGHT, "220");
+    rerender(withConsole({ consoleTall: true }));
+    expect(section).toHaveStyle({ height: "220px" });
+  });
+
   it("shows the console beside the 3D view, until its button is pressed off, and remembers that (R160)", async () => {
     const seen: [boolean, boolean][] = [];
     render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p>, onConsoleActive: (a, b) => seen.push([a, b]) }));

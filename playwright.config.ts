@@ -17,7 +17,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testMatch: /(smoke|guide|parts|studio|welcome|offline|embed|stage|features)\.spec\.ts/,
+      testMatch: /(smoke|guide|parts|studio|welcome|offline|embed|stage|features|realBoard)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
     {

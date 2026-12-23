@@ -82,6 +82,7 @@ export default function SerialMonitor({ lang, onClose, serial = browserSerial(),
   const [draft, setDraft] = useState("");
   const session = useRef<Session | null>(null);
   const logEl = useRef<HTMLDivElement>(null);
+  const uploadEl = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
 
@@ -98,6 +99,11 @@ export default function SerialMonitor({ lang, onClose, serial = browserSerial(),
   useEffect(() => {
     logEl.current?.scrollTo?.({ top: logEl.current.scrollHeight });
   }, [log]);
+
+  // In a short panel the monitor scrolls: what the upload says now is brought into view.
+  useEffect(() => {
+    if (upload.phase !== "idle") uploadEl.current?.scrollIntoView?.({ block: "nearest" });
+  }, [upload.phase]);
 
   const remember = (next: Saved) => {
     setSaved(next);
@@ -146,7 +152,7 @@ export default function SerialMonitor({ lang, onClose, serial = browserSerial(),
       if (!alive.current) return void opened.close();
       session.current = opened;
       setStatus("connected");
-      input.current?.focus();
+      input.current?.focus({ preventScroll: true }); // in a short panel the lines above it stay in view
     } catch {
       if (!alive.current) return;
       setStatus("idle");
@@ -372,7 +378,7 @@ export default function SerialMonitor({ lang, onClose, serial = browserSerial(),
               </button>
             )}
           </div>
-          <div className="serial-upload-status" role="status" data-upload-status="">
+          <div className="serial-upload-status" ref={uploadEl} role="status" data-upload-status="">
             {uploadStatus}
           </div>
         </div>

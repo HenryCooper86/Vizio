@@ -980,6 +980,7 @@ a.tutorial-entry { text-decoration: none; color: inherit; }
 .console-dock { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
 .console-dock[hidden] { display: none; }
 .console-side { min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); display: flex; flex-direction: column; padding-bottom: 8px; }
+.console-side > * { flex: none; } /* it scrolls; nothing in it is squeezed */
 .console-side > summary { padding: 8px 10px; cursor: pointer; font-weight: 600; }
 .console-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .console-actions { grid-column: 1 / -1; display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
@@ -1356,7 +1357,10 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 }
 
 /* The real board's serial monitor (src/serial/SerialMonitor.tsx), in the Console tab's main column. */
-.serial-monitor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* Too short for all of it, the whole monitor scrolls: no line of it is ever squeezed or cut. */
+.serial-monitor { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.serial-monitor > * { flex: none; }
+.serial-monitor > .console-log { flex: 1 0 96px; height: 0; }
 .serial-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 10px 4px; font-size: 0.88rem; }
 .serial-row select, .serial-monitor .console-input select {
   min-height: 32px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-control);
@@ -1365,7 +1369,7 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 .serial-back { margin-left: auto; }
 .serial-status { margin: 0; padding: 2px 10px 8px; }
 /* Putting the starter program on a Pico: its button, then what it is doing or what went wrong. */
-.serial-upload { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: 6px; max-height: 45%; overflow-y: auto; flex: none; }
+.serial-upload { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .serial-upload-status { font-size: 0.88rem; }
 .serial-upload-line { margin: 0; padding: 2px 10px; }
 .serial-upload-steps { margin: 4px 0; padding: 0 10px 0 32px; }

@@ -273,6 +273,7 @@ export default function App({
   // tab shows. It is "open" while that tab is selected and the panel expanded; its simulated devices'
   // visuals reach the diagram then.
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [realBoardOpen, setRealBoardOpen] = useState(false);
   const [consoleRequest, setConsoleRequest] = useState(0);
   const [consoleLoaded, setConsoleLoaded] = useState(false);
   const [consoleBeside, setConsoleBeside] = useState(false);
@@ -1215,6 +1216,7 @@ export default function App({
               setConsoleBeside(beside);
               if (active) setConsoleLoaded(true);
             }}
+            consoleTall={realBoardOpen}
             hasSim3d={hasBoard}
             onSim3dActive={(active) => {
               setSim3dActive(active);
@@ -1256,6 +1258,7 @@ export default function App({
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}
                     onControls={setConsoleControls}
+                    onRealBoard={setRealBoardOpen}
                     readOnly={d.readOnly}
                   />
                 </Loaded>
