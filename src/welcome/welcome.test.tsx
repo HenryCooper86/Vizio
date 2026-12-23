@@ -4,7 +4,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { runChecks } from "../checks";
 import { RULE_ORDER } from "../checks/types";
 import { canConnect } from "../connect/plan";
@@ -30,6 +30,12 @@ import { EDITOR_HREF, GUIDE_HREF, PARTS_HREF, WIRING_HREF, Welcome, clipFile, ex
 const LANGS = ["en", "zh"] as const;
 const CLIPS = "src/welcome/clips";
 
+// The page fetches its car lazily. Loaded here first, so the first test to wait
+// for it isn't timing how fast a busy machine reads the car's code: a findBy
+// gives up after one second.
+beforeAll(async () => {
+  await import("./RobotCar");
+}, 30_000);
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
