@@ -4,11 +4,12 @@
 // (§36, Register Summary): I/O addresses for IN/OUT/SBI, data addresses for
 // LDS/STS.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Drive, SimBoard } from "../../../src/sim/types";
 import { builtAvr, nanoBench, unoBench } from "../fixtures";
 import { Asm } from "./asm";
 import {
+  CATCHUP_MS,
   CPU_HZ,
   SLICE_CYCLES,
   createAvrRunner,
@@ -324,40 +325,141 @@ describe("the AVR runner", () => {
   });
 });
 
-describe("pacing", () => {
-  // Wall-clock bound, so skipped on CI's shared runners (set VIZIO_AVR_SPEED=1 to run it there); lab/test asserts the speed in the image.
-  it.skipIf(!!process.env.CI && !process.env.VIZIO_AVR_SPEED)(
-    "keeps up with real time over 3 s of wall clock",
-    async () => {
-      // Timer0 overflowing every 1 024 cycles into an ISR, as Arduino's millis() does, around a busy loop.
-      const a = new Asm();
-      a.rjmp("main");
-      a.org(0x20).reti(); // TIMER0_OVF vector
-      a.label("main").ldi(16, 0x03).out(TCCR0B, 16); // ÷64
-      a.store(TIMSK0, 0x01); // TOIE0
-      a.sei().halt();
-      const speeds: number[] = [];
-      const r = createAvrRunner({
-        board: builtAvr(unoBench(), "arduino-uno-r3").sim,
-        variant: "uno",
-        onSerial: () => {},
-        onSpeed: (x) => speeds.push(x),
-      });
-      r.load(a.hex());
-      const t0 = performance.now();
-      r.start();
-      await new Promise((res) => setTimeout(res, 3000));
-      r.stop();
-      const wall = (performance.now() - t0) / 1000;
-      const achieved = r.cycles() / CPU_HZ / wall;
-      process.stderr.write(
-        `AVR pacing: ${achieved.toFixed(3)}× real time over ${wall.toFixed(2)} s; the emulator could run ${r.capacity().toFixed(1)}× (${((r.capacity() * CPU_HZ) / 1e6).toFixed(0)} M cycles/s)`,
-      );
-      expect(r.running()).toBe(false);
-      expect(speeds.length).toBeGreaterThanOrEqual(2);
-      expect(achieved).toBeGreaterThan(0.97);
-      expect(achieved).toBeLessThan(1.03);
-      expect(r.capacity()).toBeGreaterThanOrEqual(1);
+/** Timer0 overflowing every 1 024 cycles into an ISR, as Arduino's millis() does, around a busy loop. */
+function millisLike() {
+  const a = new Asm();
+  a.rjmp("main");
+  a.org(0x20).reti(); // TIMER0_OVF vector
+  a.label("main").ldi(16, 0x03).out(TCCR0B, 16); // ÷64
+  a.store(TIMSK0, 0x01); // TOIE0
+  a.sei().halt();
+  return a.hex();
+}
+
+/**
+ * A started runner on a clock of the test's own: time passes only while the
+ * runner sleeps and by `cost` ms for each 10 ms slice it runs, so what the
+ * pacing does never depends on how busy this machine is.
+ */
+function paced(cost: number) {
+  let t = 0;
+  let ids = 0;
+  let queue: { id: number; at: number; fn: () => void }[] = [];
+  const add = (fn: () => void, ms = 0) => {
+    queue.push({ id: ++ids, at: t + ms, fn });
+    return ids;
+  };
+  const drop = (id: number) => {
+    queue = queue.filter((q) => q.id !== id);
+  };
+  vi.stubGlobal("setTimeout", add);
+  vi.stubGlobal("setImmediate", (fn: () => void) => add(fn));
+  vi.stubGlobal("clearTimeout", drop);
+  vi.stubGlobal("clearImmediate", drop);
+  const { sim } = builtAvr(unoBench(), "arduino-uno-r3");
+  const tick = sim.tick.bind(sim);
+  const board: SimBoard = Object.assign(Object.create(Object.getPrototypeOf(sim)), sim, {
+    tick(dt: number) {
+      t += cost;
+      tick(dt);
     },
-  );
+  });
+  const speeds: [number, number][] = [];
+  const runner = createAvrRunner({
+    board,
+    variant: "uno",
+    onSerial: () => {},
+    onSpeed: (x, capacity) => speeds.push([x, capacity]),
+    now: () => t,
+  });
+  runner.load(millisLike());
+  return {
+    runner,
+    speeds,
+    waiting: () => queue.length,
+    avrMs: () => runner.cycles() / (CPU_HZ / 1000),
+    now: () => t,
+    /** Let `ms` go by with the runner given its turns. */
+    pass(ms: number) {
+      const end = t + ms;
+      while (t < end) {
+        const next = queue.reduce<(typeof queue)[number] | null>((a, b) => (a && a.at <= b.at ? a : b), null);
+        if (!next || next.at > end) {
+          t = end;
+          return;
+        }
+        drop(next.id);
+        t = Math.max(t, next.at);
+        next.fn();
+      }
+    },
+    /** `ms` in which the runner gets no turn at all. */
+    stall(ms: number) {
+      t += ms;
+    },
+  };
+}
+
+describe("pacing", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps to real time, sleeping off what it has to spare, and reports its speed once a second", () => {
+    const p = paced(2);
+    p.runner.start();
+    p.pass(3100);
+    expect(Math.abs(p.avrMs() - p.now())).toBeLessThanOrEqual(2 * 10);
+    expect(p.speeds).toHaveLength(3);
+    for (const [speed, capacity] of p.speeds) {
+      expect(speed).toBeGreaterThan(0.97);
+      expect(speed).toBeLessThan(1.03);
+      expect(capacity).toBeCloseTo(5, 1); // 10 ms of AVR time for each 2 ms spent
+    }
+    p.runner.stop();
+    expect(p.runner.running()).toBe(false);
+    expect(p.waiting()).toBe(0);
+    const at = p.runner.cycles();
+    p.pass(500);
+    expect(p.runner.cycles()).toBe(at);
+  });
+
+  it("catches up after a short stall, and drops what is past the cap after a long one", () => {
+    const p = paced(2);
+    p.runner.start();
+    p.pass(500);
+    p.stall(CATCHUP_MS - 50);
+    p.pass(500);
+    expect(Math.abs(p.avrMs() - p.now())).toBeLessThanOrEqual(2 * 10);
+    p.stall(2000);
+    p.pass(1000);
+    const lost = p.now() - p.avrMs();
+    expect(lost).toBeGreaterThan(2000 - CATCHUP_MS - 2 * 10);
+    expect(lost).toBeLessThan(2000 - CATCHUP_MS + 2 * 10);
+    p.runner.stop();
+  });
+
+  it("says so when it can't keep up, and still gives other work its turn", () => {
+    const p = paced(20); // twice as slow as the chip
+    p.runner.start();
+    p.pass(3100);
+    expect(p.speeds.length).toBeGreaterThanOrEqual(2);
+    for (const [speed, capacity] of p.speeds) {
+      expect(speed).toBeCloseTo(0.5, 1);
+      expect(capacity).toBeCloseTo(0.5, 1);
+    }
+    p.runner.stop();
+  });
+
+  // Processor time, not the wall clock's, so other programs on this machine don't count against it. Skipped on CI's
+  // shared runners (set VIZIO_AVR_SPEED=1 to run it there); lab/test asserts the speed in the image, in real time.
+  it.skipIf(!!process.env.CI && !process.env.VIZIO_AVR_SPEED)("emulates a second of the chip in less than a second of processor time", () => {
+    const { runner } = setup();
+    runner.load(millisLike());
+    runner.stepCycles(CPU_HZ / 4); // compiled by now
+    const before = process.cpuUsage();
+    runner.stepCycles(CPU_HZ);
+    const used = process.cpuUsage(before);
+    const s = (used.user + used.system) / 1e6;
+    process.stderr.write(`AVR speed: ${(1 / s).toFixed(1)}× real time (${(CPU_HZ / s / 1e6).toFixed(0)} M cycles/s)\n`);
+    expect(s).toBeLessThan(1);
+  });
 });

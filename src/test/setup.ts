@@ -1,4 +1,12 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
+
+// How long findBy and waitFor wait before giving up. The default, one second,
+// is less than a busy machine can take to load a lazy piece (the assistant, a
+// challenge's card). A wait ends as soon as it is met, so only a failure takes
+// longer; it stays under vitest's own limit (vite.config.ts), so the error
+// still says what was missing.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom has no <dialog> modal support; mimic the parts the app uses.
 if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal) {
